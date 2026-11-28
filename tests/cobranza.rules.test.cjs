@@ -327,6 +327,40 @@ test("la distribución de Andrés no ve las cancelaciones de Katerine", async ()
   await assertFails(setDoc(doc(db(jorge), "members/kat/ventascanceladas/A100"), cancelada("jorge", { dist: "kat" })));
 });
 
+function prodInv(by, extra) {
+  return Object.assign({ codigo: "FP3K", nombre: "Filtro Plus", cantidad: 2, ubicacion: "Bodega", actualizado: Date.now(), by: by }, extra);
+}
+function movInv(by, extra) {
+  return Object.assign({
+    fecha: "2026-11-28", codigo: "FP3K", nombre: "Filtro Plus", cantidad: 4, tipo: "entrada",
+    razon: "Llegó", cliente: "", pedido: "", anterior: 2, queda: 6, by: by, byName: "Iker", at: Date.now()
+  }, extra);
+}
+
+test("el inventario lo comparten Katerine, Andrés y el bot", async () => {
+  const andres = env.authenticatedContext("andres", { email: "andres@example.com" });
+  const jorge = env.authenticatedContext("jorge", { email: "jorge@example.com" });
+  const otro = env.authenticatedContext("otroadmin", { email: "otra@admin.example" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "members/andres"), { role: "socio", tipo: "Socio distribuidor", leadsPropios: true, name: "Andrés Mantilla" });
+    await setDoc(doc(d, "members/jorge"), { role: "socio", tipo: "Emprendedor", upline: "andres", name: "Jorge" });
+    await setDoc(doc(d, "members/otroadmin"), { role: "admin", name: "Otra dirección" });
+  });
+  await assertSucceeds(setDoc(doc(db(owner), "inventario/FP3K"), prodInv("kat")));
+  await assertSucceeds(getDoc(doc(db(andres), "inventario/FP3K")));
+  await assertSucceeds(setDoc(doc(db(bot), "inventarioMov/m1"), movInv("bot1")));
+  await assertSucceeds(getDoc(doc(db(andres), "inventarioMov/m1")));
+  await assertFails(setDoc(doc(db(bot), "inventarioMov/m2"), movInv("bot1", { queda: 1 })));
+  await assertFails(updateDoc(doc(db(owner), "inventarioMov/m1"), { razon: "cambio" }));
+  await assertSucceeds(setDoc(doc(db(andres), "inventarioPed/p1"), { estado: "borrador", items: [{ codigo: "FP3K", nombre: "Filtro Plus", cantidad: 4 }], notas: "", creado: 1, actualizado: 1, by: "andres", recibidoAt: 0 }));
+  await assertFails(getDoc(doc(db(aris), "inventario/FP3K")));
+  await assertFails(getDoc(doc(db(jorge), "inventario/FP3K")));
+  await assertFails(getDoc(doc(db(otro), "inventario/FP3K")));
+  await assertFails(getDoc(doc(db(stranger), "inventarioPed/p1")));
+  await assertFails(setDoc(doc(db(aris), "inventario/FP3K"), prodInv("aris")));
+});
+
 test("el bot crea postventa y no la borra", async () => {
   const ref = await assertSucceeds(addDoc(collection(db(bot), "cpost"), orden("bot@example.com")));
   await assertFails(deleteDoc(ref));
