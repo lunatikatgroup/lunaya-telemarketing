@@ -362,7 +362,7 @@ function undoCall(at){
 /* ===== Arranque (Firebase) ===== */
 const onErr = e => { console.log(e); if (e && e.code === "permission-denied") return; S.timedOut = true; render(); };
 function teardown(){ S.unsub.forEach(u => { try { u(); } catch {} }); S.unsub = []; S.tdSubs = {}; S.ldSubs = {}; S.subscribed = false; S.cancelSub = false; S.pdSub = null; S.pdAll = null; S.invSub = false;
-  S.members = {}; S.appts = {}; S.logs = {}; S.config = {}; S.cconfig = null; S.cconfigTried = false; S.invites = {}; S.drives = {}; S.me = null; S.loaded = {me:false, members:false, appts:false, logs:false}; inviteDone = false; ownerDone = false; }
+  S.members = {}; S.appts = {}; S.logs = {}; S.config = {}; S.cconfig = null; S.cconfigTried = false; S.invites = {}; S.drives = {}; S.me = null; S.loaded = {me:false, members:false, appts:false, logs:false}; S.portalSub = false; S.portalPropio = false; S.credSub = false; inviteDone = false; ownerDone = false; }
 function leerCconfig(){
   if (!S.db || !S.uid || S.cconfigTried) return;
   S.cconfigTried = true;
@@ -464,11 +464,36 @@ function asegurarCanceladas(){
   const col = dist ? S.db.collection("members/"+dist+"/ventascanceladas") : S.db.collection("ventascanceladas");
   S.unsub.push(col.onSnapshot(s => { S.canceladas = {}; s.docs.forEach(d => S.canceladas[d.id] = d.data()); render(); }, e => console.log("canceladas", e.code||e)));
 }
+/* Listas de Leads (cartucho, cumpleaños, crédito). Katerine y cualquier Dirección
+   leen la colección compartida portallists, la misma que llena la cuenta de bots.
+   Andrés no: las suyas viven en members/{su uid}/portallists. */
+function asegurarListasLeads(){
+  if (!S.db || !S.uid) return;
+  const propio = typeof leadsPropios === "function" && leadsPropios();
+  if (propio) {
+    if (S.portalPropio) return;
+    S.portalPropio = true;
+    S.unsub.push(S.db.collection("members/"+S.uid+"/hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito propio", e.code||e)));
+    S.unsub.push(S.db.collection("members/"+S.uid+"/portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal propio", e.code||e)));
+    return;
+  }
+  const telePrograma = S.me?.role === "tele" && !S.me?.upline;
+  const ve = !!(S.isOwner || (typeof esBot === "function" && esBot()) || telePrograma);
+  const direccion = S.me?.role === "admin";
+  if (!S.portalSub && (ve || direccion)) {
+    S.portalSub = true;
+    S.unsub.push(S.db.collection("portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal", e.code||e)));
+  }
+  if (!S.credSub && ve) {
+    S.credSub = true;
+    S.unsub.push(S.db.collection("hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito", e.code||e)));
+  }
+}
 function subscribeAll(){
   if (S.subscribed) return; S.subscribed = true;
   const from = addMonths(today().slice(0,8)+"01", -1);
   const loadTimer = setTimeout(() => { if (!S.loaded.appts){ S.timedOut = true; render(); } }, 12000);
-  S.unsub.push(S.db.collection("members").onSnapshot(s => { S.members = {}; s.docs.forEach(d => S.members[d.id] = d.data()); if (S.members[S.uid]) S.me = S.members[S.uid]; S.loaded.members = true; if (S.subscribed) { subPagosDist(); subTeleDists(); subLider(); asegurarCanceladas(); } render(); }, onErr));
+  S.unsub.push(S.db.collection("members").onSnapshot(s => { S.members = {}; s.docs.forEach(d => S.members[d.id] = d.data()); if (S.members[S.uid]) S.me = S.members[S.uid]; S.loaded.members = true; if (S.subscribed) { subPagosDist(); subTeleDists(); subLider(); asegurarCanceladas(); asegurarListasLeads(); } render(); }, onErr));
   S.apub = {}; S.privs = {};
   S.unsub.push(S.db.collection("appts").onSnapshot(s => { S.apub = {}; s.docs.forEach(d => S.apub[d.id] = d.data()); S.loaded.appts = true; clearTimeout(loadTimer); S.timedOut = false; mergeAppts(); render(); setTimeout(migrarGrupos, 1500); setTimeout(heredarAgendas, 5000); }, onErr));
   const privQ = [["teleId", S.uid], ["socioId", S.uid], ["dador", S.uid], ["dueno", S.uid]]; if (S.me?.role === "tele" && !S.me?.upline) privQ.push(["tv", true]); if (S.isOwner || S.me?.role === "admin") privQ.push(["up", S.uid]);
@@ -491,13 +516,7 @@ function subscribeAll(){
   }
   asegurarCanceladas();
   if (typeof esEmp==="function" && esEmp(S.me)) S.unsub.push(S.db.collection("ctransfer").where("emprendedorId","==",S.uid).onSnapshot(s => { S.ctrans = {}; s.docs.forEach(d => S.ctrans[d.id] = d.data()); render(); }, e => console.log("ctransfer", e.code||e)));
-  if (typeof leadsPropios==="function" && leadsPropios()){
-    S.unsub.push(S.db.collection("members/"+S.uid+"/hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito propio", e.code||e)));
-    S.unsub.push(S.db.collection("members/"+S.uid+"/portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal propio", e.code||e)));
-  } else if (S.isOwner || esBot() || (S.me?.role === "tele" && !S.me?.upline)){
-    S.unsub.push(S.db.collection("hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito", e.code||e)));
-    S.unsub.push(S.db.collection("portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal", e.code||e)));
-  }
+  asegurarListasLeads();
   if (S.me?.role === "tele") S.unsub.push(S.db.collection("drives").onSnapshot(s => { S.drives = {}; s.docs.forEach(d => S.drives[d.id] = d.data()); render(); }, e => console.log(e)));
   else S.unsub.push(S.db.doc("drives/"+S.uid).onSnapshot(s => { if (s.exists) S.drives[S.uid] = s.data(); else delete S.drives[S.uid]; render(); }, e => console.log(e)));
   if (S.me?.role === "socio" && S.me?.tipo === "Socio distribuidor"){

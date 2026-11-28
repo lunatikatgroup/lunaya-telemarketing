@@ -368,7 +368,7 @@ service cloud.firestore {
     }
     match /portallists/{id} {
       function portalImporta() { return isOwnerEmail() || isBot(); }
-      function portalVe() { return isOwnerEmail() || isProgramTele() || isBot(); }
+      function portalVe() { return isAdmin() || isProgramTele() || isBot(); }
       function portalBase() {
         return request.resource.data.lista in ['cumple', 'filtros', 'mant']
           && request.resource.data.mes is string && request.resource.data.mes.matches('^\\d{4}-\\d{2}$')
