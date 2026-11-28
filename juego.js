@@ -894,7 +894,7 @@ function viewLeadsMeta(r, volver){
     ${plantillasCard()}
     ${window.anunciosCard ? anunciosCard() : ""}
     <div class="card"><h2>Prospectos que llegaron<span class="note">${nuevosLeads()} nuevo(s)</span></h2>
-      ${socs.length > 1 ? `<select class="i" id="jg-lsoc" style="margin-bottom:8px"><option value="">Todos los socios</option>${socs.map(id => `<option value="${id}" ${fs===id?"selected":""}>${esc(memberName(id))}</option>`).join("")}</select>` : ""}
+      ${socs.length > 1 ? `<p class="note" style="margin:-4px 0 6px">Toca un nombre para ver solo los prospectos de esa persona. El número es cuántos nuevos tiene.</p><div class="chips" style="flex-wrap:wrap;margin-bottom:10px"><button class="chip ${!fs?"on":""}" data-lsoc="">👥 Todos <b>${prospectos().filter(([,l]) => l.status==="nuevo").length}</b></button>${socs.map(id => [id, prospectos().filter(([,l]) => l.socioId===id && l.status==="nuevo").length, prospectos().filter(([,l]) => l.socioId===id).length]).sort((a,b) => b[1]-a[1] || b[2]-a[2]).map(([id,n]) => `<button class="chip ${fs===id?"on":""}" data-lsoc="${id}" style="display:inline-flex;align-items:center;gap:6px">${typeof av==="function"?av(id,20):""}${esc(firstName(memberName(id)))} <b>${n}</b></button>`).join("")}</div>${fs?`<p style="margin:0 0 8px"><b>Prospectos de ${esc(memberName(fs))}</b></p>`:""}` : ""}
       <div class="row" style="margin-bottom:10px"><button class="btn small ghost" id="jg-csv">⬇️ Descargar para el Drive</button>${fs && S.drives?.[fs]?.url ? `<a class="btn small ghost" href="${esc(S.drives[fs].url)}" target="_blank" rel="noopener">📂 Drive de ${esc(firstName(memberName(fs)))}</a>` : ""}</div>
       <div class="chips" style="margin-bottom:10px">${[["nuevo","Nuevos"],["llamado","Ya se llamó"],["cita","Con cita"],["no_interesa","No le interesa"],["todos","Todos"]].map(([k,l])=>`<button class="chip ${f===k?"on":""}" data-lf="${k}">${l}</button>`).join("")}</div>
       <div class="chips" style="margin-bottom:10px">${[["cliente","👥 Por cliente"],["junto","📋 Todos juntos"]].map(([k,l])=>`<button class="chip ${(S.f.lgrp||"cliente")===k?"on":""}" data-lgrp="${k}">${l}</button>`).join("")}</div>
@@ -971,7 +971,7 @@ function bindJuego(){
   if (q("jg-ins")) q("jg-ins").onclick = () => openInscribir();
   if (q("jg-camp")) q("jg-camp").onclick = () => openCampana();
   on("[data-lf]", b => b.onclick = () => { S.f.lead = b.dataset.lf; render(); });
-  if (q("jg-lsoc")) q("jg-lsoc").onchange = e => { S.f.lsoc = e.target.value; render(); };
+  document.querySelectorAll("[data-lsoc]").forEach(b => b.onclick = () => { S.f.lsoc = b.dataset.lsoc; render(); });
   if (q("jg-csv")) q("jg-csv").onclick = () => { const fs = S.f.lsoc || ""; const l = prospectos().filter(([,x]) => !fs || x.socioId===fs).sort((a,b) => (a[1].at||0) - (b[1].at||0));
     if (!l.length){ toast("No hay prospectos para descargar"); return; }
     csvDownload(`prospectos-${fs ? firstName(memberName(fs)).toLowerCase() : "todos"}-${today()}.csv`, [["Fecha","Programa","Cliente que refirió","Nombre","Teléfono","Regalo","De dónde","Socio","Estado","Notas"],
