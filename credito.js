@@ -41,22 +41,8 @@
     return "";
   }
   function parseTabla(text) {
-    const raw = String(text || "").trim();
-    if (!raw) return [];
-    if (raw[0] === "[" || raw[0] === "{") {
-      const data = JSON.parse(raw);
-      return Array.isArray(data) ? data : [data];
-    }
-    const lines = raw.split(/\r?\n/).filter(function (l) { return l.trim(); });
-    if (lines.length < 2) return [];
-    const sep = lines[0].split("\t").length > lines[0].split(",").length ? "\t" : ",";
-    const heads = lines[0].split(sep).map(function (h) { return h.trim(); });
-    return lines.slice(1).map(function (line) {
-      const cols = line.split(sep);
-      const o = {};
-      heads.forEach(function (h, i) { o[h] = (cols[i] || "").trim(); });
-      return o;
-    });
+    const T = (typeof module === "object" && module.exports) ? require("./tabla.js") : (typeof globalThis !== "undefined" ? globalThis.Tabla : null);
+    return T ? T.parseTabla(text) : [];
   }
   function filas(raw) {
     const warnings = [];

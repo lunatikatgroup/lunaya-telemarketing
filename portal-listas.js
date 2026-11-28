@@ -218,23 +218,16 @@
     const rowsOut = [...by.values()].map(function (r) { r.producto = r.producto.slice(0, 200); return r; });
     return { rows: rowsOut, warnings: warnings };
   }
+  function tabla() {
+    return (typeof module === "object" && module.exports) ? require("./tabla.js") : (typeof globalThis !== "undefined" ? globalThis.Tabla : null);
+  }
   function parseTabla(text) {
-    const raw = String(text || "").trim();
-    if (!raw) return [];
-    if (raw[0] === "[" || raw[0] === "{") {
-      const data = JSON.parse(raw);
-      return Array.isArray(data) ? data : [data];
-    }
-    const lines = raw.split(/\r?\n/).filter(function (l) { return l.trim(); });
-    if (lines.length < 2) return [];
-    const sep = (lines[0].split("\t").length > lines[0].split(",").length) ? "\t" : ",";
-    const heads = lines[0].split(sep).map(function (h) { return h.trim(); });
-    return lines.slice(1).map(function (line) {
-      const cols = line.split(sep);
-      const o = {};
-      heads.forEach(function (h, i) { o[h] = (cols[i] || "").trim(); });
-      return o;
-    });
+    const T = tabla();
+    return T ? T.parseTabla(text) : [];
+  }
+  function parseAoa(text) {
+    const T = tabla();
+    return T ? T.parseAoa(text) : [];
   }
 
   function parse(kind, aoa) {
@@ -244,5 +237,5 @@
     return parseCumples(aoa || []);
   }
 
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits };
 });
