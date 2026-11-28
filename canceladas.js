@@ -12,6 +12,13 @@
     return d.length >= 10 ? d.slice(-10) : d.slice(0, 20);
   }
   function fecha(v) {
+    if (typeof v === "number" && v > 20000 && v < 80000) {
+      const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+      return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+    }
+    if (v instanceof Date && !isNaN(v.getTime())) {
+      return v.getUTCFullYear() + "-" + String(v.getUTCMonth() + 1).padStart(2, "0") + "-" + String(v.getUTCDate()).padStart(2, "0");
+    }
     const s = texto(v);
     let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (m) return m[1] + "-" + m[2] + "-" + m[3];
@@ -102,7 +109,23 @@
 });
 
 const VC_ST = {pendiente:"Pendiente", contactado:"Contactado", cita:"Cita", no_interesado:"No interesado"};
-function veCanceladas(r){ return !!(S.isOwner || (typeof esBot==="function" && esBot()) || S.me?.role==="admin" || ((r|| (typeof role==="function" ? role() : ""))==="tele" && !S.me?.upline)); }
+function esDirectorPropio(m){ return !!(m && (m.leadsPropios===true || /andr[eé]s\s+mantilla/i.test(m.name||""))); }
+/* Andrés (o quien tenga leadsPropios) y su equipo: su distribución, nunca la de Katerine. */
+function distCancelDe(){
+  if (S.isOwner || (typeof esBot==="function" && esBot())) return "";
+  if (typeof leadsPropios==="function" && leadsPropios()) return S.uid;
+  const up = S.me?.upline || "";
+  if (up && esDirectorPropio(S.members && S.members[up])) return up;
+  return "";
+}
+function cancelRef(id){
+  const dist = distCancelDe();
+  return dist ? S.db.doc("members/"+dist+"/ventascanceladas/"+id) : S.db.doc("ventascanceladas/"+id);
+}
+function veCanceladas(r){
+  if (distCancelDe()) return true;
+  return !!(S.isOwner || (typeof esBot==="function" && esBot()) || S.me?.role==="admin" || ((r|| (typeof role==="function" ? role() : ""))==="tele" && !S.me?.upline));
+}
 function nCancelPend(){
   const hoy = typeof today==="function" ? today() : "";
   const C = window.Canceladas;
@@ -127,11 +150,14 @@ function viewCanceladas(){
   });
   rows.sort((a,b) => String(a[1].fecha_cancelacion||"").localeCompare(String(b[1].fecha_cancelacion||"")) || String(a[1].cliente).localeCompare(String(b[1].cliente), "es"));
   const telFmt = t => t && String(t).length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"sin teléfono");
-  const importa = S.isOwner || esBot() || S.me?.role==="admin";
+  const dist = distCancelDe();
+  const importaKat = !dist && (S.isOwner || esBot() || S.me?.role==="admin");
   const item = ([id,x]) => `<button class="item" data-vc="${esc(id)}" style="display:block"><div class="t">${esc(x.cliente)} <span class="tag ${(x.estado_seguimiento&&x.estado_seguimiento!=="pendiente")?"tg-good":"tg-warn"}">${esc(VC_ST[x.estado_seguimiento]||"Pendiente")}</span></div><div class="m">Orden ${esc(x.orden)} · ${esc(telFmt(x.telefono))} · cancelada ${esc(x.fecha_cancelacion||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${esc([x.productos, x.direccion, x.razon].filter(Boolean).join(" · "))}</div>${x.notas?`<div class="m">${esc(x.notas)}</div>`:""}</button>`;
-  return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<button class="btn small" id="vc-imp">Importar CSV o JSON</button>`:""}</div>
+  const volver = S.view!=="cancel" ? `<button class="btn ghost small" id="la-back">← Áreas</button>` : "";
+  const subir = dist ? `<label class="btn small">Subir CSV, Excel o JSON<input id="vc-file" type="file" accept=".csv,.xlsx,.xls,.json,text/csv,application/json" hidden></label><button class="btn small ghost" id="vc-imp">Pegar tabla</button>` : (importaKat ? `<button class="btn small" id="vc-imp">Importar CSV o JSON</button>` : "");
+  return `<div class="card"><div class="row" style="justify-content:space-between">${volver}${subir}</div>
     <h2>Ventas canceladas <span class="note">${rows.length}</span></h2>
-    <p class="note">Órdenes canceladas en RoyalOne. Se llaman para volver a sacar cita. Solo salen cuando ya pasaron 2 meses de la cancelación.${recientes?` Hay ${recientes} más reciente${recientes===1?"":"s"} guardada${recientes===1?"":"s"} que todavía no se muestra${recientes===1?"":"n"}.`:""}</p>
+    <p class="note">${dist?"Cancelaciones de tu distribución. No incluyen las de Katerine.":"Órdenes canceladas en RoyalOne."} Se llaman para volver a sacar cita. Solo salen cuando ya pasaron 2 meses de la cancelación.${recientes?` Hay ${recientes} más reciente${recientes===1?"":"s"} guardada${recientes===1?"":"s"} que todavía no se muestra${recientes===1?"":"n"}.`:""}</p>
     <input class="i" id="vc-q" placeholder="Buscar cliente, orden o teléfono" value="${esc(q)}">
     <div class="chips" style="margin-top:8px"><button class="chip ${anio==="todos"?"on":""}" data-vcanio="todos">Todos los años</button>${anos.map(a => `<button class="chip ${anio===a?"on":""}" data-vcanio="${a}">${a}</button>`).join("")}</div>
     <div class="chips">${[["pendiente","Pendiente"],["contactado","Contactado"],["cita","Cita"],["no_interesado","No interesado"],["todos","Todos"]].map(([k,l]) => `<button class="chip ${est===k?"on":""}" data-vcest="${k}">${l}</button>`).join("")}</div></div>
@@ -142,25 +168,60 @@ function bindCanceladas(){
   document.querySelectorAll("[data-vcanio]").forEach(b => b.onclick = () => { S.f.vcAnio = b.dataset.vcanio; render(); });
   document.querySelectorAll("[data-vcest]").forEach(b => b.onclick = () => { S.f.vcEst = b.dataset.vcest; render(); });
   document.querySelectorAll("[data-vc]").forEach(b => b.onclick = () => openCancelada(b.dataset.vc));
-  const imp = document.getElementById("vc-imp"); if (imp) imp.onclick = () => openModal(`<h3>Importar ventas canceladas</h3><p class="note">Columnas: orden, cliente, telefono, direccion, productos, total, fecha_cancelacion, razon, emprendedor. La misma orden se actualiza y no se borra el seguimiento. Las de mal crédito no se cargan: si la fila trae mal_credito = si, se omite.</p><textarea class="i" id="vc-txt" style="min-height:160px" placeholder="orden,cliente,telefono,direccion,productos,total,fecha_cancelacion,razon,emprendedor"></textarea><div class="row"><button class="btn" id="vc-ok">Importar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
+  const imp = document.getElementById("vc-imp"); if (imp) imp.onclick = () => abrirImportCancel("");
+  const file = document.getElementById("vc-file"); if (file) file.onchange = async () => { const f = file.files && file.files[0]; file.value = ""; if (f) abrirImportCancel(f); };
+}
+async function leerArchivoCancel(file){
+  const C = window.Canceladas; if (!C) throw new Error("sin parser");
+  const buf = await file.arrayBuffer();
+  const name = String(file.name||"").toLowerCase();
+  const head = new TextDecoder().decode(buf.slice(0, 80)).trim();
+  if (name.endsWith(".json") || name.endsWith(".csv") || name.endsWith(".txt") || head.startsWith("[") || head.startsWith("{") || /^[A-Za-z]/.test(head)) return C.filas(new TextDecoder().decode(buf));
+  await new Promise((ok, no) => { if (window.XLSX) return ok(); const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = () => no(new Error("xlsx")); document.head.appendChild(s); });
+  const wb = XLSX.read(buf, {type:"array"});
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:""});
+  const heads = aoa[0] || [];
+  const objs = aoa.slice(1).filter(r => (r||[]).some(c => c!=="" && c!=null)).map(r => { const o = {}; heads.forEach((h,i) => { o[h] = r[i]; }); return o; });
+  return C.filas(JSON.stringify(objs));
+}
+function resumenCancel(got, res){
+  const lineas = ["Nuevas: "+res.nuevas, "Actualizadas: "+res.actualizadas, "Omitidas: "+(got.warnings||[]).length];
+  (got.warnings||[]).forEach(w => lineas.push(w));
+  return lineas.map(l => `<p class="note" style="margin:2px 0">${esc(l)}</p>`).join("");
+}
+async function guardarCanceladas(rows){
+  const dist = distCancelDe();
+  let nuevas = 0, actualizadas = 0;
+  for (let i = 0; i < rows.length; i += 400) {
+    const b = S.db.batch();
+    rows.slice(i, i+400).forEach(row => {
+      const base = { orden: row.orden, cliente: row.cliente, telefono: row.telefono||"", direccion: row.direccion||"", productos: row.productos||"", total: row.total||0, fecha_cancelacion: row.fecha_cancelacion||"", razon: row.razon||"", emprendedor: row.emprendedor||"", mal_credito: false, actualizado: Date.now(), by: S.uid };
+      if (dist) base.dist = dist;
+      const prev = (S.canceladas||{})[row.orden];
+      if (prev) { b.set(cancelRef(row.orden), base, {merge:true}); actualizadas++; }
+      else { b.set(cancelRef(row.orden), Object.assign({ estado_seguimiento: "pendiente", notas: "" }, base)); nuevas++; }
+    });
+    await b.commit();
+  }
+  return { nuevas: nuevas, actualizadas: actualizadas };
+}
+function abrirImportCancel(file){
+  openModal(`<h3>${file?"Subir ventas canceladas":"Importar ventas canceladas"}</h3><p class="note">Columnas: orden, cliente, telefono, direccion, productos, total, fecha_cancelacion, razon, emprendedor. Opcional: mal_credito (sí se omite). La misma orden se actualiza y no se borra el seguimiento. Sirve CSV, Excel o JSON.</p>${file?`<p class="note">Archivo: ${esc(file.name)}</p>`:`<textarea class="i" id="vc-txt" style="min-height:160px" placeholder="orden,cliente,telefono,direccion,productos,total,fecha_cancelacion,razon,emprendedor"></textarea>`}<div id="vc-res"></div><div class="row"><button class="btn" id="vc-ok">${file?"Subir":"Importar"}</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     document.getElementById("vc-ok").onclick = async () => {
       const C = window.Canceladas; if (!C) return;
-      let got; try { got = C.filas(document.getElementById("vc-txt").value); } catch (e) { return toast("No pude leer la tabla."); }
-      if (!got.rows.length) return toast(got.warnings[0] || "No hay filas.");
-      let n = 0;
-      for (let i = 0; i < got.rows.length; i += 400) {
-        const b = S.db.batch();
-        got.rows.slice(i, i+400).forEach(row => {
-          const base = { orden: row.orden, cliente: row.cliente, telefono: row.telefono||"", direccion: row.direccion||"", productos: row.productos||"", total: row.total||0, fecha_cancelacion: row.fecha_cancelacion||"", razon: row.razon||"", emprendedor: row.emprendedor||"", mal_credito: false, actualizado: Date.now(), by: S.uid };
-          const prev = (S.canceladas||{})[row.orden];
-          if (prev) b.set(S.db.doc("ventascanceladas/"+row.orden), base, {merge:true});
-          else b.set(S.db.doc("ventascanceladas/"+row.orden), Object.assign({ estado_seguimiento: "pendiente", notas: "" }, base));
-          n++;
-        });
-        await b.commit();
-      }
-      closeModal(); toast("Listas " + n + " órdenes." + (got.warnings.length ? " " + got.warnings[0] : ""));
+      let got;
+      try { got = file ? await leerArchivoCancel(file) : C.filas(document.getElementById("vc-txt").value); }
+      catch (e) { return toast("No pude leer el archivo."); }
+      const box = document.getElementById("vc-res");
+      if (!got.rows.length) { if (box) box.innerHTML = resumenCancel(got, {nuevas:0, actualizadas:0}); return toast(got.warnings[0] || "No hay filas."); }
+      try {
+        const res = await guardarCanceladas(got.rows);
+        if (box) box.innerHTML = resumenCancel(got, res);
+        document.getElementById("vc-ok").disabled = true;
+        toast("Listo: "+res.nuevas+" nuevas, "+res.actualizadas+" actualizadas.");
+      } catch (e) { console.log(e); toast("No se pudo guardar."); }
     };
+    if (file) document.getElementById("vc-ok").click();
   });
 }
 function openCancelada(id){
@@ -177,7 +238,7 @@ function openCancelada(id){
     <div class="row"><button class="btn" id="vc-save">Guardar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     document.getElementById("vc-save").onclick = async () => {
       const o = { estado_seguimiento: document.getElementById("vc-st").value, notas: document.getElementById("vc-n").value.trim().slice(0,1000), actualizado: Date.now() };
-      try { await S.db.doc("ventascanceladas/"+id).update(o); Object.assign(S.canceladas[id], o); toast("Guardado"); closeModal(); render(); }
+      try { await cancelRef(id).update(o); Object.assign(S.canceladas[id], o); toast("Guardado"); closeModal(); render(); }
       catch (e) { console.log(e); toast("No se pudo guardar."); }
     };
   });

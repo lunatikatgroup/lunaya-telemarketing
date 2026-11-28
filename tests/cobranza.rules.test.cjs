@@ -305,6 +305,26 @@ test("el emprendedor solo ve y anota los clientes que le transfirieron", async (
   await assertFails(setDoc(doc(db(bot), "ctransfer/ord3"), transferencia({ ordenId: "ord3" })));
 });
 
+test("la distribución de Andrés no ve las cancelaciones de Katerine", async () => {
+  const andres = env.authenticatedContext("andres", { email: "andres@example.com" });
+  const jorge = env.authenticatedContext("jorge", { email: "jorge@example.com" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "members/andres"), { role: "socio", tipo: "Socio distribuidor", leadsPropios: true, name: "Andrés Mantilla" });
+    await setDoc(doc(d, "members/jorge"), { role: "socio", tipo: "Emprendedor", upline: "andres", name: "Jorge" });
+  });
+  await assertSucceeds(setDoc(doc(db(owner), "ventascanceladas/A100"), cancelada("kat")));
+  await assertFails(getDoc(doc(db(andres), "ventascanceladas/A100")));
+  await assertFails(getDoc(doc(db(jorge), "ventascanceladas/A100")));
+  const suya = cancelada("jorge", { dist: "andres" });
+  await assertSucceeds(setDoc(doc(db(jorge), "members/andres/ventascanceladas/A100"), suya));
+  await assertSucceeds(getDoc(doc(db(andres), "members/andres/ventascanceladas/A100")));
+  await assertSucceeds(updateDoc(doc(db(jorge), "members/andres/ventascanceladas/A100"), { estado_seguimiento: "cita", notas: "reagendada", actualizado: Date.now() }));
+  await assertFails(getDoc(doc(db(owner), "members/andres/ventascanceladas/A100")));
+  await assertFails(getDoc(doc(db(aris), "members/andres/ventascanceladas/A100")));
+  await assertFails(setDoc(doc(db(jorge), "members/kat/ventascanceladas/A100"), cancelada("jorge", { dist: "kat" })));
+});
+
 test("el bot crea postventa y no la borra", async () => {
   const ref = await assertSucceeds(addDoc(collection(db(bot), "cpost"), orden("bot@example.com")));
   await assertFails(deleteDoc(ref));

@@ -317,6 +317,55 @@ service cloud.firestore {
     match /members/{uid}/hcredito/{id} {
       allow read, write: if signedIn() && request.auth.uid == uid && isMember();
     }
+    // Ventas canceladas de la distribución de Andrés (o de quien tenga leadsPropios).
+    // Él y su equipo (patrocinador = ese uid) las ven y las cargan. Katerine no las lee aquí
+    // y ellos no leen la colección de ella.
+    match /members/{uid}/ventascanceladas/{id} {
+      function directorPropio() {
+        return exists(memberPath(uid)) && (
+          get(memberPath(uid)).data.get('leadsPropios', false) == true
+          || get(memberPath(uid)).data.get('name', '').lower().matches('.*andr[eé]s mantilla.*')
+        );
+      }
+      function enDist() {
+        return signedIn() && directorPropio() && (
+          request.auth.uid == uid
+          || (hasDoc() && meData().get('upline', '') == uid)
+        );
+      }
+      function fichaDist() {
+        return request.resource.data.orden == id
+          && request.resource.data.orden.matches('^[A-Za-z0-9][A-Za-z0-9_\\-]{0,39}$')
+          && request.resource.data.cliente is string && request.resource.data.cliente.size() > 0 && request.resource.data.cliente.size() <= 120
+          && request.resource.data.telefono is string && request.resource.data.telefono.size() <= 20
+          && request.resource.data.direccion is string && request.resource.data.direccion.size() <= 300
+          && request.resource.data.productos is string && request.resource.data.productos.size() <= 500
+          && request.resource.data.total is number && request.resource.data.total >= 0 && request.resource.data.total <= 500000
+          && request.resource.data.fecha_cancelacion is string && request.resource.data.fecha_cancelacion.size() <= 12
+          && request.resource.data.razon is string && request.resource.data.razon.size() <= 300
+          && request.resource.data.emprendedor is string && request.resource.data.emprendedor.size() <= 80
+          && request.resource.data.estado_seguimiento in ['pendiente', 'contactado', 'cita', 'no_interesado']
+          && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+          && request.resource.data.mal_credito is bool && request.resource.data.mal_credito == false
+          && request.resource.data.dist == uid
+          && request.resource.data.actualizado is number
+          && request.resource.data.by == request.auth.uid;
+      }
+      allow read: if enDist() && resource.data.mal_credito != true;
+      allow create: if enDist() && fichaDist()
+        && request.resource.data.estado_seguimiento == 'pendiente'
+        && request.resource.data.notas == '';
+      allow update: if enDist() && fichaDist()
+        && request.resource.data.estado_seguimiento == resource.data.estado_seguimiento
+        && request.resource.data.notas == resource.data.notas
+        && request.resource.data.dist == resource.data.dist;
+      allow update: if enDist()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado_seguimiento', 'notas', 'actualizado'])
+        && request.resource.data.estado_seguimiento in ['pendiente', 'contactado', 'cita', 'no_interesado']
+        && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+        && request.resource.data.actualizado is number;
+      allow delete: if signedIn() && request.auth.uid == uid && directorPropio();
+    }
     match /portallists/{id} {
       function portalImporta() { return isOwnerEmail() || isBot(); }
       function portalVe() { return isOwnerEmail() || isProgramTele() || isBot(); }
