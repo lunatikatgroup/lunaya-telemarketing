@@ -1551,9 +1551,7 @@ async function importarPortalTexto(kind, text){
       const got = PL.parseMantRows(PL.parseTabla(text));
       rows = got.rows; warnings = got.warnings;
     } else {
-      const lines = String(text||"").trim().split(/\r?\n/);
-      const sep = (lines[0]||"").includes("\t") ? "\t" : ",";
-      const aoa = lines.filter(Boolean).map(l => l.split(sep));
+      const aoa = PL.parseAoa ? PL.parseAoa(text) : [];
       const parsed = PL.parse(kind, aoa);
       rows = parsed.rows; warnings = parsed.warnings; mes = parsed.mes;
     }

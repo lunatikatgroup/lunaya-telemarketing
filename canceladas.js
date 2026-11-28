@@ -66,49 +66,9 @@
     }
     return "";
   }
-  /* Respeta comillas: "123 Main, San Diego" es una sola columna. Si no, la fecha se corre y queda vacía. */
-  function splitLinea(line, sep) {
-    const out = [];
-    let cur = "";
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i];
-      if (quoted) {
-        if (c === '"') {
-          if (line[i + 1] === '"') { cur += '"'; i++; }
-          else quoted = false;
-        } else cur += c;
-      } else if (c === '"') quoted = true;
-      else if (c === sep) { out.push(cur); cur = ""; }
-      else cur += c;
-    }
-    out.push(cur);
-    return out;
-  }
-  function separador(header) {
-    const n = function (sep) { return splitLinea(header, sep).length; };
-    const tabs = n("\t"), semis = n(";"), commas = n(",");
-    if (tabs >= semis && tabs >= commas && tabs > 1) return "\t";
-    if (semis > commas && semis > 1) return ";";
-    return ",";
-  }
   function parseTabla(raw) {
-    const src = String(raw || "").replace(/^\uFEFF/, "").trim();
-    if (!src) return [];
-    if (src[0] === "[" || src[0] === "{") {
-      const data = JSON.parse(src);
-      return Array.isArray(data) ? data : [data];
-    }
-    const lines = src.split(/\r?\n/).filter(function (l) { return l.trim(); });
-    if (lines.length < 2) return [];
-    const sep = separador(lines[0]);
-    const heads = splitLinea(lines[0], sep).map(function (h) { return h.trim(); });
-    return lines.slice(1).map(function (line) {
-      const cols = splitLinea(line, sep);
-      const o = {};
-      heads.forEach(function (h, i) { if (h) o[h] = texto(cols[i]); });
-      return o;
-    });
+    const T = (typeof module === "object" && module.exports) ? require("./tabla.js") : (typeof globalThis !== "undefined" ? globalThis.Tabla : null);
+    return T ? T.parseTabla(raw) : [];
   }
   function filas(raw) {
     const warnings = [];

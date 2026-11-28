@@ -16,6 +16,15 @@ test("el CSV y el JSON arman el depósito y no duplican la cuenta", () => {
   assert.equal(json.rows[0].cuenta, "10000002");
 });
 
+test("las notas entre comillas no corren el monto", () => {
+  const csv = 'cliente,cuenta,telefono,monto,fecha,emprendedor,notas\nAna Ejemplo,10000001,619-555-0101,250.50,2026-11-01,Rebeca,"inicial, en efectivo"\n';
+  const out = D.filas(csv);
+  assert.equal(out.rows[0].monto, 250.5);
+  assert.equal(out.rows[0].fecha, "2026-11-01");
+  assert.equal(out.rows[0].emprendedor, "Rebeca");
+  assert.equal(out.rows[0].notas, "inicial, en efectivo");
+});
+
 test("una fila sin cuenta no entra", () => {
   const out = D.filas("cliente,cuenta,telefono,monto,fecha,emprendedor,notas\nSin cuenta,,6195550101,10,2026-11-01,Rebeca,\n");
   assert.equal(out.rows.length, 0);

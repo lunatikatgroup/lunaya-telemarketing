@@ -42,6 +42,17 @@ test("el reporte de filtros junta las filas del mismo cliente", () => {
   assert.equal(out.rows[1].detalle, "WEB");
 });
 
+test("un producto entre comillas no corre las columnas del mantenimiento", () => {
+  const rows = P.parseTabla('cuenta,nombre,telefono,direccion,producto,fecha\n30000001,Ana Ejemplo,619-555-0101,"123 Main, San Diego","FP3K,PLUS,3500",2026-05-15\n');
+  const out = P.parseMantRows(rows);
+  assert.equal(out.rows[0].producto, "FP3K,PLUS,3500");
+  assert.equal(out.rows[0].direccion, "123 Main, San Diego");
+  assert.equal(out.rows[0].vence, "2026-11-15");
+  const aoa = P.parseAoa('Customer Name,Customer No,Home Phone\n"Ana, Ejemplo",10000001,619-555-0101\n');
+  assert.equal(aoa[1][0], "Ana, Ejemplo");
+  assert.equal(aoa[1][1], "10000001");
+});
+
 test("el mantenimiento se archiva en el mes en que cumple 6 meses", () => {
   const rows = P.parseTabla("cuenta,nombre,telefono,direccion,producto,fecha\n30000001,Ana Ejemplo,619-555-0101,123 Main St,Fresca Flow,2026-05-15\n");
   const out = P.parseMantRows(rows);
