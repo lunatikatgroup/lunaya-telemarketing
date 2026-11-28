@@ -44,10 +44,18 @@
     const day = Math.min(p[2], last);
     return dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
   }
-  /* Se muestra cuando ya pasaron 2 meses desde la cancelación. */
+  function fechaDe(v) {
+    if (v && typeof v === "object") {
+      if (typeof v.toDate === "function") return fecha(v.toDate());
+      if (typeof v.seconds === "number") return fecha(new Date(v.seconds * 1000));
+    }
+    return fecha(v);
+  }
+  /* Se muestra cuando ya pasaron 2 meses desde la cancelación. Una fecha vacía no cuenta como reciente. */
   function visibleEn(fechaCancel, hoy) {
-    const lim = addMonths(fechaCancel, 2);
-    return !!lim && !!hoy && lim <= hoy;
+    const iso = fechaDe(fechaCancel);
+    const lim = addMonths(iso, 2);
+    return !!lim && !!hoy && lim <= String(hoy).slice(0, 10);
   }
   function pick(obj, names) {
     const keys = Object.keys(obj || {});
@@ -58,8 +66,34 @@
     }
     return "";
   }
+  /* Respeta comillas: "123 Main, San Diego" es una sola columna. Si no, la fecha se corre y queda vacía. */
+  function splitLinea(line, sep) {
+    const out = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (quoted) {
+        if (c === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else quoted = false;
+        } else cur += c;
+      } else if (c === '"') quoted = true;
+      else if (c === sep) { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+  function separador(header) {
+    const n = function (sep) { return splitLinea(header, sep).length; };
+    const tabs = n("\t"), semis = n(";"), commas = n(",");
+    if (tabs >= semis && tabs >= commas && tabs > 1) return "\t";
+    if (semis > commas && semis > 1) return ";";
+    return ",";
+  }
   function parseTabla(raw) {
-    const src = String(raw || "").trim();
+    const src = String(raw || "").replace(/^\uFEFF/, "").trim();
     if (!src) return [];
     if (src[0] === "[" || src[0] === "{") {
       const data = JSON.parse(src);
@@ -67,12 +101,12 @@
     }
     const lines = src.split(/\r?\n/).filter(function (l) { return l.trim(); });
     if (lines.length < 2) return [];
-    const sep = lines[0].split("\t").length > lines[0].split(",").length ? "\t" : ",";
-    const heads = lines[0].split(sep).map(function (h) { return h.trim(); });
+    const sep = separador(lines[0]);
+    const heads = splitLinea(lines[0], sep).map(function (h) { return h.trim(); });
     return lines.slice(1).map(function (line) {
-      const cols = line.split(sep);
+      const cols = splitLinea(line, sep);
       const o = {};
-      heads.forEach(function (h, i) { o[h] = (cols[i] || "").trim(); });
+      heads.forEach(function (h, i) { if (h) o[h] = texto(cols[i]); });
       return o;
     });
   }
@@ -86,6 +120,11 @@
         warnings.push("Fila " + (i + 1) + ": falta el cliente o la orden.");
         return;
       }
+      const fechaRaw = pick(src, ["fecha_cancelacion", "fechacancelacion", "cancel date"]);
+      const fechaIso = fecha(fechaRaw);
+      if (fechaRaw !== "" && fechaRaw != null && !fechaIso) {
+        warnings.push("Fila " + (i + 1) + ": no entendí la fecha de cancelación (" + texto(fechaRaw).slice(0, 40) + ").");
+      }
       if (mal(pick(src, ["mal_credito", "malcredito", "credito"]))) {
         warnings.push("Fila " + (i + 1) + ": " + cliente + " tiene mal crédito y no se carga.");
         return;
@@ -97,7 +136,7 @@
         direccion: texto(pick(src, ["direccion", "address"])).slice(0, 300),
         productos: texto(pick(src, ["productos", "producto", "products"])).slice(0, 500),
         total: monto(pick(src, ["total", "monto", "amount"])),
-        fecha_cancelacion: fecha(pick(src, ["fecha_cancelacion", "fechacancelacion", "fecha", "cancel date"])),
+        fecha_cancelacion: fechaIso,
         razon: texto(pick(src, ["razon", "reason"])).slice(0, 300),
         emprendedor: texto(pick(src, ["emprendedor", "seller"])).slice(0, 80),
         mal_credito: false
@@ -105,7 +144,7 @@
     });
     return { rows: [...by.values()], warnings: warnings };
   }
-  return { filas: filas, visibleEn: visibleEn, ordenId: ordenId, addMonths: addMonths };
+  return { filas: filas, visibleEn: visibleEn, ordenId: ordenId, addMonths: addMonths, fechaDe: fechaDe };
 });
 
 const VC_ST = {pendiente:"Pendiente", contactado:"Contactado", cita:"Cita", no_interesado:"No interesado"};
@@ -136,8 +175,10 @@ function viewCanceladas(){
   const C = window.Canceladas;
   const hoy = today();
   const all = Object.entries(S.canceladas||{}).filter(([,x]) => !x.mal_credito);
+  const isoDe = x => C && C.fechaDe ? C.fechaDe(x.fecha_cancelacion) : "";
   const listas = all.filter(([,x]) => C && C.visibleEn(x.fecha_cancelacion, hoy));
-  const recientes = all.length - listas.length;
+  const sinFecha = all.filter(([,x]) => !isoDe(x)).length;
+  const recientes = all.length - listas.length - sinFecha;
   const anio = S.f.vcAnio || "todos";
   const est = S.f.vcEst || "pendiente";
   const q = (S.f.vcQ||"").trim().toLowerCase();
@@ -157,7 +198,7 @@ function viewCanceladas(){
   const subir = dist ? `<label class="btn small">Subir CSV, Excel o JSON<input id="vc-file" type="file" accept=".csv,.xlsx,.xls,.json,text/csv,application/json" hidden></label><button class="btn small ghost" id="vc-imp">Pegar tabla</button>` : (importaKat ? `<button class="btn small" id="vc-imp">Importar CSV o JSON</button>` : "");
   return `<div class="card"><div class="row" style="justify-content:space-between">${volver}${subir}</div>
     <h2>Ventas canceladas <span class="note">${rows.length}</span></h2>
-    <p class="note">${dist?"Cancelaciones de tu distribución. No incluyen las de Katerine.":"Órdenes canceladas en RoyalOne."} Se llaman para volver a sacar cita. Solo salen cuando ya pasaron 2 meses de la cancelación.${recientes?` Hay ${recientes} más reciente${recientes===1?"":"s"} guardada${recientes===1?"":"s"} que todavía no se muestra${recientes===1?"":"n"}.`:""}</p>
+    <p class="note">${dist?"Cancelaciones de tu distribución. No incluyen las de Katerine.":"Órdenes canceladas en RoyalOne."} Se llaman para volver a sacar cita. Solo salen cuando ya pasaron 2 meses de la cancelación.${recientes?` Hay ${recientes} más reciente${recientes===1?"":"s"} guardada${recientes===1?"":"s"} que todavía no se muestra${recientes===1?"":"n"}.`:""}${sinFecha?` Hay ${sinFecha} sin fecha de cancelación: hay que volver a importar el archivo para que se lea la columna fecha_cancelacion.`:""}</p>
     <input class="i" id="vc-q" placeholder="Buscar cliente, orden o teléfono" value="${esc(q)}">
     <div class="chips" style="margin-top:8px"><button class="chip ${anio==="todos"?"on":""}" data-vcanio="todos">Todos los años</button>${anos.map(a => `<button class="chip ${anio===a?"on":""}" data-vcanio="${a}">${a}</button>`).join("")}</div>
     <div class="chips">${[["pendiente","Pendiente"],["contactado","Contactado"],["cita","Cita"],["no_interesado","No interesado"],["todos","Todos"]].map(([k,l]) => `<button class="chip ${est===k?"on":""}" data-vcest="${k}">${l}</button>`).join("")}</div></div>
