@@ -73,3 +73,43 @@ test("el cartucho abre el mes actual, no el mantenimiento más lejano", () => {
   assert.equal(P.mesParaVer(["2026-10", "2027-01"], "2026-11", ""), "2026-10");
   assert.equal(P.mesParaVer([], "2026-11", ""), "2026-11");
 });
+
+test("la dirección dice si es California o Nueva York", () => {
+  assert.equal(P.lugarDe("123 Main, San Diego, CA 92101").codigo, "CA");
+  assert.equal(P.lugarDe("123 Main, San Diego, CA 92101").ciudad, "San Diego");
+  assert.equal(P.lugarDe("456 Oak, Brooklyn, NY 11201").codigo, "NY");
+  assert.equal(P.lugarDe("456 Oak, Brooklyn, New York 11201").codigo, "NY");
+  assert.equal(P.lugarDe("1 Pine, Austin, TX 78701").codigo, "TX");
+  assert.equal(P.lugarDe("").codigo, "");
+});
+
+test("el cruce usa la cuenta y solo el nombre si no hay dos iguales", () => {
+  const indice = P.indiceCredito([
+    { cuenta: "10000001", nombre: "Ana Ejemplo", tel: "6195550101", direccion: "123 Main, San Diego, CA 92101", debe: 40, creditoDisponible: 1500, cuota: 25 },
+    { cuenta: "20000002", nombre: "Luis Igual", tel: "6195550102", direccion: "1 A, Brooklyn, NY 11201", debe: 10, creditoDisponible: 400, cuota: 10 },
+    { cuenta: "20000003", nombre: "Luis Igual", tel: "6195550103", direccion: "2 B, Buffalo, NY 14201", debe: 10, creditoDisponible: 50, cuota: 10 }
+  ]);
+  const porCuenta = P.cruzar({ cuenta: "10000001", nombre: "Otra", tel: "", direccion: "" }, indice);
+  assert.equal(porCuenta.como, "cuenta");
+  assert.equal(porCuenta.tel, "6195550101");
+  assert.equal(porCuenta.disponible, 1500);
+  assert.equal(porCuenta.cuota, 25);
+  assert.equal(porCuenta.codigo, "CA");
+  const porNombre = P.cruzar({ cuenta: "999", nombre: "Ana Ejemplo", tel: "6195550199", direccion: "" }, indice);
+  assert.equal(porNombre.como, "nombre");
+  assert.equal(porNombre.tel, "6195550199");
+  assert.equal(porNombre.direccion.includes("San Diego"), true);
+  const ambiguo = P.cruzar({ cuenta: "", nombre: "Luis Igual", tel: "", direccion: "" }, indice);
+  assert.equal(ambiguo.como, "");
+  assert.equal(ambiguo.disponible, null);
+});
+
+test("el cumpleaños guarda la dirección si el Excel la trae", () => {
+  const aoa = [
+    ["CUSTOMER NAME", "CUSTOMER NO", "HOME PHONE", "CUSTOMER BALANCE", "BIRTH DAY", "ADDRESS", "CITY", "STATE", "ZIP"],
+    ["Ana Ejemplo", "10000001", "619-555-0101", 80, "November 6", "123 Main", "San Diego", "CA", "92101"]
+  ];
+  const out = P.parse("cumple", aoa);
+  assert.equal(out.rows[0].direccion, "123 Main, San Diego, CA 92101");
+  assert.equal(P.lugarDe(out.rows[0].direccion).codigo, "CA");
+});

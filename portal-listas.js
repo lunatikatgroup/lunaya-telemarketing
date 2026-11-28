@@ -81,6 +81,10 @@
     const iW = col(head, ["work phone"]);
     const iB = col(head, ["balance", "saldo"]);
     const iD = col(head, ["birth", "cumple"]);
+    const iDir = col(head, ["address", "direccion", "address1", "street"]);
+    const iCity = col(head, ["city", "ciudad"]);
+    const iSt = col(head, ["state", "estado"]);
+    const iZip = col(head, ["zip", "zip code", "postal"]);
     let serial = 0;
     aoa.slice(0, h).forEach(function (row) {
       (row || []).forEach(function (c) { if (typeof c === "number" && c > 40000 && c < 60000) serial = c; });
@@ -99,7 +103,8 @@
         tel: telDigits(row[iH]) || telDigits(row[iW]),
         tel2: telDigits(row[iW]) && telDigits(row[iW]) !== telDigits(row[iH]) ? telDigits(row[iW]) : "",
         saldo: typeof row[iB] === "number" ? Math.round(row[iB] * 100) / 100 : 0,
-        cumple: cumple, promo: "", detalle: "", estado: "", accion: ""
+        cumple: cumple, promo: "", detalle: "", estado: "", accion: "",
+        direccion: armarDireccion(iDir >= 0 ? row[iDir] : "", iCity >= 0 ? row[iCity] : "", iSt >= 0 ? row[iSt] : "", iZip >= 0 ? row[iZip] : "")
       });
     }
     const mm = (rows.find(function (x) { return x.cumple; }) || {}).cumple || "";
@@ -122,6 +127,10 @@
     const iA = col(head, ["action date", "fecha"]);
     const iM = col(head, ["promo month"]);
     const iS = col(head, ["customer status", "status"]);
+    const iDir = col(head, ["address", "direccion"]);
+    const iCity = col(head, ["city", "ciudad"]);
+    const iSt = col(head, ["state"]);
+    const iZip = col(head, ["zip", "zip code"]);
     let serial = 0;
     let promo = "";
     aoa.slice(0, h).forEach(function (row) {
@@ -143,7 +152,8 @@
       if (cuenta && cuenta.length >= 5) {
         cur = byCuenta.get(cuenta) || {
           cuenta: cuenta, nombre: nombre.slice(0, 120), tel: telDigits(row[iP]), tel2: "",
-          saldo: 0, cumple: "", promo: promo, detalle: "", estado: text(row[iS]).slice(0, 40), accion: ""
+          saldo: 0, cumple: "", promo: promo, detalle: "", estado: text(row[iS]).slice(0, 40), accion: "",
+          direccion: armarDireccion(iDir >= 0 ? row[iDir] : "", iCity >= 0 ? row[iCity] : "", iSt >= 0 ? row[iSt] : "", iZip >= 0 ? row[iZip] : "")
         };
         byCuenta.set(cuenta, cur);
       }
@@ -208,7 +218,12 @@
       const tel2 = telDigits(pick(src, ["tel2", "trabajo", "work phone", "telefono trabajo"]));
       if (tel) prev.tel = tel;
       if (tel2 && tel2 !== prev.tel) prev.tel2 = tel2;
-      const dir = text(pick(src, ["direccion", "address", "domicilio"])).slice(0, 300);
+      const dir = armarDireccion(
+        pick(src, ["direccion", "address", "domicilio"]),
+        pick(src, ["ciudad", "city"]),
+        pick(src, ["estado", "state"]),
+        pick(src, ["zip", "zip code", "cp"])
+      );
       if (dir) prev.direccion = dir;
       const prod = text(pick(src, ["producto", "productos", "product", "producto comprado"])).slice(0, 200);
       if (prod && prev.producto.indexOf(prod) < 0) prev.producto = (prev.producto ? prev.producto + ", " : "") + prod;
@@ -241,6 +256,86 @@
     const antes = list.filter(function (m) { return m <= actual; });
     return antes.length ? antes[antes.length - 1] : list[0];
   }
+  function normNombre(s) {
+    return String(s == null ? "" : s).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+  }
+  function codigoEstado(v) {
+    const s = String(v == null ? "" : v).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (s === "ca" || s === "california" || s === "calif") return "CA";
+    if (s === "ny" || s === "new york" || s === "n y" || s === "n.y.") return "NY";
+    const ab = s.toUpperCase();
+    return /^[A-Z]{2}$/.test(ab) ? ab : "";
+  }
+  /* Ciudad y estado salen de la dirección ya guardada. No hace falta un campo nuevo. */
+  function lugarDe(direccion) {
+    const s = text(direccion);
+    if (!s) return { ciudad: "", estado: "", codigo: "" };
+    let m = s.match(/([A-Za-z][A-Za-z .'-]{1,40}?),\s*([A-Za-z][A-Za-z .]{1,20}?)\s+(\d{5}(?:-\d{4})?)\s*$/);
+    if (m) {
+      const codigo = codigoEstado(m[2]);
+      return { ciudad: m[1].trim(), estado: codigo || text(m[2]), codigo: codigo };
+    }
+    m = s.match(/([A-Za-z][A-Za-z .'-]{1,40}?)\s+(CA|NY|California|New York)\b/i);
+    if (m) {
+      const codigo = codigoEstado(m[2]);
+      return { ciudad: m[1].replace(/,$/, "").trim(), estado: codigo, codigo: codigo };
+    }
+    if (/\bcalifornia\b/i.test(s) || /\bCA\b/.test(s)) return { ciudad: "", estado: "CA", codigo: "CA" };
+    if (/\bnew york\b/i.test(s) || /\bNY\b/.test(s)) return { ciudad: "", estado: "NY", codigo: "NY" };
+    return { ciudad: "", estado: "", codigo: "" };
+  }
+  function armarDireccion(calle, ciudad, estado, zip) {
+    const c = text(calle), ci = text(ciudad), es = text(estado), z = text(zip);
+    const cola = [ci, [es, z].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    if (!c) return cola.slice(0, 300);
+    if (cola && c.toLowerCase().indexOf(cola.toLowerCase()) < 0) return (c + ", " + cola).slice(0, 300);
+    return c.slice(0, 300);
+  }
+  function indiceCredito(lista) {
+    const porCuenta = {};
+    const porNombre = {};
+    (lista || []).forEach(function (c) {
+      const cuenta = String(c.cuenta || c.id || "").replace(/\D/g, "");
+      if (cuenta && !porCuenta[cuenta]) porCuenta[cuenta] = c;
+      const n = normNombre(c.nombre);
+      if (!n) return;
+      if (Object.prototype.hasOwnProperty.call(porNombre, n)) porNombre[n] = null;
+      else porNombre[n] = c;
+    });
+    return { porCuenta: porCuenta, porNombre: porNombre };
+  }
+  /* Cruce: primero el número de cuenta. El nombre solo si hay una sola ficha con ese nombre. */
+  function cruzar(fila, indice) {
+    const cuenta = String((fila && fila.cuenta) || "").replace(/\D/g, "");
+    let cred = null;
+    let como = "";
+    if (indice && cuenta && indice.porCuenta[cuenta]) { cred = indice.porCuenta[cuenta]; como = "cuenta"; }
+    else if (indice) {
+      const n = normNombre(fila && fila.nombre);
+      const hit = n && indice.porNombre[n];
+      if (hit) { cred = hit; como = "nombre"; }
+    }
+    const tel = text(fila && fila.tel) || text(cred && cred.tel);
+    const direccion = text(fila && fila.direccion) || text(cred && cred.direccion);
+    const lugar = lugarDe(direccion);
+    const num = function (v) { if (v == null || v === "") return null; const n = +v; return Number.isFinite(n) ? n : null; };
+    const debeCred = cred ? num(cred.debe) : null;
+    const saldoCred = cred ? num(cred.saldo) : null;
+    const saldoFila = fila ? num(fila.saldo) : null;
+    return {
+      cuenta: cuenta,
+      tel: tel,
+      tel2: text(fila && fila.tel2),
+      direccion: direccion,
+      ciudad: lugar.ciudad,
+      estado: lugar.codigo || lugar.estado,
+      codigo: lugar.codigo,
+      debe: debeCred != null ? debeCred : (saldoCred != null ? saldoCred : saldoFila),
+      cuota: cred ? num(cred.cuota) : null,
+      disponible: cred ? num(cred.creditoDisponible) : null,
+      como: como
+    };
+  }
   function parse(kind, aoa) {
     const k = kind || detect(aoa);
     if (k === "filtros") return parseFiltros(aoa || []);
@@ -248,5 +343,5 @@
     return parseCumples(aoa || []);
   }
 
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar };
 });
