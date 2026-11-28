@@ -853,13 +853,19 @@ function kitPlantilla(code, mine){ const t = (S.config?.plantillasAd||{})[code] 
     <div class="row" style="margin-top:10px"><a class="btn ghost" href="${link}&prueba=1" target="_blank" rel="noopener">👀 Probar mi link</a><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     const cp = async v => { try { await navigator.clipboard.writeText(v); toast("Copiado"); } catch { toast("Mantén presionado para copiar"); } };
     document.getElementById("kt-l").onclick = () => cp(link); document.getElementById("kt-t").onclick = () => cp(txt); }); }
-function veLeadsOp(r){ return !!(S.isOwner || esBot() || (r==="tele" && !S.me?.upline)); }
+/* Andrés (o quien Katerine marque con «leadsPropios») tiene las mismas áreas de Leads, pero con SUS propias listas:
+   se guardan dentro de su perfil (members/{uid}/...), así no ve los clientes de Katerine ni ella los mezcla con los de él */
+function leadsPropios(){ return !S.isOwner && !esBot() && S.me?.role==="socio" && (S.me?.leadsPropios===true || /andr[eé]s\s+mantilla/i.test(S.me?.name||"")); }
+const portalDoc = id => leadsPropios() ? S.db.doc("members/"+S.uid+"/portallists/"+id) : S.db.doc("portallists/"+id);
+const credDoc = id => leadsPropios() ? S.db.doc("members/"+S.uid+"/hcredito/"+id) : S.db.doc("hcredito/"+id);
+function veLeadsOp(r){ return !!(S.isOwner || esBot() || (r==="tele" && !S.me?.upline) || leadsPropios()); }
 function viewJuego(r){
   const op = veLeadsOp(r);
   const area = S.f.leadArea || (S.f.credito && op ? "credito" : "");
   if (op && !area) return viewLeadsAreas();
   if (area==="cartucho" && op) return viewCartucho();
   if (area==="credito" && op) return viewCredito();
+  if (area==="cumple" && op) return viewCumples();
   return viewLeadsMeta(r, op);
 }
 function viewLeadsAreas(){
@@ -870,7 +876,8 @@ function viewLeadsAreas(){
   return `<div class="card"><h2>Leads</h2><p class="note" style="margin-top:-6px">Elige el área. Cada una conserva sus propias llamadas, notas y citas.</p></div>
     ${card("meta","#be185d","Leads Meta","Ruleta, anuncios de Meta, el 4 en 14 y los demás programas de regalos.", meta, "nuevo(s)")}
     ${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
-    ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}`;
+    ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}
+    ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => cumpleEn(x[1].cumple, "semana") && (!x[1].status || x[1].status==="nuevo")).length, "esta semana")}`;
 }
 function viewLeadsMeta(r, volver){
   const f = S.f.lead || "nuevo"; const fs = S.f.lsoc || ""; const socs = [...new Set(prospectos().map(([,l]) => l.socioId))];
@@ -907,6 +914,7 @@ function bindJuego(){
   document.querySelectorAll("[data-leadarea]").forEach(b => b.onclick = () => { S.f.leadArea = b.dataset.leadarea; S.f.credito = b.dataset.leadarea==="credito"; render(); });
   const back = document.getElementById("la-back"); if (back) back.onclick = () => { S.f.leadArea = ""; S.f.credito = false; render(); };
   if (document.querySelector("[data-leadarea]")) return;
+  if (document.getElementById("cu-q")) return bindCumples();
   if (document.getElementById("p-mes")) return bindCartucho();
   if (document.querySelector("[data-hc]") || document.getElementById("hc-imp")) return bindCredito();
   document.querySelectorAll("[data-adp]").forEach(b => b.onclick = () => { S.f.adp = b.dataset.adp; render(); });
@@ -1364,9 +1372,9 @@ function metaExcluir(){ const tel = t => { let d = String(t||"").replace(/\D/g,"
   toast(`✅ ${rows.length-1} teléfonos en la lista`); }
 
 function viewCredito(){
-  const f = S.f.cf || (S.isOwner || esBot() ? "todos" : "califica");
+  const f = S.f.cf || (S.isOwner || esBot() || leadsPropios() ? "todos" : "califica");
   const all = Object.entries(S.hcredito || {});
-  const importa = S.isOwner || esBot();
+  const importa = S.isOwner || esBot() || leadsPropios();
   const rows = all.filter(([,x]) => {
     if (!importa && x.califica !== true) return false;
     if (f==="todos") return true;
@@ -1399,8 +1407,8 @@ function bindCredito(){
         got.rows.slice(i, i+400).forEach(row => {
           const base = {cuenta:row.cuenta, nombre:row.nombre, tel:row.tel||"", correo:row.correo||"", direccion:row.direccion||"", nivel:row.nivel, pagos:row.pagos, ultimoPago:row.ultimoPago||"", saldo:row.saldo||0, emprendedor:row.emprendedor||"", califica:!!row.califica, motivo:row.motivo||"", by:S.uid, updatedAt:Date.now()};
           const prev = (S.hcredito||{})[row.cuenta];
-          if (prev) b.set(S.db.doc("hcredito/"+row.cuenta), base, {merge:true});
-          else b.set(S.db.doc("hcredito/"+row.cuenta), Object.assign({status:"nuevo", notes:"", socioId:"", apptId:"", statusAt:0, intentos:[]}, base));
+          if (prev) b.set(credDoc(row.cuenta), base, {merge:true});
+          else b.set(credDoc(row.cuenta), Object.assign({status:"nuevo", notes:"", socioId:"", apptId:"", statusAt:0, intentos:[]}, base));
           n++;
         });
         await b.commit();
@@ -1430,13 +1438,13 @@ function openCredito(id){
       extra = extra || {};
       const o = {status: extra.status || document.getElementById("hc-st").value, notes:document.getElementById("hc-n").value.trim().slice(0,1000), socioId:document.getElementById("hc-para").value||"", statusAt:Date.now()};
       if (extra.intentos) o.intentos = extra.intentos;
-      try { await S.db.doc("hcredito/"+id).update(o); Object.assign(S.hcredito[id], {status:o.status, notes:o.notes, socioId:o.socioId, statusAt:o.statusAt}); if (extra.r) (S.hcredito[id].intentos = S.hcredito[id].intentos||[]).push({at:o.statusAt, by:S.uid, r:extra.r}); toast("Guardado"); openCredito(id); }
+      try { await credDoc(id).update(o); Object.assign(S.hcredito[id], {status:o.status, notes:o.notes, socioId:o.socioId, statusAt:o.statusAt}); if (extra.r) (S.hcredito[id].intentos = S.hcredito[id].intentos||[]).push({at:o.statusAt, by:S.uid, r:extra.r}); toast("Guardado"); openCredito(id); }
       catch(e){ console.log(e); toast("No se pudo guardar."); }
     };
     document.querySelectorAll("[data-hcint]").forEach(b => b.onclick = () => guardar({r:b.dataset.hcint, intentos: firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:b.dataset.hcint}), status: b.dataset.hcint==="ok" ? "llamado" : document.getElementById("hc-st").value}));
     document.getElementById("hc-save").onclick = () => guardar();
     document.getElementById("hc-cita").onclick = () => { const para = document.getElementById("hc-para").value; if (!para) return toast("Elige para quién es la cita."); const own = para===S.uid; if (!own) { if (!S.members[para]) return toast("Esa persona ya no está en el equipo."); S.world = para; }
-      const pre = {name:x.nombre, phone: tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel, notes:"Nivel de crédito Hy Cite. Cuenta "+x.cuenta+". Nivel "+x.nivel+", "+x.pagos+" pagos.", onSaved: aid => S.db.doc("hcredito/"+id).update({status:"cita", apptId:aid, socioId:para, statusAt:Date.now()}).catch(()=>{})};
+      const pre = {name:x.nombre, phone: tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel, notes:"Nivel de crédito Hy Cite. Cuenta "+x.cuenta+". Nivel "+x.nivel+", "+x.pagos+" pagos.", onSaved: aid => credDoc(id).update({status:"cita", apptId:aid, socioId:para, statusAt:Date.now()}).catch(()=>{})};
       closeModal(); openCitaForm(own ? "" : "Leads", own, pre); };
   });
 }
@@ -1463,7 +1471,7 @@ function viewCartucho(){
   const meses = [...new Set(Object.values(S.portal||{}).map(x => x.mes).filter(Boolean).concat([today().slice(0,7)]))].sort();
   if (!S.pMes || !meses.includes(S.pMes)) S.pMes = meses[meses.length-1];
   const filtro = S.pFilt || "todos";
-  const importa = S.isOwner || esBot();
+  const importa = S.isOwner || esBot() || leadsPropios();
   const sec = (lista, titulo, nota) => { const rows = portalFilas(lista); return `<div class="card"><h2>${titulo} <span class="note">${rows.length}</span></h2><p class="note" style="margin-top:-6px">${nota}</p>${rows.length?`<div class="list">${rows.map(([id,x]) => portalItem(id,x)).join("")}</div>`:`<div class="empty">Nadie en ${esc(S.pMes)}.</div>`}</div>`; };
   const cumple = portalFilas("cumple");
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button></div>
@@ -1507,7 +1515,7 @@ function openPortalCliente(id){
       if (sigue && status==="nuevo") status = "seguimiento";
       const o = {status, notes, sigue, statusAt:Date.now(), updatedAt:Date.now()};
       if (resultado) o.intentos = firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:resultado});
-      try { await S.db.doc("portallists/"+id).update(o); Object.assign(S.portal[id], {status, notes, sigue, statusAt:o.statusAt}); if (resultado) (S.portal[id].intentos = S.portal[id].intentos || []).push({at:o.statusAt, by:S.uid, r:resultado}); toast("Guardado"); openPortalCliente(id); }
+      try { await portalDoc(id).update(o); Object.assign(S.portal[id], {status, notes, sigue, statusAt:o.statusAt}); if (resultado) (S.portal[id].intentos = S.portal[id].intentos || []).push({at:o.statusAt, by:S.uid, r:resultado}); toast("Guardado"); openPortalCliente(id); }
       catch(e){ console.log(e); toast("No se pudo guardar."); }
     };
     document.querySelectorAll("[data-pint]").forEach(b => b.onclick = () => guardar(b.dataset.pint));
@@ -1570,12 +1578,52 @@ async function guardarPortal(kind, mes, rows, warnings){
       const id = PL.docId(kind, mes, row.cuenta);
       const base = {lista:kind, mes, cuenta:row.cuenta, nombre:row.nombre||"Sin nombre", tel:row.tel||"", tel2:row.tel2||"", direccion:(row.direccion||"").slice(0,300), producto:(row.producto||"").slice(0,200), vence:row.vence||"", saldo:+row.saldo||0, cumple:row.cumple||"", promo:(row.promo||"").slice(0,160), detalle:(row.detalle||"").slice(0,200), estado:row.estado||"", accion:row.accion||"", by:S.uid, updatedAt:Date.now()};
       const prev = (S.portal||{})[id];
-      if (prev) b.set(S.db.doc("portallists/"+id), base, {merge:true});
-      else b.set(S.db.doc("portallists/"+id), Object.assign({status:"nuevo", notes:"", sigue:"", statusAt:0, intentos:[]}, base));
+      if (prev) b.set(portalDoc(id), base, {merge:true});
+      else b.set(portalDoc(id), Object.assign({status:"nuevo", notes:"", sigue:"", statusAt:0, intentos:[]}, base));
       n++;
     });
     await b.commit();
   }
   S.pMes = mes;
   toast("Listos " + n + " clientes de " + mes + ((warnings||[]).length ? ". " + warnings[0] : ""));
+}
+
+/* ===== Cumpleaños de clientes: de las listas del portal (Customer Birthdays) y cualquier lista que traiga la fecha ===== */
+function cumplesLista(){ const seen = new Map();
+  Object.entries(S.portal||{}).forEach(([id,x]) => { if (!/^\d{2}-\d{2}$/.test(String(x.cumple||""))) return; const k = String(x.tel||"").slice(-10) || String(x.cuenta||"") || String(x.nombre||"").toLowerCase();
+    const prev = seen.get(k); if (!prev || (x.lista==="cumple" && prev[1].lista!=="cumple") || String(x.mes||"") > String(prev[1].mes||"")) seen.set(k, [id,x]); });
+  return [...seen.values()]; }
+/* ¿El cumpleaños (MM-DD) cae en el periodo? semana = hoy a 6 días; mes / prox = mes actual / siguiente; "MM" = ese mes; año = todos */
+function cumpleEn(mmdd, per){ const hoy = today(), y = +hoy.slice(0,4); const md = String(mmdd||""); if (!/^\d{2}-\d{2}$/.test(md)) return false;
+  if (per==="ano") return true;
+  if (per==="semana"){ for (let i = 0; i < 7; i++) if (addDays(hoy, i).slice(5)===md) return true; return false; }
+  if (per==="mes") return md.slice(0,2)===hoy.slice(5,7);
+  if (per==="prox"){ const m = (+hoy.slice(5,7)) % 12 + 1; return +md.slice(0,2)===m; }
+  if (/^\d{2}$/.test(per)) return md.slice(0,2)===per;
+  return false; }
+const MES_NOM = ["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function viewCumples(){ const PL = window.PortalListas; const telFmtP = t => t && String(t).length===10 ? `(${String(t).slice(0,3)}) ${String(t).slice(3,6)}-${String(t).slice(6)}` : (t||""); const per = S.f.cuPer || "mes"; const q = String(S.f.cuQ||"").toLowerCase().trim(); const hoy = today();
+  const orden = md => { const d = md.replace("-",""), h = hoy.slice(5).replace("-",""); return per==="ano" || per==="semana" ? (d >= h ? d : "1"+d) : d; };
+  const L = cumplesLista().filter(([,x]) => cumpleEn(x.cumple, per) && (!q || [x.nombre, x.tel, x.cuenta, x.direccion].join(" ").toLowerCase().includes(q))).sort((a,b) => orden(a[1].cumple).localeCompare(orden(b[1].cumple)) || String(a[1].nombre).localeCompare(String(b[1].nombre),"es"));
+  const fila = ([id,x]) => { const esHoy = x.cumple===hoy.slice(5); const ult = (x.intentos||[]).slice(-1)[0];
+    return `<button class="item" data-pl="${esc(id)}" style="display:block;${esHoy?"border-left:6px solid #c026d3;background:linear-gradient(90deg,rgba(192,38,211,.12),transparent 70%)":""}"><div class="t">🎂 <b>${esc(PL ? PL.cumpleTxt(x.cumple) : x.cumple)}</b> · ${esc(x.nombre||"Cliente")} ${esHoy?`<span class="tag" style="background:#c026d3;color:#fff">¡Hoy!</span>`:""} <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc((typeof PL_ST!=="undefined" && PL_ST[x.status]) || "Sin llamar")}</span></div><div class="m">${esc([telFmtP(x.tel)||"sin teléfono", x.direccion||"", x.producto||"", x.cuenta?"cuenta "+x.cuenta:""].filter(Boolean).join(" · "))}</div>${ult?`<div class="m">Última: ${esc((typeof PL_ST!=="undefined" && PL_ST[ult.r])||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short"})} · ${esc(memberName(ult.by))}</div>`:""}</button>`; };
+  let cuerpo;
+  if (per==="ano"){ const g = {}; L.forEach(r => (g[r[1].cumple.slice(0,2)] ||= []).push(r)); const ms = Object.keys(g).sort((a,b) => ((+a - +hoy.slice(5,7) + 12) % 12) - ((+b - +hoy.slice(5,7) + 12) % 12));
+    cuerpo = ms.length ? ms.map(m => `<div class="card"><h2>${MES_NOM[+m]} <span class="note">${g[m].length}</span></h2><div class="list">${g[m].map(fila).join("")}</div></div>`).join("") : `<div class="card empty">No hay cumpleaños con ese filtro.</div>`; }
+  else cuerpo = `<div class="card"><h2>${per==="semana"?"Esta semana":per==="mes"?MES_NOM[+hoy.slice(5,7)]:per==="prox"?MES_NOM[(+hoy.slice(5,7))%12+1]:MES_NOM[+per]} <span class="note">${L.length}</span></h2>${L.length?`<div class="list">${L.map(fila).join("")}</div>`:`<div class="empty">No hay cumpleaños con ese filtro.</div>`}</div>`;
+  const ch = (k,t) => `<button class="chip ${per===k?"on":""}" data-cuper="${k}">${t}</button>`;
+  const importa = S.isOwner || esBot() || leadsPropios();
+  return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<label class="btn small">Subir Excel de cumpleaños<input id="cu-file" type="file" accept=".xls,.xlsx,.html,text/html,.csv" hidden></label>`:""}</div>
+    <h2>🎂 Cumpleaños de clientes</h2>
+    <div class="chips" style="flex-wrap:wrap">${ch("semana","Esta semana")}${ch("mes","Este mes")}${ch("prox","Próximo mes")}${ch("ano","Todo el año")}
+      <select class="i" id="cu-mes" style="width:auto;padding:4px 8px"><option value="">Otro mes…</option>${MES_NOM.slice(1).map((n,i) => { const v = String(i+1).padStart(2,"0"); return `<option value="${v}" ${per===v?"selected":""}>${n}</option>`; }).join("")}</select></div>
+    <input class="i" id="cu-q" type="search" placeholder="🔍 Buscar por nombre, teléfono o cuenta" value="${esc(S.f.cuQ||"")}" style="margin-top:8px">
+    <p class="note" style="margin-top:6px">Sale de la lista de cumpleaños del portal de Hy Cite (Customer Birthdays). Toca un cliente para llamarlo y anotar cómo te fue, igual que en las otras listas.</p></div>
+    ${cuerpo}`; }
+function bindCumples(){
+  document.querySelectorAll("[data-cuper]").forEach(b => b.onclick = () => { S.f.cuPer = b.dataset.cuper; render(); });
+  const m = document.getElementById("cu-mes"); if (m) m.onchange = () => { if (m.value){ S.f.cuPer = m.value; render(); } };
+  const q = document.getElementById("cu-q"); if (q) q.oninput = () => { S.f.cuQ = q.value; clearTimeout(S.cuT); S.cuT = setTimeout(() => { q.blur(); render(); setTimeout(() => { const n = document.getElementById("cu-q"); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 500); };
+  document.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => openPortalCliente(b.dataset.pl));
+  const f = document.getElementById("cu-file"); if (f) f.onchange = async () => { const x = f.files && f.files[0]; f.value = ""; if (x) importarPortal(x); };
 }
