@@ -190,6 +190,8 @@ test("el nivel de crédito lo ve la operación de Katerine y lo importa el bot",
   await assertSucceeds(setDoc(doc(db(owner), "hcredito/10000001"), ficha("kat")));
   await assertSucceeds(getDoc(doc(db(aris), "hcredito/10000001")));
   await assertSucceeds(updateDoc(doc(db(aris), "hcredito/10000001"), { intentos: arrayUnion({ at: 1, by: "aris", r: "nc" }), status: "nuevo", statusAt: 1 }));
+  await assertSucceeds(updateDoc(doc(db(aris), "hcredito/10000001"), { creditoDisponible: 1500, debe: 200, cuota: 40 }));
+  await assertFails(updateDoc(doc(db(aris), "hcredito/10000001"), { nombre: "Otro nombre" }));
   await assertFails(getDoc(doc(db(stranger), "hcredito/10000001")));
   await assertFails(getDoc(doc(db(andres), "hcredito/10000001")));
   await assertFails(getDoc(doc(db(dist), "hcredito/10000001")));
