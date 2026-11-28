@@ -426,6 +426,44 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Ventas canceladas de RoyalOne. Las carga Dirección o la cuenta de bots.
+    // Las telemarketers del programa anotan el seguimiento. No las ven los distribuidores.
+    match /ventascanceladas/{id} {
+      function cancelVe() { return isAdmin() || isBot() || isProgramTele(); }
+      function cancelCarga() { return isAdmin() || isBot(); }
+      function cancelFicha() {
+        return request.resource.data.orden == id
+          && request.resource.data.orden.matches('^[A-Za-z0-9][A-Za-z0-9_\\-]{0,39}$')
+          && request.resource.data.cliente is string && request.resource.data.cliente.size() > 0 && request.resource.data.cliente.size() <= 120
+          && request.resource.data.telefono is string && request.resource.data.telefono.size() <= 20
+          && request.resource.data.direccion is string && request.resource.data.direccion.size() <= 300
+          && request.resource.data.productos is string && request.resource.data.productos.size() <= 500
+          && request.resource.data.total is number && request.resource.data.total >= 0 && request.resource.data.total <= 500000
+          && request.resource.data.fecha_cancelacion is string && request.resource.data.fecha_cancelacion.size() <= 12
+          && request.resource.data.razon is string && request.resource.data.razon.size() <= 300
+          && request.resource.data.emprendedor is string && request.resource.data.emprendedor.size() <= 80
+          && request.resource.data.estado_seguimiento in ['pendiente', 'contactado', 'cita', 'no_interesado']
+          && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+          && request.resource.data.mal_credito is bool
+          && request.resource.data.mal_credito == false
+          && request.resource.data.actualizado is number
+          && request.resource.data.by == request.auth.uid;
+      }
+      allow read: if cancelVe() && resource.data.mal_credito != true;
+      allow create: if cancelCarga() && cancelFicha()
+        && request.resource.data.estado_seguimiento == 'pendiente'
+        && request.resource.data.notas == '';
+      allow update: if cancelCarga() && cancelFicha()
+        && request.resource.data.estado_seguimiento == resource.data.estado_seguimiento
+        && request.resource.data.notas == resource.data.notas;
+      allow update: if (isAdmin() || isProgramTele())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado_seguimiento', 'notas', 'actualizado'])
+        && request.resource.data.estado_seguimiento in ['pendiente', 'contactado', 'cita', 'no_interesado']
+        && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+        && request.resource.data.actualizado is number;
+      allow delete: if isOwnerEmail();
+    }
+
     // Prospectos de la ruleta: los ven el socio, quien creó el link, su director o distribuidor
     // y, en el territorio de Dirección, las telemarketers del programa.
     match /leads/{id} {

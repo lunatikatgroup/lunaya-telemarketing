@@ -866,6 +866,7 @@ function viewJuego(r){
   if (area==="cartucho" && op) return viewCartucho();
   if (area==="credito" && op) return viewCredito();
   if (area==="cumple" && op) return viewCumples();
+  if (area==="cancel" && veCanceladas(r)) return viewCanceladas();
   return viewLeadsMeta(r, op);
 }
 function viewLeadsAreas(){
@@ -877,7 +878,8 @@ function viewLeadsAreas(){
     ${card("meta","#be185d","Leads Meta","Ruleta, anuncios de Meta, el 4 en 14 y los demás programas de regalos.", meta, "nuevo(s)")}
     ${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
     ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}
-    ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => cumpleEn(x[1].cumple, "semana") && (!x[1].status || x[1].status==="nuevo")).length, "esta semana")}`;
+    ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => cumpleEn(x[1].cumple, "semana") && (!x[1].status || x[1].status==="nuevo")).length, "esta semana")}
+    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Órdenes canceladas en RoyalOne, listas para volver a sacar cita cuando ya pasaron 2 meses.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`;
 }
 function viewLeadsMeta(r, volver){
   const f = S.f.lead || "nuevo"; const fs = S.f.lsoc || ""; const socs = [...new Set(prospectos().map(([,l]) => l.socioId))];
@@ -915,6 +917,7 @@ function bindJuego(){
   const back = document.getElementById("la-back"); if (back) back.onclick = () => { S.f.leadArea = ""; S.f.credito = false; render(); };
   if (document.querySelector("[data-leadarea]")) return;
   if (document.getElementById("cu-q")) return bindCumples();
+  if (document.getElementById("vc-q") || document.getElementById("vc-imp")) return bindCanceladas();
   if (document.getElementById("p-mes")) return bindCartucho();
   if (document.querySelector("[data-hc]") || document.getElementById("hc-imp")) return bindCredito();
   document.querySelectorAll("[data-adp]").forEach(b => b.onclick = () => { S.f.adp = b.dataset.adp; render(); });
