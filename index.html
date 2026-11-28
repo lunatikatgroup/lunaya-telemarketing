@@ -79,6 +79,8 @@ header.top .brand .me-big .av{box-shadow:0 0 0 3px var(--hb2),0 0 0 5px var(--hb
 .me-big small{font-size:11.5px;font-weight:700;color:var(--accent)}
 .brand .bs{font-size:12.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-top:4px}
 h1{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.1;margin:8px 0 4px;text-wrap:balance;text-transform:uppercase;letter-spacing:.02em}
+#nav-back{margin:0 0 2px;background:var(--accent);color:#fff;border:0;border-radius:999px;font-weight:800;font-size:16px;padding:8px 16px;cursor:pointer}
+#nav-back[hidden]{display:none}
 .sub{color:var(--muted);margin:0;font-size:14.5px}
 .who{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--ink);white-space:nowrap}
@@ -158,7 +160,11 @@ nav.bottom button.on{color:var(--accent);background:var(--accent-soft)}
 nav.bottom svg{width:22px;height:22px}
 body.area-full header.top #title,body.area-full header.top #subtitle,body.area-full header.top #who,body.area-full header.top #areas{display:none!important}body.area-full main{padding:0!important;max-width:none!important}body.area-full iframe.area{position:fixed!important;left:0;right:0;top:var(--toph,200px);width:100%!important;height:calc(100dvh - var(--toph,200px) - var(--navh,84px))!important;min-height:0!important;border:0!important;border-radius:0!important;z-index:4}
 nav.bottom.many button{font-size:10px;min-width:0;padding:6px 1px;letter-spacing:-.01em}
-nav.bottom.mas{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}nav.bottom.mas::-webkit-scrollbar{display:none}nav.bottom.mas button{flex:0 0 auto;min-width:52px;max-width:none;padding:6px 3px}
+nav.bottom.mas{overflow-x:auto;justify-content:flex-start;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-padding-inline:36px}nav.bottom.mas::-webkit-scrollbar{display:none}nav.bottom.mas button{flex:0 0 auto;min-width:64px;max-width:none;padding:6px 8px}
+.nav-hint{position:fixed;bottom:0;z-index:6;width:36px;height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border:0;color:var(--accent);font-size:26px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center}
+.nav-hint.left{left:0;background:linear-gradient(90deg,var(--card) 42%,transparent)}
+.nav-hint.right{right:0;background:linear-gradient(270deg,var(--card) 42%,transparent)}
+.nav-hint[hidden]{display:none}
 .modal-bg{position:fixed;inset:0;background:rgba(31,30,29,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .modal{background:var(--card);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px}
 @media (min-width:700px){.modal-bg{align-items:center}.modal{border-radius:20px}}
@@ -181,6 +187,7 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 </script>
 <header class="top">
   <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3a8.5 8.5 0 1 0 6.4 14.1A7 7 0 0 1 14.5 3z" fill="currentColor"/></svg><div style="flex:1;min-width:0"><div class="bn">LUNAYA</div><div class="bs" id="bs-sis">Sistema de telemarketing</div></div><div id="me-slot"></div></div>
+  <button type="button" id="nav-back" hidden>← Atrás</button>
   <h1 id="title">Cargando…</h1>
   <p class="sub" id="subtitle">Conectando con el equipo.</p>
   <div class="who" id="who"></div>
@@ -188,6 +195,8 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 </header>
 <main id="main"><div class="card empty">Cargando…</div></main>
 <nav class="bottom" id="nav" hidden></nav>
+<button type="button" class="nav-hint left" id="nav-prev" hidden aria-label="Ver las pestañas de la izquierda">‹</button>
+<button type="button" class="nav-hint right" id="nav-next" hidden aria-label="Ver las pestañas de la derecha">›</button>
 <div id="modal"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -195,19 +204,20 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611281139"></script>
-<script src="anuncios.js?v=202611281139"></script>
-<script src="tabla.js?v=202611281139"></script>
-<script src="credito.js?v=202611281139"></script>
-<script src="portal-listas.js?v=202611281139"></script>
-<script src="juego.js?v=202611281139"></script>
-<script src="depositos.js?v=202611281139"></script>
-<script src="canceladas.js?v=202611281139"></script>
-<script src="transfer.js?v=202611281139"></script>
+<script src="demo.js?v=202611281240"></script>
+<script src="anuncios.js?v=202611281240"></script>
+<script src="tabla.js?v=202611281240"></script>
+<script src="historia.js?v=202611281240"></script>
+<script src="credito.js?v=202611281240"></script>
+<script src="portal-listas.js?v=202611281240"></script>
+<script src="juego.js?v=202611281240"></script>
+<script src="depositos.js?v=202611281240"></script>
+<script src="canceladas.js?v=202611281240"></script>
+<script src="transfer.js?v=202611281240"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611281139";
+const APP_VER = "202611281240";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -368,7 +378,7 @@ function boot(){
   const qs = new URLSearchParams(location.search); if (qs.get("j") && window.startJuego){ startJuego(qs.get("j"), qs.get("a")==="1"); return; }
   const hm = location.hash.match(/^#unirme-([A-Za-z0-9]{6})$/);
   if (hm){ S.pendingCode = hm[1].toUpperCase(); try { localStorage.setItem("ly-code", S.pendingCode); } catch {} try { history.replaceState(null, "", location.pathname); } catch {} }
-  else { try { S.pendingCode = localStorage.getItem("ly-code") || ""; } catch {} const h = location.hash.slice(1); if (h) S.view = h; }
+  else { try { S.pendingCode = localStorage.getItem("ly-code") || ""; } catch {} sembrarHistoria(); }
   S.auth.getRedirectResult().catch(authErr);
   S.auth.onAuthStateChanged(u => {
     teardown();
@@ -376,7 +386,17 @@ function boot(){
     S.authUser = u; S.uid = u.uid; S.email = (u.email || "").toLowerCase(); S.isOwner = S.owners.includes(S.email);
     startData(); render();
   });
-  window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (v && v !== S.view && !v.startsWith("unirme-")){ S.view = v; render(); } });
+  window.addEventListener("popstate", alVolver);
+  window.addEventListener("hashchange", () => {
+    if (window.__demo || !window.Historia) return;
+    const parsed = Historia.desdeHash(location.hash);
+    if (!parsed) return;
+    const ly = Historia.lugar(parsed.view, parsed.area);
+    if (history.state && history.state.ly === ly && lugarActual() === ly) return;
+    S.view = parsed.view; S.f.leadArea = parsed.area; S.f.credito = parsed.area === "credito";
+    try { history.replaceState({ly: ly, n: history.state && history.state.n || 0}, "", "#"+ly); } catch (e) {}
+    render();
+  });
 }
 function startData(){
   leerCconfig();
@@ -603,7 +623,106 @@ function tabsFor(r){
   if (veCobranza() && !tabs.some(t => t[0]==="cobra")) tabs = tabs.concat([["cobra","Cobranza"]]);
   return tabs;
 }
-function go(v){ S.view = v; try { history.replaceState(null,"","#"+v); } catch { location.hash = v; } render(); window.scrollTo(0,0); }
+function syncNavHints(){
+  const nv = document.getElementById("nav");
+  const izq = document.getElementById("nav-prev");
+  const der = document.getElementById("nav-next");
+  if (!nv || !izq || !der) return;
+  const abierta = !nv.hidden && nv.classList.contains("mas");
+  izq.hidden = !(abierta && nv.scrollLeft > 6);
+  der.hidden = !(abierta && nv.scrollLeft + nv.clientWidth < nv.scrollWidth - 6);
+}
+function instalarBarra(){
+  const nv = document.getElementById("nav");
+  if (!nv || nv.dataset.barra) return;
+  nv.dataset.barra = "1";
+  const paso = () => Math.max(140, Math.round(nv.clientWidth * 0.55));
+  const prev = document.getElementById("nav-prev");
+  const next = document.getElementById("nav-next");
+  if (prev) prev.onclick = () => nv.scrollBy({left: -paso(), behavior: "smooth"});
+  if (next) next.onclick = () => nv.scrollBy({left: paso(), behavior: "smooth"});
+  nv.addEventListener("scroll", syncNavHints, {passive:true});
+  window.addEventListener("resize", syncNavHints);
+  new MutationObserver(() => syncNavHints()).observe(nv, {attributes:true, attributeFilter:["class","hidden"], childList:true});
+}
+instalarBarra();
+function lugarActual(){
+  const area = S.f && (S.f.leadArea || (S.f.credito ? "credito" : ""));
+  return window.Historia ? Historia.lugar(S.view, area) : (S.view || "hoy");
+}
+function pintarAtras(){
+  const b = document.getElementById("nav-back");
+  if (!b) return;
+  const nav = document.getElementById("nav");
+  const ok = !!(S.authUser && S.loaded && S.loaded.me && nav && !nav.hidden && !(typeof sinTele === "function" && sinTele()) && window.Historia && Historia.puedeAtras(lugarActual(), history.state && history.state.n));
+  b.hidden = !ok;
+}
+function irLugar(lugar, modo){
+  const p = window.Historia ? Historia.partes(lugar) : { view: String(lugar || "hoy").split("/")[0], area: "" };
+  S.view = p.view;
+  S.f.leadArea = p.area || "";
+  S.f.credito = p.area === "credito";
+  const ly = window.Historia ? Historia.lugar(p.view, p.area) : p.view;
+  const st = history.state && history.state.ly ? history.state : { n: 0 };
+  try {
+    if (modo === "push") {
+      if (st.ly === ly) { render(); window.scrollTo(0,0); return; }
+      history.pushState({ ly: ly, n: (st.n || 0) + 1 }, "", "#"+ly);
+    } else history.replaceState({ ly: ly, n: st.n || 0 }, "", "#"+ly);
+  } catch (e) { if (modo === "push") location.hash = ly; }
+  render();
+  window.scrollTo(0,0);
+}
+function sincronizarHistoria(){
+  if (window.__demo || (history.state && history.state.demo)) return;
+  const ly = lugarActual();
+  const st = history.state;
+  if (!(st && st.ly === ly)) { try { history.replaceState({ ly: ly, n: st && typeof st.n === "number" ? st.n : 0 }, "", "#"+ly); } catch (e) {} }
+  pintarAtras();
+}
+function sembrarHistoria(){
+  if (!window.Historia) return;
+  const parsed = Historia.desdeHash(location.hash);
+  if (parsed) { S.view = parsed.view; S.f.leadArea = parsed.area; S.f.credito = parsed.area === "credito"; }
+  const ly = lugarActual();
+  const padre = Historia.padre(ly);
+  try {
+    if (padre) { history.replaceState({ ly: padre, n: 0 }, "", "#"+padre); history.pushState({ ly: ly, n: 1 }, "", "#"+ly); }
+    else history.replaceState({ ly: ly, n: 0 }, "", "#"+ly);
+  } catch (e) {}
+}
+function atras(){
+  if (window.__demo || (history.state && history.state.demo)) { history.back(); return; }
+  if ((history.state && history.state.n) > 0) { history.back(); return; }
+  const padre = window.Historia && Historia.padre(lugarActual());
+  if (padre) irLugar(padre, "replace");
+}
+function alVolver(){
+  if (window.__demo || document.getElementById("jg")) return;
+  const st = history.state;
+  if (!st || !st.ly || st.demo) {
+    const ly = lugarActual();
+    try { history.pushState({ ly: ly, n: 0 }, "", "#"+ly); } catch (e) {}
+    return;
+  }
+  const p = window.Historia ? Historia.partes(st.ly) : { view: st.ly, area: "" };
+  S.view = p.view; S.f.leadArea = p.area; S.f.credito = p.area === "credito";
+  render();
+  window.scrollTo(0,0);
+}
+const navBack = document.getElementById("nav-back"); if (navBack) navBack.onclick = () => atras();
+function go(v){
+  v = String(v || "hoy").split("/")[0];
+  if (v === "juego") {
+    const enArea = S.view === "juego" && !!(S.f.leadArea || S.f.credito);
+    S.f.leadArea = ""; S.f.credito = false;
+    if (S.view === "juego" && !enArea) { render(); return; }
+    irLugar("juego", "push");
+    return;
+  }
+  if (v === S.view && lugarActual() === v) return;
+  irLugar(v, "push");
+}
 function setWorld(id){ S.world = id || ""; try { localStorage.setItem("ly-world", S.world); } catch {} marcarPresencia(); render(); window.scrollTo(0,0); }
 /* En vivo: cada telemarketer avisa en qué base (socio) está trabajando; las demás lo ven al escoger socio */
 let presT = null;
@@ -1269,7 +1388,7 @@ function render(){
   if (sinTele()) {
     if (S.cconfig == null) { $("#nav").hidden = true; $("#title").textContent = "Cobranza"; $("#subtitle").textContent = ""; main.innerHTML = `<div class="card empty">Cargando…</div>`; return; }
     if (!veCobranza()) { $("#nav").hidden = true; $("#title").textContent = "Sin acceso"; $("#subtitle").textContent = ""; main.innerHTML = `<div class="card"><h2>Sin área asignada</h2><p>No tienes telemarketing ni cobranza. Pídele a Katerine que te active un área.</p><button class="btn ghost" id="out">Salir</button></div>`; const o = $("#out"); if (o) o.onclick = () => S.auth.signOut(); return; }
-    S.view = "cobra"; $("#nav").hidden = false; $("#nav").classList.remove("many","mas");
+    S.view = "cobra"; sincronizarHistoria(); $("#nav").hidden = false; $("#nav").classList.remove("many","mas");
     $("#nav").innerHTML = `<button data-go="cobra" class="on"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.cobra}</svg>Cobranza</button>`;
     $("#nav").querySelector("[data-go]").onclick = () => go("cobra");
     $("#title").textContent = "Cobranza"; $("#subtitle").textContent = "Tu cuenta es solo de cobranza.";
@@ -1292,17 +1411,28 @@ function render(){
       try { await S.db.doc("members/"+S.uid).update({distNombre:v}); S.me = {...S.me, distNombre:v}; if (S.members[S.uid]) S.members[S.uid].distNombre = v; toast("¡Listo!"); render(); } catch(err){ console.log(err); S.dnSkip = true; toast("No se pudo guardar todavía; avísale a Katerine"); render(); } };
     return; }
   if (!S.loaded.members || !S.loaded.appts){ main.innerHTML = S.timedOut ? `<div class="card"><div class="banner warn">La app está tardando en responder. Revisa tu conexión; se actualiza sola cuando conecte.</div></div>` : `<div class="card empty">Cargando…</div>`; return; }
-  const tabs = tabsFor(r); if (!tabs.some(t => t[0]===S.view)) S.view = tabs.some(t => t[0]==="hoy") ? "hoy" : (tabs[0] ? tabs[0][0] : "hoy");
+  const tabs = tabsFor(r); if (!tabs.some(t => t[0]===S.view)) { S.view = tabs.some(t => t[0]==="hoy") ? "hoy" : (tabs[0] ? tabs[0][0] : "hoy"); S.f.leadArea = ""; S.f.credito = false; }
+  sincronizarHistoria();
   $("#nav").hidden = false;
   $("#nav").classList.toggle("many", tabs.length > 5); $("#nav").classList.toggle("mas", tabs.length > 7);
-  $("#nav").innerHTML = tabs.map(([k,l]) => `<button data-go="${k}" class="${S.view===k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${l}${k==="citas"&&(unreadTotal()+sinReporte().length)?` <span class="nbadge">${unreadTotal()+sinReporte().length}</span>`:""}${k==="juego"&&window.nuevosLeads&&nuevosLeads()?` <span class="nbadge">${nuevosLeads()}</span>`:""}${k==="depositos"&&window.nDepPend&&nDepPend()?` <span class="nbadge">${nDepPend()}</span>`:""}</button>`).join("");
-  $("#nav").querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  if (tabs.length > 7){ const on = $("#nav").querySelector("button.on"); if (on) try { on.scrollIntoView({inline:"nearest", block:"nearest"}); } catch {} }
+  pintarAtras();
+  const navEl = $("#nav");
+  const mismaVista = navEl.dataset.vista === S.view;
+  const scrollGuardado = navEl.scrollLeft;
+  navEl.innerHTML = tabs.map(([k,l]) => `<button data-go="${k}" class="${S.view===k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${l}${k==="citas"&&(unreadTotal()+sinReporte().length)?` <span class="nbadge">${unreadTotal()+sinReporte().length}</span>`:""}${k==="juego"&&window.nuevosLeads&&nuevosLeads()?` <span class="nbadge">${nuevosLeads()}</span>`:""}${k==="depositos"&&window.nDepPend&&nDepPend()?` <span class="nbadge">${nDepPend()}</span>`:""}</button>`).join("");
+  navEl.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  navEl.dataset.vista = S.view;
+  requestAnimationFrame(() => {
+    if (mismaVista) navEl.scrollLeft = scrollGuardado;
+    else { const on = navEl.querySelector("button.on"); if (on) try { on.scrollIntoView({inline:"center", block:"nearest"}); } catch {} }
+    syncNavHints();
+  });
   /* Reclutamiento y Cobranza: sus páginas se abren aquí adentro (mismo inicio de sesión). No se recargan con cada cambio de Lunaya. */
   { const bs = document.getElementById("bs-sis"); if (bs) bs.textContent = S.view==="reclut" ? "Sistema de reclutamiento" : S.view==="cobra" ? "Sistema de cobranza" : "Sistema de telemarketing"; }
   document.body.classList.toggle("area-full", S.view==="reclut" || S.view==="cobra");
   if (S.view==="reclut" || S.view==="cobra"){ requestAnimationFrame(() => { scrollTo(0,0); const nv = $("#nav"); if (nv) document.documentElement.style.setProperty("--navh", nv.offsetHeight + "px"); const hd = document.querySelector("header.top"); if (hd) document.documentElement.style.setProperty("--toph", Math.ceil(hd.getBoundingClientRect().bottom + 6) + "px"); }); const src = (S.view==="reclut" ? "reclutamiento/" : "cobranza/") + "?v=" + APP_VER; const f = main.querySelector("iframe.area");
     if (!f || f.dataset.src !== src) main.innerHTML = `<iframe class="area" data-src="${src}" src="${src}" title="${S.view==="reclut"?"Reclutamiento":"Cobranza"}" style="width:100%;height:calc(100svh - 190px);min-height:420px;border:1px solid var(--line);border-radius:16px;background:#e8dcc6;display:block"></iframe>`;
+    pintarAtras();
     return; }
   let html = S.canWrite === false ? `<div class="banner warn">Tu acceso es solo de lectura. Pide a Katerine que te invite como Editor.</div>` : "";
   if (window.demoBar) html += demoBar();
@@ -1326,10 +1456,13 @@ function bindHeader(){
 function renderHeader(r){
   const first = (S.me?.name||"").split(" ")[0];
   const T = {hoy: r==="admin" ? "Resultados del equipo" : (first ? `Hola, ${first}` : "Hoy"), registrar:"Registrar llamadas", citas: r==="socio"?"Mis citas":"Citas", pagos:"Ventas y comisiones", cobros:"Cobros a distribuidores", kag:"Agenda de Katerine", ranking:"Ranking del equipo", equipo:"Equipo", lider:"Mi equipo de telemarketing", juego:"Leads", depositos:"Depósitos pendientes", trans:"Mis clientes transferidos", cancel:"Ventas canceladas", cobra:"Cobranza y postventa", reclut:"Reclutamiento"};  const Sb = {hoy: r==="admin" ? "Efectividad de cada telemarketer y de cada socio." : r==="tele" ? "Tu actividad y tu efectividad." : "Tus citas, demostraciones y ventas.", registrar:"Toca un botón por cada llamada que hagas. Los contactos se quedan en el Drive del socio.", citas:"Hora de San Diego. Toca una cita para marcar el resultado.", pagos:"Ventas por persona y comisión de cada telemarketer.", equipo:"Accesos, roles, metas y comisiones.", ranking:"Quién va adelante este mes. ¡A ponerse en la pila!", lider:"Efectividad y comisiones de cada telemarketer. Solo tú y Katerine ven esta pantalla.", juego:"Leads Meta, cartuchos y niveles de crédito. Cada área guarda sus llamadas.", depositos:"Quién le debe un depósito a Katerine, cuánto y cuántos son.", trans:"Clientes que Katerine te pasó. Anota la visita, el servicio y el pago automático.", cancel:"Cancelaciones de tu distribución. No incluyen las de Katerine.", cobra:"Cuentas, entregas y pagos.", reclut:"Candidatas del equipo."};
-  if (!S.authUser){ $("#title").textContent = "Bienvenidos"; $("#subtitle").textContent = "El sistema de telemarketing del equipo Lunaya."; $("#who").innerHTML = ""; return; }
+  if (!S.authUser){ $("#title").textContent = "Bienvenidos"; $("#subtitle").textContent = "El sistema de telemarketing del equipo Lunaya."; $("#who").innerHTML = ""; pintarAtras(); return; }
   if (r==="nuevo"||r==="pendiente"){ $("#title").textContent = "Te damos la bienvenida a Lunaya"; $("#subtitle").textContent = "Registra tu nombre para entrar."; }
-  else { $("#title").textContent = T[S.view] || ""; $("#subtitle").textContent = Sb[S.view] || ""; }
+  else { $("#title").textContent = T[S.view] || ""; $("#subtitle").textContent = Sb[S.view] || "";
+    if (S.view==="juego") { const area = S.f.leadArea || (S.f.credito ? "credito" : ""); const nombres = {meta:"Leads Meta", cartucho:"Cartucho", credito:"Niveles de crédito", cumple:"Cumpleaños", cancel:"Ventas canceladas"}; if (nombres[area]) $("#title").textContent = nombres[area]; }
+  }
   $("#who").innerHTML = S.me ? `<span class="pill acc">${esc(ROLE[r]||"")}${S.me.lider?" · líder":""}</span>` : "";
+  pintarAtras();
 }
 function periodChips(opts=["hoy","semana","mes","mesant"]){ return `<div class="chips">${opts.map(p => `<button class="chip ${S.f.period===p?"on":""}" data-period="${p}">${PLABEL[p]}</button>`).join("")}</div>`; }
 

@@ -913,8 +913,12 @@ function viewLeadsMeta(r, volver){
     ${(() => { const cp = Object.entries(S.programs||{}).filter(([,p]) => p.owner!==S.uid && p.activo!==false && S.members[p.owner]?.role==="admin"); return cp.length ? `<div class="card"><h2>Diseña tu propia ruleta</h2><p class="note" style="margin-top:-6px">La ruleta de Lunaya ya está lista para usar: solo toca "Inscribir cliente". Si quieres una a tu gusto, cópiala y cámbiale lo que quieras: colores, textos, regalos, fotos y mensaje. La copia es solo tuya.</p><div class="list">${cp.map(([id,p])=>`<div class="item" style="cursor:default"><div><div class="t">${TI(p.tipo).e} ${esc(p.name)}</div><div class="m">${(p.prizes||[]).map(x=>esc(x.n)).join(" · ")}</div></div><button class="btn small" data-pcopy="${id}">Copiar y diseñar</button></div>`).join("")}</div></div>` : ""; })()}`;
 }
 function bindJuego(){
-  document.querySelectorAll("[data-leadarea]").forEach(b => b.onclick = () => { S.f.leadArea = b.dataset.leadarea; S.f.credito = b.dataset.leadarea==="credito"; render(); });
-  const back = document.getElementById("la-back"); if (back) back.onclick = () => { S.f.leadArea = ""; S.f.credito = false; render(); };
+  document.querySelectorAll("[data-leadarea]").forEach(b => b.onclick = () => {
+    const id = b.dataset.leadarea;
+    if (window.irLugar) irLugar("juego/"+id, "push");
+    else { S.f.leadArea = id; S.f.credito = id==="credito"; render(); }
+  });
+  const back = document.getElementById("la-back"); if (back) back.onclick = () => { if (window.atras) atras(); else { S.f.leadArea = ""; S.f.credito = false; render(); } };
   if (document.querySelector("[data-leadarea]")) return;
   if (document.getElementById("cu-q")) return bindCumples();
   if (document.getElementById("vc-q") || document.getElementById("vc-imp")) return bindCanceladas();
