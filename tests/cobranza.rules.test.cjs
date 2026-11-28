@@ -220,6 +220,33 @@ test("la lista del portal la ve la telemarketer y no el público", async () => {
   await assertFails(updateDoc(doc(db(aris), "portallists/filtros_2026-11_1001"), { tel: "0000000000" }));
 });
 
+function deposito(by, extra) {
+  return Object.assign({
+    cliente: "Ana Ejemplo", cuenta: "20000001", telefono: "6195550101", monto: 250,
+    fecha: "2026-11-01", emprendedor: "Rebeca", estado: "pendiente", notas: "",
+    actualizado: Date.now(), by: by
+  }, extra);
+}
+
+test("los depósitos los ven Dirección y el bot, no el distribuidor", async () => {
+  const andres = env.authenticatedContext("andres", { email: "andres@example.com" });
+  const dist = env.authenticatedContext("dist", { email: "dist@example.com" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "members/andres"), { role: "admin", name: "Andrés" });
+    await setDoc(doc(d, "members/dist"), { role: "socio", tipo: "Socio distribuidor", name: "Distribuidor" });
+  });
+  await assertSucceeds(setDoc(doc(db(owner), "depositospendientes/20000001"), deposito("kat")));
+  await assertSucceeds(getDoc(doc(db(andres), "depositospendientes/20000001")));
+  await assertSucceeds(updateDoc(doc(db(andres), "depositospendientes/20000001"), { estado: "pagado", actualizado: Date.now(), by: "andres" }));
+  await assertSucceeds(setDoc(doc(db(bot), "depositospendientes/20000002"), deposito("bot1", { cuenta: "20000002", cliente: "Luis Ejemplo" })));
+  await assertFails(getDoc(doc(db(stranger), "depositospendientes/20000001")));
+  await assertFails(getDoc(doc(db(aris), "depositospendientes/20000001")));
+  await assertFails(getDoc(doc(db(dist), "depositospendientes/20000001")));
+  await assertFails(deleteDoc(doc(db(bot), "depositospendientes/20000002")));
+  await assertSucceeds(deleteDoc(doc(db(owner), "depositospendientes/20000002")));
+});
+
 test("el bot crea postventa y no la borra", async () => {
   const ref = await assertSucceeds(addDoc(collection(db(bot), "cpost"), orden("bot@example.com")));
   await assertFails(deleteDoc(ref));

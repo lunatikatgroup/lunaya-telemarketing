@@ -396,6 +396,29 @@ service cloud.firestore {
       allow delete: if isOwnerEmail();
     }
 
+    // Depósitos que los clientes le deben a Katerine. Los ve y los carga Dirección
+    // (la dueña o rol admin) y la cuenta de bots (Tomás). No es público y no lo
+    // ven distribuidores ni telemarketers.
+    match /depositospendientes/{id} {
+      function depStaff() { return isAdmin() || isBot(); }
+      function depFicha() {
+        return request.resource.data.cuenta == id
+          && request.resource.data.cuenta.matches('^[0-9]{4,12}$')
+          && request.resource.data.cliente is string && request.resource.data.cliente.size() > 0 && request.resource.data.cliente.size() <= 120
+          && request.resource.data.telefono is string && request.resource.data.telefono.size() <= 20
+          && request.resource.data.monto is number && request.resource.data.monto >= 0 && request.resource.data.monto <= 500000
+          && request.resource.data.fecha is string && request.resource.data.fecha.size() <= 12
+          && request.resource.data.emprendedor is string && request.resource.data.emprendedor.size() <= 80
+          && request.resource.data.estado in ['pendiente', 'pagado']
+          && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+          && request.resource.data.actualizado is number
+          && request.resource.data.by == request.auth.uid;
+      }
+      allow read: if depStaff();
+      allow create, update: if depStaff() && depFicha();
+      allow delete: if isAdmin();
+    }
+
     // Prospectos de la ruleta: los ven el socio, quien creó el link, su director o distribuidor
     // y, en el territorio de Dirección, las telemarketers del programa.
     match /leads/{id} {
