@@ -104,6 +104,30 @@ test("el cruce usa la cuenta y solo el nombre si no hay dos iguales", () => {
   assert.equal(ambiguo.disponible, null);
 });
 
+test("el cumpleaños llama al trabajo o al celular si no hay casa", () => {
+  const aoa = [
+    ["CUSTOMER NAME", "CUSTOMER NO", "WORK PHONE", "CELL PHONE", "BIRTH DAY"],
+    ["Ana Ejemplo", "10000001", "619-555-0101", "619-555-0102", "November 6"]
+  ];
+  const out = P.parse("cumple", aoa);
+  assert.equal(out.rows[0].tel, "6195550101");
+  assert.equal(out.rows[0].tel2, "6195550102");
+  const soloTrabajo = P.cruzar({ cuenta: "9", nombre: "Nadie", tel: "", tel2: "6195550108", direccion: "" }, P.indiceCredito([]));
+  assert.equal(soloTrabajo.tel, "6195550108");
+});
+
+test("otro estado tiene color propio y sin dato no", () => {
+  assert.equal(P.tonoEstado("CA"), "ca");
+  assert.equal(P.tonoEstado("NY"), "ny");
+  assert.equal(P.tonoEstado("TX"), "otro");
+  assert.equal(P.tonoEstado(""), "");
+});
+
+test("la dirección abre Google Maps", () => {
+  assert.equal(P.mapaUrl("123 Main, San Diego, CA 92101"), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("123 Main, San Diego, CA 92101"));
+  assert.equal(P.mapaUrl(""), "");
+});
+
 test("el cumpleaños guarda la dirección si el Excel la trae", () => {
   const aoa = [
     ["CUSTOMER NAME", "CUSTOMER NO", "HOME PHONE", "CUSTOMER BALANCE", "BIRTH DAY", "ADDRESS", "CITY", "STATE", "ZIP"],

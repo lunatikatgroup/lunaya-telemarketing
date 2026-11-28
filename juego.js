@@ -1494,10 +1494,17 @@ function fichaDeLista(x){
 function colorEstado(codigo){
   if (codigo==="CA") return { borde:"#1d4ed8", fondo:"#eff6ff", etiqueta:"California" };
   if (codigo==="NY") return { borde:"#c2410c", fondo:"#fff7ed", etiqueta:"Nueva York" };
-  return { borde:"#9ca3af", fondo:"#f3f4f6", etiqueta: codigo ? codigo : "Sin estado" };
+  if (codigo) return { borde:"#15803d", fondo:"#dcfce7", etiqueta: codigo };
+  return { borde:"#9ca3af", fondo:"#f3f4f6", etiqueta:"Sin estado" };
 }
 function leyendaEstados(){
-  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #1d4ed8">California</span><span class="tag" style="background:#fff7ed;color:#c2410c;border:1px solid #c2410c">Nueva York</span><span class="tag" style="background:#f3f4f6;color:#4b5563;border:1px solid #9ca3af">Otro o sin estado</span></div>`;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #1d4ed8">California</span><span class="tag" style="background:#fff7ed;color:#c2410c;border:1px solid #c2410c">Nueva York</span><span class="tag" style="background:#dcfce7;color:#15803d;border:1px solid #15803d">Otro estado</span><span class="tag" style="background:#f3f4f6;color:#4b5563;border:1px solid #9ca3af">Sin dato</span></div>`;
+}
+function mapaLink(direccion){
+  const PL = window.PortalListas;
+  const url = PL && PL.mapaUrl ? PL.mapaUrl(direccion) : "";
+  if (!url) return "Sin dirección";
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(direccion)}</a>`;
 }
 function telLlama(tel){
   const d = String(tel||"").replace(/\D/g,"");
@@ -1520,7 +1527,8 @@ function portalItem(id, x, prefijo){
   const ult = (x.intentos||[]).slice(-1)[0];
   const sig = x.sigue ? (x.sigue < today() ? "Seguimiento atrasado " : "Seguimiento ") + x.sigue : "";
   const lugar = [f.ciudad, f.codigo || f.estado].filter(Boolean).join(", ") || "Sin ciudad ni estado";
-  return `<div class="item" data-pl="${esc(id)}" style="display:block;cursor:pointer;border-left:6px solid ${col.borde};background:${col.fondo}"><div class="t">${prefijo||""}${esc(x.nombre||"Cliente")} <span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span> <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc(PL_ST[x.status]||"Sin llamar")}</span> <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span></div><div class="m">${telLlama(f.tel)}${f.tel2?" · trabajo "+telLlama(f.tel2):""}</div><div class="m">${f.direccion?esc(f.direccion):"Sin dirección"}</div><div class="m">${esc(lugar)}</div><div class="m">Cuenta ${esc(f.cuenta||"—")} · Debe ${dineroLista(f.debe)} · Cuota ${dineroLista(f.cuota)} · Crédito disponible ${f.disponible==null?"sin dato":dineroLista(f.disponible)}</div><div class="m">${[x.producto||"", x.cumple&&PL?PL.cumpleTxt(x.cumple):"", x.vence?("toca "+x.vence):"", x.promo||""].filter(Boolean).map(esc).join(" · ")}</div><div class="m">${ult ? `${esc(PL_ST[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}` : "Nadie lo ha llamado"}${sig?" · "+esc(sig):""}</div></div>`;
+  const telPrincipal = f.tel || f.tel2;
+  return `<div class="item" data-pl="${esc(id)}" style="display:block;cursor:pointer;border-left:6px solid ${col.borde};background:${col.fondo}"><div class="t">${prefijo||""}${esc(x.nombre||"Cliente")} <span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span> <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc(PL_ST[x.status]||"Sin llamar")}</span> <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span></div><div class="m">${telLlama(telPrincipal)}${f.tel2 && f.tel2!==telPrincipal?" · otro "+telLlama(f.tel2):""}</div><div class="m">${mapaLink(f.direccion)}</div><div class="m">${esc(lugar)}</div><div class="m">Cuenta ${esc(f.cuenta||"—")} · Debe ${dineroLista(f.debe)} · Cuota ${dineroLista(f.cuota)} · Crédito disponible ${f.disponible==null?"sin dato":dineroLista(f.disponible)}</div><div class="m">${[x.producto||"", x.cumple&&PL?PL.cumpleTxt(x.cumple):"", x.vence?("toca "+x.vence):"", x.promo||""].filter(Boolean).map(esc).join(" · ")}</div><div class="m">${ult ? `${esc(PL_ST[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}` : "Nadie lo ha llamado"}${sig?" · "+esc(sig):""}</div></div>`;
 }
 function viewCartucho(){
   const PL = window.PortalListas;
@@ -1562,7 +1570,7 @@ function openPortalCliente(id){
   const tel = ficha.tel || "";
   const mostrar = t => t && t.length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"");
   openModal(`<h3>${esc(x.nombre)}</h3><p class="note" style="margin:0">${x.lista==="mant"?"Mantenimiento":x.lista==="cumple"?"Cumpleaños":"Filtros"} · ${esc(x.mes)} · cuenta ${esc(ficha.cuenta||x.cuenta)}${x.cumple&&PL?" · "+esc(PL.cumpleTxt(x.cumple)):""}${x.vence?" · toca el "+esc(x.vence):""}</p>
-    <p class="note" style="margin:0">${ficha.direccion?esc(ficha.direccion):"Sin dirección"}${ficha.ciudad?" · "+esc(ficha.ciudad):""}${ficha.codigo?" "+esc(ficha.codigo):""}</p>
+    <p class="note" style="margin:0">${mapaLink(ficha.direccion)}${ficha.ciudad?" · "+esc(ficha.ciudad):""}${ficha.codigo?" "+esc(ficha.codigo):""}</p>
     <p class="note" style="margin:0">Debe ${dineroLista(ficha.debe)} · Cuota ${dineroLista(ficha.cuota)} · Crédito disponible ${ficha.disponible==null?"sin dato":dineroLista(ficha.disponible)} · ${esc(avisoCabe(ficha.disponible).texto)}</p>
     ${x.producto?`<p class="note" style="margin:0">${esc(x.producto)}</p>`:""}
     ${x.promo?`<p class="note" style="margin:0">${esc(x.promo)}${x.detalle?" · "+esc(x.detalle):""}${x.accion?" · "+esc(x.accion):""}${x.estado?" · "+esc(x.estado):""}</p>`:""}
