@@ -213,6 +213,16 @@ test("la lista del portal la ve la telemarketer y no el público", async () => {
   await assertFails(getDoc(doc(db(stranger), "portallists/filtros_2026-11_1001")));
   await assertSucceeds(getDoc(doc(db(bot), "portallists/filtros_2026-11_1001")));
   await assertSucceeds(setDoc(doc(db(bot), "portallists/mant_2026-11_1003"), Object.assign({}, fila, { lista: "mant", cuenta: "1003", by: "bot1" })));
+  await assertSucceeds(getDoc(doc(db(owner), "portallists/mant_2026-11_1003")));
+  const direccion = env.authenticatedContext("dir2", { email: "dir2@example.com" });
+  const andres = env.authenticatedContext("andres", { email: "andres@example.com" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "members/dir2"), { role: "admin", name: "Dirección" });
+    await setDoc(doc(d, "members/andres"), { role: "socio", leadsPropios: true, name: "Andrés Mantilla" });
+  });
+  await assertSucceeds(getDoc(doc(db(direccion), "portallists/filtros_2026-11_1001")));
+  await assertFails(getDoc(doc(db(andres), "portallists/filtros_2026-11_1001")));
   await assertFails(setDoc(doc(db(aris), "portallists/filtros_2026-11_1002"), fila));
   await assertFails(deleteDoc(doc(db(bot), "portallists/filtros_2026-11_1001")));
   await assertSucceeds(updateDoc(doc(db(aris), "portallists/filtros_2026-11_1001"), {
