@@ -882,7 +882,10 @@ function viewLeadsAreas(){
     ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Órdenes canceladas en RoyalOne, listas para volver a sacar cita cuando ya pasaron 2 meses.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`;
 }
 function viewLeadsMeta(r, volver){
-  const f = S.f.lead || "nuevo"; const fs = S.f.lsoc || ""; const socs = [...new Set(prospectos().map(([,l]) => l.socioId))];
+  const f = S.f.lead || "nuevo"; const socs = [...new Set(prospectos().map(([,l]) => l.socioId))];
+  /* Cada socio por separado: nunca se mezclan los prospectos de uno con los de otro */
+  if (socs.length > 1 && !socs.includes(S.f.lsoc)) S.f.lsoc = socs.includes(S.uid) ? S.uid : socs.map(id => [id, prospectos().filter(([,l]) => l.socioId===id && l.status==="nuevo").length]).sort((a,b) => b[1]-a[1])[0][0];
+  const fs = socs.length > 1 ? S.f.lsoc : "";
   const leads = prospectos().filter(([,l]) => (f==="todos" || l.status===f) && (!fs || l.socioId===fs)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
   const progs = misProgramas(); const mine = Object.entries(S.programs||{}).filter(([,p]) => p.owner===S.uid);
   const links = Object.entries(S.juegos||{}).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0));
@@ -894,7 +897,7 @@ function viewLeadsMeta(r, volver){
     ${plantillasCard()}
     ${window.anunciosCard ? anunciosCard() : ""}
     <div class="card"><h2>Prospectos que llegaron<span class="note">${nuevosLeads()} nuevo(s)</span></h2>
-      ${socs.length > 1 ? `<p class="note" style="margin:-4px 0 6px">Toca un nombre para ver solo los prospectos de esa persona. El número es cuántos nuevos tiene.</p><div class="chips" style="flex-wrap:wrap;margin-bottom:10px"><button class="chip ${!fs?"on":""}" data-lsoc="">👥 Todos <b>${prospectos().filter(([,l]) => l.status==="nuevo").length}</b></button>${socs.map(id => [id, prospectos().filter(([,l]) => l.socioId===id && l.status==="nuevo").length, prospectos().filter(([,l]) => l.socioId===id).length]).sort((a,b) => b[1]-a[1] || b[2]-a[2]).map(([id,n]) => `<button class="chip ${fs===id?"on":""}" data-lsoc="${id}" style="display:inline-flex;align-items:center;gap:6px">${typeof av==="function"?av(id,20):""}${esc(firstName(memberName(id)))} <b>${n}</b></button>`).join("")}</div>${fs?`<p style="margin:0 0 8px"><b>Prospectos de ${esc(memberName(fs))}</b></p>`:""}` : ""}
+      ${socs.length > 1 ? `<p class="note" style="margin:-4px 0 6px">Cada socio por separado. Toca un nombre para ver sus prospectos; el número es cuántos nuevos tiene.</p><div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${socs.map(id => [id, prospectos().filter(([,l]) => l.socioId===id && l.status==="nuevo").length, prospectos().filter(([,l]) => l.socioId===id).length]).sort((a,b) => b[1]-a[1] || b[2]-a[2]).map(([id,n]) => `<button class="chip ${fs===id?"on":""}" data-lsoc="${id}" style="display:inline-flex;align-items:center;gap:6px">${typeof av==="function"?av(id,20):""}${esc(firstName(memberName(id)))} <b>${n}</b></button>`).join("")}</div>${fs?`<p style="margin:0 0 8px"><b>Prospectos de ${esc(memberName(fs))}</b></p>`:""}` : ""}
       <div class="row" style="margin-bottom:10px"><button class="btn small ghost" id="jg-csv">⬇️ Descargar para el Drive</button>${fs && S.drives?.[fs]?.url ? `<a class="btn small ghost" href="${esc(S.drives[fs].url)}" target="_blank" rel="noopener">📂 Drive de ${esc(firstName(memberName(fs)))}</a>` : ""}</div>
       <div class="chips" style="margin-bottom:10px">${[["nuevo","Nuevos"],["llamado","Ya se llamó"],["cita","Con cita"],["no_interesa","No le interesa"],["todos","Todos"]].map(([k,l])=>`<button class="chip ${f===k?"on":""}" data-lf="${k}">${l}</button>`).join("")}</div>
       <div class="chips" style="margin-bottom:10px">${[["cliente","👥 Por cliente"],["junto","📋 Todos juntos"]].map(([k,l])=>`<button class="chip ${(S.f.lgrp||"cliente")===k?"on":""}" data-lgrp="${k}">${l}</button>`).join("")}</div>
