@@ -310,6 +310,13 @@ service cloud.firestore {
     // Filtros y mantenimiento de cartucho (listas del portal de Katerine).
     // Las importa ella o la cuenta de bots. Las telemarketers del programa anotan
     // la llamada. No lo ven distribuidores ni otras distribuciones.
+    // Áreas de Leads propias (Andrés): sus listas del portal y de crédito viven dentro de su perfil; solo él las ve y las edita
+    match /members/{uid}/portallists/{id} {
+      allow read, write: if signedIn() && request.auth.uid == uid && isMember();
+    }
+    match /members/{uid}/hcredito/{id} {
+      allow read, write: if signedIn() && request.auth.uid == uid && isMember();
+    }
     match /portallists/{id} {
       function portalImporta() { return isOwnerEmail() || isBot(); }
       function portalVe() { return isOwnerEmail() || isProgramTele() || isBot(); }

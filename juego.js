@@ -853,7 +853,12 @@ function kitPlantilla(code, mine){ const t = (S.config?.plantillasAd||{})[code] 
     <div class="row" style="margin-top:10px"><a class="btn ghost" href="${link}&prueba=1" target="_blank" rel="noopener">👀 Probar mi link</a><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     const cp = async v => { try { await navigator.clipboard.writeText(v); toast("Copiado"); } catch { toast("Mantén presionado para copiar"); } };
     document.getElementById("kt-l").onclick = () => cp(link); document.getElementById("kt-t").onclick = () => cp(txt); }); }
-function veLeadsOp(r){ return !!(S.isOwner || esBot() || (r==="tele" && !S.me?.upline)); }
+/* Andrés (o quien Katerine marque con «leadsPropios») tiene las mismas áreas de Leads, pero con SUS propias listas:
+   se guardan dentro de su perfil (members/{uid}/...), así no ve los clientes de Katerine ni ella los mezcla con los de él */
+function leadsPropios(){ return !S.isOwner && !esBot() && S.me?.role==="socio" && (S.me?.leadsPropios===true || /andr[eé]s\s+mantilla/i.test(S.me?.name||"")); }
+const portalDoc = id => leadsPropios() ? S.db.doc("members/"+S.uid+"/portallists/"+id) : S.db.doc("portallists/"+id);
+const credDoc = id => leadsPropios() ? S.db.doc("members/"+S.uid+"/hcredito/"+id) : S.db.doc("hcredito/"+id);
+function veLeadsOp(r){ return !!(S.isOwner || esBot() || (r==="tele" && !S.me?.upline) || leadsPropios()); }
 function viewJuego(r){
   const op = veLeadsOp(r);
   const area = S.f.leadArea || (S.f.credito && op ? "credito" : "");
@@ -1367,9 +1372,9 @@ function metaExcluir(){ const tel = t => { let d = String(t||"").replace(/\D/g,"
   toast(`✅ ${rows.length-1} teléfonos en la lista`); }
 
 function viewCredito(){
-  const f = S.f.cf || (S.isOwner || esBot() ? "todos" : "califica");
+  const f = S.f.cf || (S.isOwner || esBot() || leadsPropios() ? "todos" : "califica");
   const all = Object.entries(S.hcredito || {});
-  const importa = S.isOwner || esBot();
+  const importa = S.isOwner || esBot() || leadsPropios();
   const rows = all.filter(([,x]) => {
     if (!importa && x.califica !== true) return false;
     if (f==="todos") return true;
@@ -1402,8 +1407,8 @@ function bindCredito(){
         got.rows.slice(i, i+400).forEach(row => {
           const base = {cuenta:row.cuenta, nombre:row.nombre, tel:row.tel||"", correo:row.correo||"", direccion:row.direccion||"", nivel:row.nivel, pagos:row.pagos, ultimoPago:row.ultimoPago||"", saldo:row.saldo||0, emprendedor:row.emprendedor||"", califica:!!row.califica, motivo:row.motivo||"", by:S.uid, updatedAt:Date.now()};
           const prev = (S.hcredito||{})[row.cuenta];
-          if (prev) b.set(S.db.doc("hcredito/"+row.cuenta), base, {merge:true});
-          else b.set(S.db.doc("hcredito/"+row.cuenta), Object.assign({status:"nuevo", notes:"", socioId:"", apptId:"", statusAt:0, intentos:[]}, base));
+          if (prev) b.set(credDoc(row.cuenta), base, {merge:true});
+          else b.set(credDoc(row.cuenta), Object.assign({status:"nuevo", notes:"", socioId:"", apptId:"", statusAt:0, intentos:[]}, base));
           n++;
         });
         await b.commit();
@@ -1433,13 +1438,13 @@ function openCredito(id){
       extra = extra || {};
       const o = {status: extra.status || document.getElementById("hc-st").value, notes:document.getElementById("hc-n").value.trim().slice(0,1000), socioId:document.getElementById("hc-para").value||"", statusAt:Date.now()};
       if (extra.intentos) o.intentos = extra.intentos;
-      try { await S.db.doc("hcredito/"+id).update(o); Object.assign(S.hcredito[id], {status:o.status, notes:o.notes, socioId:o.socioId, statusAt:o.statusAt}); if (extra.r) (S.hcredito[id].intentos = S.hcredito[id].intentos||[]).push({at:o.statusAt, by:S.uid, r:extra.r}); toast("Guardado"); openCredito(id); }
+      try { await credDoc(id).update(o); Object.assign(S.hcredito[id], {status:o.status, notes:o.notes, socioId:o.socioId, statusAt:o.statusAt}); if (extra.r) (S.hcredito[id].intentos = S.hcredito[id].intentos||[]).push({at:o.statusAt, by:S.uid, r:extra.r}); toast("Guardado"); openCredito(id); }
       catch(e){ console.log(e); toast("No se pudo guardar."); }
     };
     document.querySelectorAll("[data-hcint]").forEach(b => b.onclick = () => guardar({r:b.dataset.hcint, intentos: firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:b.dataset.hcint}), status: b.dataset.hcint==="ok" ? "llamado" : document.getElementById("hc-st").value}));
     document.getElementById("hc-save").onclick = () => guardar();
     document.getElementById("hc-cita").onclick = () => { const para = document.getElementById("hc-para").value; if (!para) return toast("Elige para quién es la cita."); const own = para===S.uid; if (!own) { if (!S.members[para]) return toast("Esa persona ya no está en el equipo."); S.world = para; }
-      const pre = {name:x.nombre, phone: tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel, notes:"Nivel de crédito Hy Cite. Cuenta "+x.cuenta+". Nivel "+x.nivel+", "+x.pagos+" pagos.", onSaved: aid => S.db.doc("hcredito/"+id).update({status:"cita", apptId:aid, socioId:para, statusAt:Date.now()}).catch(()=>{})};
+      const pre = {name:x.nombre, phone: tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel, notes:"Nivel de crédito Hy Cite. Cuenta "+x.cuenta+". Nivel "+x.nivel+", "+x.pagos+" pagos.", onSaved: aid => credDoc(id).update({status:"cita", apptId:aid, socioId:para, statusAt:Date.now()}).catch(()=>{})};
       closeModal(); openCitaForm(own ? "" : "Leads", own, pre); };
   });
 }
@@ -1466,7 +1471,7 @@ function viewCartucho(){
   const meses = [...new Set(Object.values(S.portal||{}).map(x => x.mes).filter(Boolean).concat([today().slice(0,7)]))].sort();
   if (!S.pMes || !meses.includes(S.pMes)) S.pMes = meses[meses.length-1];
   const filtro = S.pFilt || "todos";
-  const importa = S.isOwner || esBot();
+  const importa = S.isOwner || esBot() || leadsPropios();
   const sec = (lista, titulo, nota) => { const rows = portalFilas(lista); return `<div class="card"><h2>${titulo} <span class="note">${rows.length}</span></h2><p class="note" style="margin-top:-6px">${nota}</p>${rows.length?`<div class="list">${rows.map(([id,x]) => portalItem(id,x)).join("")}</div>`:`<div class="empty">Nadie en ${esc(S.pMes)}.</div>`}</div>`; };
   const cumple = portalFilas("cumple");
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button></div>
@@ -1510,7 +1515,7 @@ function openPortalCliente(id){
       if (sigue && status==="nuevo") status = "seguimiento";
       const o = {status, notes, sigue, statusAt:Date.now(), updatedAt:Date.now()};
       if (resultado) o.intentos = firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:resultado});
-      try { await S.db.doc("portallists/"+id).update(o); Object.assign(S.portal[id], {status, notes, sigue, statusAt:o.statusAt}); if (resultado) (S.portal[id].intentos = S.portal[id].intentos || []).push({at:o.statusAt, by:S.uid, r:resultado}); toast("Guardado"); openPortalCliente(id); }
+      try { await portalDoc(id).update(o); Object.assign(S.portal[id], {status, notes, sigue, statusAt:o.statusAt}); if (resultado) (S.portal[id].intentos = S.portal[id].intentos || []).push({at:o.statusAt, by:S.uid, r:resultado}); toast("Guardado"); openPortalCliente(id); }
       catch(e){ console.log(e); toast("No se pudo guardar."); }
     };
     document.querySelectorAll("[data-pint]").forEach(b => b.onclick = () => guardar(b.dataset.pint));
@@ -1573,8 +1578,8 @@ async function guardarPortal(kind, mes, rows, warnings){
       const id = PL.docId(kind, mes, row.cuenta);
       const base = {lista:kind, mes, cuenta:row.cuenta, nombre:row.nombre||"Sin nombre", tel:row.tel||"", tel2:row.tel2||"", direccion:(row.direccion||"").slice(0,300), producto:(row.producto||"").slice(0,200), vence:row.vence||"", saldo:+row.saldo||0, cumple:row.cumple||"", promo:(row.promo||"").slice(0,160), detalle:(row.detalle||"").slice(0,200), estado:row.estado||"", accion:row.accion||"", by:S.uid, updatedAt:Date.now()};
       const prev = (S.portal||{})[id];
-      if (prev) b.set(S.db.doc("portallists/"+id), base, {merge:true});
-      else b.set(S.db.doc("portallists/"+id), Object.assign({status:"nuevo", notes:"", sigue:"", statusAt:0, intentos:[]}, base));
+      if (prev) b.set(portalDoc(id), base, {merge:true});
+      else b.set(portalDoc(id), Object.assign({status:"nuevo", notes:"", sigue:"", statusAt:0, intentos:[]}, base));
       n++;
     });
     await b.commit();
@@ -1607,7 +1612,7 @@ function viewCumples(){ const PL = window.PortalListas; const telFmtP = t => t &
     cuerpo = ms.length ? ms.map(m => `<div class="card"><h2>${MES_NOM[+m]} <span class="note">${g[m].length}</span></h2><div class="list">${g[m].map(fila).join("")}</div></div>`).join("") : `<div class="card empty">No hay cumpleaños con ese filtro.</div>`; }
   else cuerpo = `<div class="card"><h2>${per==="semana"?"Esta semana":per==="mes"?MES_NOM[+hoy.slice(5,7)]:per==="prox"?MES_NOM[(+hoy.slice(5,7))%12+1]:MES_NOM[+per]} <span class="note">${L.length}</span></h2>${L.length?`<div class="list">${L.map(fila).join("")}</div>`:`<div class="empty">No hay cumpleaños con ese filtro.</div>`}</div>`;
   const ch = (k,t) => `<button class="chip ${per===k?"on":""}" data-cuper="${k}">${t}</button>`;
-  const importa = S.isOwner || esBot();
+  const importa = S.isOwner || esBot() || leadsPropios();
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<label class="btn small">Subir Excel de cumpleaños<input id="cu-file" type="file" accept=".xls,.xlsx,.html,text/html,.csv" hidden></label>`:""}</div>
     <h2>🎂 Cumpleaños de clientes</h2>
     <div class="chips" style="flex-wrap:wrap">${ch("semana","Esta semana")}${ch("mes","Este mes")}${ch("prox","Próximo mes")}${ch("ano","Todo el año")}
