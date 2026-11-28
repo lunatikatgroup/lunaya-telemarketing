@@ -195,16 +195,17 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611280951"></script>
-<script src="anuncios.js?v=202611280951"></script>
-<script src="credito.js?v=202611280951"></script>
-<script src="portal-listas.js?v=202611280951"></script>
-<script src="juego.js?v=202611280951"></script>
-<script src="depositos.js?v=202611280951"></script>
+<script src="demo.js?v=202611280955"></script>
+<script src="anuncios.js?v=202611280955"></script>
+<script src="credito.js?v=202611280955"></script>
+<script src="portal-listas.js?v=202611280955"></script>
+<script src="juego.js?v=202611280955"></script>
+<script src="depositos.js?v=202611280955"></script>
+<script src="transfer.js?v=202611280955"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611280951";
+const APP_VER = "202611280955";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -451,6 +452,7 @@ function subscribeAll(){
   S.unsub.push(S.db.collection("recordatorios").where("owner", "==", S.uid).onSnapshot(s => { S.recs = {}; s.docs.forEach(d => S.recs[d.id] = d.data()); render(); }, e => console.log("recordatorios", e)));
   if (S.me?.role === "tele" || S.me?.role === "admin" || S.isOwner || esBot()){ S.unsub.push(S.db.collection("presencia").onSnapshot(s => { S.presencia = {}; s.docs.forEach(d => S.presencia[d.id] = d.data()); render(); }, e => console.log("presencia", e))); if (S.me?.role==="tele") setTimeout(marcarPresencia, 1500); }
   if (S.isOwner || esBot() || S.me?.role === "admin") S.unsub.push(S.db.collection("depositospendientes").onSnapshot(s => { S.depositos = {}; s.docs.forEach(d => S.depositos[d.id] = d.data()); render(); }, e => console.log("depositos", e.code||e)));
+  if (typeof esEmp==="function" && esEmp(S.me)) S.unsub.push(S.db.collection("ctransfer").where("emprendedorId","==",S.uid).onSnapshot(s => { S.ctrans = {}; s.docs.forEach(d => S.ctrans[d.id] = d.data()); render(); }, e => console.log("ctransfer", e.code||e)));
   if (typeof leadsPropios==="function" && leadsPropios()){
     S.unsub.push(S.db.collection("members/"+S.uid+"/hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito propio", e.code||e)));
     S.unsub.push(S.db.collection("members/"+S.uid+"/portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal propio", e.code||e)));
@@ -562,6 +564,7 @@ const ICONS = {
   grupo:ICONS_LIDER,
   juego:'<path d="M20 7h-2.2A3 3 0 0 0 12 3.8 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8h1a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1zM15 5a1 1 0 0 1 0 2h-2a1 1 0 0 1 1-2zm-6 0a1 1 0 0 1 1 1v1H8a1 1 0 0 1 1-2zm2 15H7v-8h4zm0-10H5V9h6zm6 10h-4v-8h4zm2-10h-6V9h6z" fill="currentColor"/>',
   depositos:'<path d="M12 1v2.1C9.2 3.5 7 5.2 7 7.8c0 2.9 2.5 4 5.2 4.7 2.4.6 3.3 1.2 3.3 2.4 0 1.3-1.3 2.1-3.3 2.1-2.2 0-3.4-1-3.6-2.5H6.2c.2 2.7 2.3 4.4 5.8 4.8V23h2v-2.1c2.9-.4 4.9-2.1 4.9-4.6 0-3.1-2.6-4.1-5.4-4.8-2.3-.6-3.1-1.1-3.1-2.2 0-1.1 1.1-1.9 2.9-1.9 1.8 0 2.8.9 3 2.2h2.6c-.2-2.4-1.9-4.1-4.9-4.5V1z" fill="currentColor"/>',
+  trans:'<path fill="currentColor" d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-7 9v-2c0-2.2 3.1-4 7-4s7 1.8 7 4v2z"/>',
   equipo:'<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.6-7 4v3h14v-3c0-2.4-3.7-4-7-4zm8 0c-.5 0-1 0-1.5.1 1.5.9 2.5 2.2 2.5 3.9v3h5v-3c0-2.2-3.4-4-6-4z" fill="currentColor"/>'
 };
 function sinTele(){ return !S.isOwner && S.me?.sinTele === true; }
@@ -582,6 +585,7 @@ function tabsFor(r){
   else if (r==="socio" && S.me?.asistente && !isDist()) tabs = [["hoy","Hoy"],["cobros","Cobros"],["citas","Mis citas"],["juego","Leads"],["ranking","Ranking"]];
   else if (r==="tele") tabs = S.me?.lider ? [["hoy","Hoy"],["registrar","Registrar"],["citas","Citas"],["juego","Leads"],["ranking","Ranking"],["lider","Mi equipo"]] : [["hoy","Hoy"],["registrar","Registrar"],["citas","Citas"],["juego","Leads"],["ranking","Ranking"]];
   else if (r==="socio") tabs = isDist() ? [["hoy","Hoy"],["citas","Citas"],["juego","Leads"],["grupo","Mi grupo"],["pagos","Pagos"],["ranking","Ranking"]] : [["hoy","Hoy"],["citas","Mis citas"],["juego","Leads"],["ranking","Ranking"]];
+  if (r==="socio" && typeof esEmp==="function" && esEmp(S.me) && !tabs.some(t => t[0]==="trans")) tabs.splice(Math.min(2, tabs.length), 0, ["trans","Mis clientes"]);
   if (veCobranza() && !tabs.some(t => t[0]==="cobra")) tabs = tabs.concat([["cobra","Cobranza"]]);
   return tabs;
 }
@@ -1296,8 +1300,8 @@ function render(){
   const needsWorld = (S.view==="registrar") || (S.view==="citas" && r==="tele");
   if (S.view==="registrar" && (r==="tele" || r==="admin")) html += enVivoCard();
   if (needsWorld && !worldOk()) html += worldPicker();
-  else html += ({hoy:viewHoy, registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
-  main.innerHTML = html; bindCommon(); setTimeout(() => { try { avisoReporteDia(); } catch {} }, 3000); setTimeout(mostrarNovedades, 1200); refreshChat(); if (S.view==="juego" && window.bindJuego) bindJuego(); if (S.view==="depositos" && window.bindDepositos) bindDepositos(); if (window.bindDemo) bindDemo();
+  else html += ({hoy:viewHoy, registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
+  main.innerHTML = html; bindCommon(); setTimeout(() => { try { avisoReporteDia(); } catch {} }, 3000); setTimeout(mostrarNovedades, 1200); refreshChat(); if (S.view==="juego" && window.bindJuego) bindJuego(); if (S.view==="depositos" && window.bindDepositos) bindDepositos(); if (S.view==="trans" && window.bindTransferidos) bindTransferidos(); if (window.bindDemo) bindDemo();
   if (S.openAppt && S.appts[S.openAppt] && !!S.appts[S.openAppt]._priv !== S.openPrivState && !document.querySelector(".modal input:focus,.modal textarea:focus")) openAppt(S.openAppt);
   if (fid){ const el = document.getElementById(fid); if (el){ el.focus(); if (sel && "setSelectionRange" in el) try { el.setSelectionRange(sel[0], sel[1]); } catch {} } }
 }
@@ -1307,7 +1311,7 @@ function bindHeader(){
   const b = document.getElementById("me-btn"); if (b) b.onclick = openProfile; }
 function renderHeader(r){
   const first = (S.me?.name||"").split(" ")[0];
-  const T = {hoy: r==="admin" ? "Resultados del equipo" : (first ? `Hola, ${first}` : "Hoy"), registrar:"Registrar llamadas", citas: r==="socio"?"Mis citas":"Citas", pagos:"Ventas y comisiones", cobros:"Cobros a distribuidores", kag:"Agenda de Katerine", ranking:"Ranking del equipo", equipo:"Equipo", lider:"Mi equipo de telemarketing", juego:"Leads", depositos:"Depósitos pendientes", cobra:"Cobranza y postventa", reclut:"Reclutamiento"};  const Sb = {hoy: r==="admin" ? "Efectividad de cada telemarketer y de cada socio." : r==="tele" ? "Tu actividad y tu efectividad." : "Tus citas, demostraciones y ventas.", registrar:"Toca un botón por cada llamada que hagas. Los contactos se quedan en el Drive del socio.", citas:"Hora de San Diego. Toca una cita para marcar el resultado.", pagos:"Ventas por persona y comisión de cada telemarketer.", equipo:"Accesos, roles, metas y comisiones.", ranking:"Quién va adelante este mes. ¡A ponerse en la pila!", lider:"Efectividad y comisiones de cada telemarketer. Solo tú y Katerine ven esta pantalla.", juego:"Leads Meta, cartuchos y niveles de crédito. Cada área guarda sus llamadas.", depositos:"Quién le debe un depósito a Katerine, cuánto y cuántos son.", cobra:"Cuentas, entregas y pagos.", reclut:"Candidatas del equipo."};
+  const T = {hoy: r==="admin" ? "Resultados del equipo" : (first ? `Hola, ${first}` : "Hoy"), registrar:"Registrar llamadas", citas: r==="socio"?"Mis citas":"Citas", pagos:"Ventas y comisiones", cobros:"Cobros a distribuidores", kag:"Agenda de Katerine", ranking:"Ranking del equipo", equipo:"Equipo", lider:"Mi equipo de telemarketing", juego:"Leads", depositos:"Depósitos pendientes", trans:"Mis clientes transferidos", cobra:"Cobranza y postventa", reclut:"Reclutamiento"};  const Sb = {hoy: r==="admin" ? "Efectividad de cada telemarketer y de cada socio." : r==="tele" ? "Tu actividad y tu efectividad." : "Tus citas, demostraciones y ventas.", registrar:"Toca un botón por cada llamada que hagas. Los contactos se quedan en el Drive del socio.", citas:"Hora de San Diego. Toca una cita para marcar el resultado.", pagos:"Ventas por persona y comisión de cada telemarketer.", equipo:"Accesos, roles, metas y comisiones.", ranking:"Quién va adelante este mes. ¡A ponerse en la pila!", lider:"Efectividad y comisiones de cada telemarketer. Solo tú y Katerine ven esta pantalla.", juego:"Leads Meta, cartuchos y niveles de crédito. Cada área guarda sus llamadas.", depositos:"Quién le debe un depósito a Katerine, cuánto y cuántos son.", trans:"Clientes que Katerine te pasó. Anota la visita, el servicio y el pago automático.", cobra:"Cuentas, entregas y pagos.", reclut:"Candidatas del equipo."};
   if (!S.authUser){ $("#title").textContent = "Bienvenidos"; $("#subtitle").textContent = "El sistema de telemarketing del equipo Lunaya."; $("#who").innerHTML = ""; return; }
   if (r==="nuevo"||r==="pendiente"){ $("#title").textContent = "Te damos la bienvenida a Lunaya"; $("#subtitle").textContent = "Registra tu nombre para entrar."; }
   else { $("#title").textContent = T[S.view] || ""; $("#subtitle").textContent = Sb[S.view] || ""; }

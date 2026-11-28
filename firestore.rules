@@ -706,6 +706,40 @@ service cloud.firestore {
       allow create, update: if cAccess() && pagoOk();
       allow delete: if isOwnerEmail();
     }
+    // Cliente de una orden de entrega, pasado a un emprendedor.
+    // Dirección lo asigna. El emprendedor solo ve los suyos y solo anota el seguimiento.
+    match /ctransfer/{id} {
+      function transFicha() {
+        return request.resource.data.ordenId == id
+          && request.resource.data.cliente is string && request.resource.data.cliente.size() > 0 && request.resource.data.cliente.size() <= 120
+          && request.resource.data.tel is string && request.resource.data.tel.size() <= 30
+          && request.resource.data.producto is string && request.resource.data.producto.size() <= 160
+          && request.resource.data.entrega is string && request.resource.data.entrega.size() <= 20
+          && request.resource.data.emprendedorId is string && request.resource.data.emprendedorId.size() > 0 && request.resource.data.emprendedorId.size() <= 80
+          && request.resource.data.emprendedorNombre is string && request.resource.data.emprendedorNombre.size() <= 80
+          && request.resource.data.visita is string && request.resource.data.visita.size() <= 12
+          && request.resource.data.servicio is string && request.resource.data.servicio.size() <= 12
+          && request.resource.data.autopago is bool
+          && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+          && request.resource.data.actualizado is number;
+      }
+      allow read: if cAccess() || (signedIn() && resource.data.emprendedorId == request.auth.uid);
+      allow create: if isAdmin() && !isBot() && transFicha()
+        && request.resource.data.visita == ''
+        && request.resource.data.servicio == ''
+        && request.resource.data.autopago == false
+        && request.resource.data.notas == '';
+      allow update: if isAdmin() && !isBot() && transFicha();
+      allow update: if signedIn()
+        && resource.data.emprendedorId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visita', 'servicio', 'autopago', 'notas', 'actualizado'])
+        && request.resource.data.visita is string && request.resource.data.visita.size() <= 12
+        && request.resource.data.servicio is string && request.resource.data.servicio.size() <= 12
+        && request.resource.data.autopago is bool
+        && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
+        && request.resource.data.actualizado is number;
+      allow delete: if isOwnerEmail();
+    }
     match /cpost/{id} {
       allow read: if cAccess();
       allow create, update: if cAccess() && postOk();
