@@ -230,6 +230,17 @@
     return T ? T.parseAoa(text) : [];
   }
 
+  /* El mes que se abre primero. Si el mes actual tiene filas, ese.
+     Si no, el más cercano hacia atrás. Nunca el mes más lejano del futuro:
+     los mantenimientos se guardan en el mes en que cumplen 6 meses. */
+  function mesParaVer(meses, hoy, elegido) {
+    const list = [...new Set((meses || []).filter(Boolean))].sort();
+    const actual = String(hoy || "").slice(0, 7);
+    if (elegido && (list.indexOf(elegido) >= 0 || elegido === actual)) return elegido;
+    if (!list.length || list.indexOf(actual) >= 0) return actual;
+    const antes = list.filter(function (m) { return m <= actual; });
+    return antes.length ? antes[antes.length - 1] : list[0];
+  }
   function parse(kind, aoa) {
     const k = kind || detect(aoa);
     if (k === "filtros") return parseFiltros(aoa || []);
@@ -237,5 +248,5 @@
     return parseCumples(aoa || []);
   }
 
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer };
 });

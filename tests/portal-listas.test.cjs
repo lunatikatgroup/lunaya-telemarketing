@@ -66,3 +66,10 @@ test("el mantenimiento se archiva en el mes en que cumple 6 meses", () => {
 test("una fecha de Excel se vuelve día de calendario", () => {
   assert.equal(P.serialToISO(46327), "2026-11-01");
 });
+
+test("el cartucho abre el mes actual, no el mantenimiento más lejano", () => {
+  assert.equal(P.mesParaVer(["2026-11", "2027-05"], "2026-11", ""), "2026-11");
+  assert.equal(P.mesParaVer(["2026-11", "2027-05"], "2026-11", "2027-05"), "2027-05");
+  assert.equal(P.mesParaVer(["2026-10", "2027-01"], "2026-11", ""), "2026-10");
+  assert.equal(P.mesParaVer([], "2026-11", ""), "2026-11");
+});

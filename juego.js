@@ -878,7 +878,7 @@ function viewLeadsAreas(){
     ${card("meta","#be185d","Leads Meta","Ruleta, anuncios de Meta, el 4 en 14 y los demás programas de regalos.", meta, "nuevo(s)")}
     ${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
     ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}
-    ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => cumpleEn(x[1].cumple, "semana") && (!x[1].status || x[1].status==="nuevo")).length, "esta semana")}
+    ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => (!x[1].status || x[1].status==="nuevo")).length, "en el año")}
     ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Órdenes canceladas en RoyalOne, listas para volver a sacar cita cuando ya pasaron 2 meses.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`;
 }
 function viewLeadsMeta(r, volver){
@@ -1497,16 +1497,22 @@ function portalItem(id, x){
 function viewCartucho(){
   const PL = window.PortalListas;
   if (!PL) return `<div class="card empty">Cargando…</div>`;
-  const meses = [...new Set(Object.values(S.portal||{}).map(x => x.mes).filter(Boolean).concat([today().slice(0,7)]))].sort();
-  if (!S.pMes || !meses.includes(S.pMes)) S.pMes = meses[meses.length-1];
+  const hoyMes = today().slice(0,7);
+  const conDatos = [...new Set(Object.values(S.portal||{}).map(x => x.mes).filter(Boolean))];
+  S.pMes = PL.mesParaVer ? PL.mesParaVer(conDatos, hoyMes, S.pMes) : (S.pMes || hoyMes);
+  const meses = [...new Set(conDatos.concat([hoyMes]))].sort();
   const filtro = S.pFilt || "todos";
   const importa = S.isOwner || esBot() || leadsPropios();
+  const nEn = (mes, lista) => Object.values(S.portal||{}).filter(x => x.mes===mes && x.lista===lista).length;
+  const otros = conDatos.filter(m => m !== S.pMes).map(m => { const f = nEn(m,"filtros"), n = nEn(m,"mant"); const bits = [f?f+" filtros":"", n?n+" mantenimientos":""].filter(Boolean).join(" y "); return bits ? m+" ("+bits+")" : ""; }).filter(Boolean);
   const sec = (lista, titulo, nota) => { const rows = portalFilas(lista); return `<div class="card"><h2>${titulo} <span class="note">${rows.length}</span></h2><p class="note" style="margin-top:-6px">${nota}</p>${rows.length?`<div class="list">${rows.map(([id,x]) => portalItem(id,x)).join("")}</div>`:`<div class="empty">Nadie en ${esc(S.pMes)}.</div>`}</div>`; };
   const cumple = portalFilas("cumple");
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button></div>
     <h2>Cartucho</h2>
     <div class="row"><label class="f">Mes<select class="i" id="p-mes">${meses.map(m => `<option value="${m}" ${m===S.pMes?"selected":""}>${m}</option>`).join("")}</select></label>
     <label class="f">Ver<select class="i" id="p-fil">${[["todos","Todos"],["llamar","Por llamar"],["seguimiento","Con seguimiento"],["llamados","Ya llamados"]].map(([k,l]) => `<option value="${k}" ${filtro===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
+    <p class="note">Este mes: ${nEn(S.pMes,"filtros")} filtros y ${nEn(S.pMes,"mant")} mantenimientos. Los filtros quedan en el mes del reporte. El mantenimiento queda en el mes en que el filtro cumple 6 meses, no en el mes de la compra.</p>
+    ${otros.length?`<p class="note">También hay gente en otros meses: ${esc(otros.join(" · "))}. Cámbialo en la lista de arriba.</p>`:""}
     <p class="note">La llamada guarda el resultado, quién llamó, las notas y la próxima fecha. Igual que en las listas del portal.</p>
     ${importa?`<div class="row"><label class="btn small">Subir Excel de filtros<input id="p-file" type="file" accept=".xls,.xlsx,.html,text/html,.csv,.json" hidden></label><button class="btn small ghost" id="p-tabla" type="button">Pegar CSV o JSON</button></div><p class="note">La cuenta Bots sube el Excel de CARP (filtros) o pega el mantenimiento: cuenta, nombre, telefono, direccion, producto, fecha. Si el cliente ya estaba, se actualizan sus datos y se conservan las llamadas.</p>`:""}</div>
     ${sec("filtros","Filtros del mes","Cliente, teléfonos, promoción, avisos que ya mandó Hy Cite y fechas.")}
@@ -1631,13 +1637,15 @@ function cumpleEn(mmdd, per){ const hoy = today(), y = +hoy.slice(0,4); const md
 const MES_NOM = ["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 function viewCumples(){ const PL = window.PortalListas; const telFmtP = t => t && String(t).length===10 ? `(${String(t).slice(0,3)}) ${String(t).slice(3,6)}-${String(t).slice(6)}` : (t||""); const per = S.f.cuPer || "mes"; const q = String(S.f.cuQ||"").toLowerCase().trim(); const hoy = today();
   const orden = md => { const d = md.replace("-",""), h = hoy.slice(5).replace("-",""); return per==="ano" || per==="semana" ? (d >= h ? d : "1"+d) : d; };
-  const L = cumplesLista().filter(([,x]) => cumpleEn(x.cumple, per) && (!q || [x.nombre, x.tel, x.cuenta, x.direccion].join(" ").toLowerCase().includes(q))).sort((a,b) => orden(a[1].cumple).localeCompare(orden(b[1].cumple)) || String(a[1].nombre).localeCompare(String(b[1].nombre),"es"));
+  const todosCumple = cumplesLista();
+  const L = todosCumple.filter(([,x]) => cumpleEn(x.cumple, per) && (!q || [x.nombre, x.tel, x.cuenta, x.direccion].join(" ").toLowerCase().includes(q))).sort((a,b) => orden(a[1].cumple).localeCompare(orden(b[1].cumple)) || String(a[1].nombre).localeCompare(String(b[1].nombre),"es"));
+  const vacioCumple = !todosCumple.length ? "No hay fechas de cumpleaños cargadas. Los filtros y el mantenimiento no las traen. Hay que subir el Excel de Customer Birthdays del portal." : "En este periodo no hay. Hay " + todosCumple.length + " en el año: toca Todo el año.";
   const fila = ([id,x]) => { const esHoy = x.cumple===hoy.slice(5); const ult = (x.intentos||[]).slice(-1)[0];
     return `<button class="item" data-pl="${esc(id)}" style="display:block;${esHoy?"border-left:6px solid #c026d3;background:linear-gradient(90deg,rgba(192,38,211,.12),transparent 70%)":""}"><div class="t">🎂 <b>${esc(PL ? PL.cumpleTxt(x.cumple) : x.cumple)}</b> · ${esc(x.nombre||"Cliente")} ${esHoy?`<span class="tag" style="background:#c026d3;color:#fff">¡Hoy!</span>`:""} <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc((typeof PL_ST!=="undefined" && PL_ST[x.status]) || "Sin llamar")}</span></div><div class="m">${esc([telFmtP(x.tel)||"sin teléfono", x.direccion||"", x.producto||"", x.cuenta?"cuenta "+x.cuenta:""].filter(Boolean).join(" · "))}</div>${ult?`<div class="m">Última: ${esc((typeof PL_ST!=="undefined" && PL_ST[ult.r])||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short"})} · ${esc(memberName(ult.by))}</div>`:""}</button>`; };
   let cuerpo;
   if (per==="ano"){ const g = {}; L.forEach(r => (g[r[1].cumple.slice(0,2)] ||= []).push(r)); const ms = Object.keys(g).sort((a,b) => ((+a - +hoy.slice(5,7) + 12) % 12) - ((+b - +hoy.slice(5,7) + 12) % 12));
-    cuerpo = ms.length ? ms.map(m => `<div class="card"><h2>${MES_NOM[+m]} <span class="note">${g[m].length}</span></h2><div class="list">${g[m].map(fila).join("")}</div></div>`).join("") : `<div class="card empty">No hay cumpleaños con ese filtro.</div>`; }
-  else cuerpo = `<div class="card"><h2>${per==="semana"?"Esta semana":per==="mes"?MES_NOM[+hoy.slice(5,7)]:per==="prox"?MES_NOM[(+hoy.slice(5,7))%12+1]:MES_NOM[+per]} <span class="note">${L.length}</span></h2>${L.length?`<div class="list">${L.map(fila).join("")}</div>`:`<div class="empty">No hay cumpleaños con ese filtro.</div>`}</div>`;
+    cuerpo = ms.length ? ms.map(m => `<div class="card"><h2>${MES_NOM[+m]} <span class="note">${g[m].length}</span></h2><div class="list">${g[m].map(fila).join("")}</div></div>`).join("") : `<div class="card empty">${esc(vacioCumple)}</div>`; }
+  else cuerpo = `<div class="card"><h2>${per==="semana"?"Esta semana":per==="mes"?MES_NOM[+hoy.slice(5,7)]:per==="prox"?MES_NOM[(+hoy.slice(5,7))%12+1]:MES_NOM[+per]} <span class="note">${L.length}</span></h2>${L.length?`<div class="list">${L.map(fila).join("")}</div>`:`<div class="empty">${esc(vacioCumple)}</div>`}</div>`;
   const ch = (k,t) => `<button class="chip ${per===k?"on":""}" data-cuper="${k}">${t}</button>`;
   const importa = S.isOwner || esBot() || leadsPropios();
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<label class="btn small">Subir Excel de cumpleaños<input id="cu-file" type="file" accept=".xls,.xlsx,.html,text/html,.csv" hidden></label>`:""}</div>
