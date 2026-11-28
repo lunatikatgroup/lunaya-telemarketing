@@ -40,6 +40,18 @@
     }
     return "";
   }
+  function dinero(v) {
+    if (v === "" || v == null) return null;
+    const n = +String(v).replace(/[$,\s]/g, "");
+    if (!Number.isFinite(n) || n < 0) return null;
+    return Math.round(n * 100) / 100;
+  }
+  /* Menos de $1,000 de crédito disponible: no llamar todavía. */
+  function llamar(credito) {
+    if (credito == null || credito === "" || !Number.isFinite(+credito)) return { listo: false, texto: "Esperar – falta el crédito disponible", tag: "no llamar todavía" };
+    if (+credito < 1000) return { listo: false, texto: "Esperar – crédito menor a $1,000", tag: "no llamar todavía" };
+    return { listo: true, texto: "Listo para llamar", tag: "listo para llamar" };
+  }
   function parseTabla(text) {
     const T = (typeof module === "object" && module.exports) ? require("./tabla.js") : (typeof globalThis !== "undefined" ? globalThis.Tabla : null);
     return T ? T.parseTabla(text) : [];
@@ -48,10 +60,14 @@
     const warnings = [];
     const by = new Map();
     parseTabla(raw).forEach(function (src, i) {
-      const cuenta = text(pick(src, ["cuenta", "customer no", "numero"])).replace(/\D/g, "");
+      const cuenta = text(pick(src, ["cuenta", "numero_cuenta", "numerocuenta", "numero de cuenta", "customer no", "numero"])).replace(/\D/g, "");
       const nombre = text(pick(src, ["nombre", "name"])).slice(0, 120);
       if (!cuenta || !nombre) { warnings.push("Fila " + (i + 1) + ": falta nombre o cuenta."); return; }
       const aldiaRaw = pick(src, ["aldia", "al dia", "current"]);
+      const saldo = Math.round((+String(pick(src, ["saldo", "balance"])).replace(/[$,\s]/g, "") || 0) * 100) / 100;
+      const debeRaw = pick(src, ["debe", "cuanto_debe", "cuantodebe", "balance owed"]);
+      const credRaw = pick(src, ["credito_disponible", "creditodisponible", "credito", "disponible", "available credit"]);
+      const cuotaRaw = pick(src, ["cuota", "cuota_mensual", "payment amount", "payment"]);
       const row = {
         cuenta: cuenta,
         nombre: nombre,
@@ -61,7 +77,10 @@
         nivel: Math.round(+pick(src, ["nivel", "level"])) || 0,
         pagos: Math.round(+pick(src, ["pagos", "payments"])) || 0,
         ultimoPago: fecha(pick(src, ["ultimo_pago", "ultimopago", "last payment"])),
-        saldo: Math.round((+String(pick(src, ["saldo", "balance"])).replace(/[$,\s]/g, "") || 0) * 100) / 100,
+        saldo: saldo,
+        debe: debeRaw === "" ? (pick(src, ["saldo", "balance"]) === "" ? null : saldo) : dinero(debeRaw),
+        creditoDisponible: credRaw === "" ? null : dinero(credRaw),
+        cuota: cuotaRaw === "" ? null : dinero(cuotaRaw),
         emprendedor: text(pick(src, ["emprendedor", "seller"])).slice(0, 80),
         aldia: aldiaRaw === "" ? null : truthy(aldiaRaw)
       };
@@ -72,5 +91,5 @@
     });
     return { rows: [...by.values()], warnings: warnings };
   }
-  return { califica: califica, filas: filas, parseTabla: parseTabla };
+  return { califica: califica, filas: filas, parseTabla: parseTabla, llamar: llamar, dinero: dinero };
 });

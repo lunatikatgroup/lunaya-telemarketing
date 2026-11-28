@@ -1382,8 +1382,13 @@ function viewCredito(){
   const f = S.f.cf || (S.isOwner || esBot() || leadsPropios() ? "todos" : "califica");
   const all = Object.entries(S.hcredito || {});
   const importa = S.isOwner || esBot() || leadsPropios();
+  const ll = S.f.cll || "";
+  const aviso = x => (window.Credito && Credito.llamar ? Credito.llamar(x.creditoDisponible == null || x.creditoDisponible === "" ? null : +x.creditoDisponible) : { listo: false, texto: "", tag: "" });
+  const debeDe = x => x.debe != null && x.debe !== "" ? x.debe : (x.saldo != null ? x.saldo : null);
   const rows = all.filter(([,x]) => {
     if (!importa && x.califica !== true) return false;
+    if (ll==="listo" && !aviso(x).listo) return false;
+    if (ll==="esperar" && aviso(x).listo) return false;
     if (f==="todos") return true;
     if (f==="no") return x.califica === false;
     if (f==="nuevos") return (x.status||"nuevo")==="nuevo";
@@ -1391,19 +1396,22 @@ function viewCredito(){
   });
   rows.sort((a,b) => String(a[1].nombre).localeCompare(String(b[1].nombre), "es"));
   const telFmtP = t => t && String(t).length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"sin teléfono");
-  const item = ([id,x]) => { const ult = (x.intentos||[]).slice(-1)[0]; const ap = x.apptId && S.appts?.[x.apptId];
-    return `<button class="item" data-hc="${esc(id)}" style="display:block"><div class="t">${esc(x.nombre)} <span class="tag ${x.califica?"tg-good":"tg-warn"}">${x.califica?"Califica":"No califica"}</span> <span class="tag ${x.status==="cita"?"tg-good":x.status==="nuevo"||!x.status?"tg-warn":"tg-mute"}">${esc(JG_ST[x.status]||"Nuevo")}</span></div><div class="m">Cuenta ${esc(x.cuenta)} · nivel ${x.nivel} · ${x.pagos} pagos · ${esc(telFmtP(x.tel))}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${(x.intentos||[]).length?`${(x.intentos||[]).length} intento(s) · último ${esc(INT_R[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}`:"Nadie lo ha llamado"}${ap?" · cita: "+esc(APPT_ST[ap.status]||ap.status)+(ap.sale?" · vendió":""):""}${x.motivo&&!x.califica?" · "+esc(x.motivo):""}</div></button>`; };
+  const item = ([id,x]) => { const ult = (x.intentos||[]).slice(-1)[0]; const ap = x.apptId && S.appts?.[x.apptId]; const av = aviso(x);
+    const fondo = av.listo ? "background:#dcfce7;border-left:6px solid #15803d" : "background:#fff7ed;border-left:6px solid #c2410c";
+    return `<button class="item" data-hc="${esc(id)}" style="display:block;${fondo}"><div class="t">${esc(x.nombre)} <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span> ${av.listo?"":`<span class="tag tg-bad">no llamar todavía</span>`} <span class="tag ${x.califica?"tg-good":"tg-warn"}">${x.califica?"Califica":"No califica"}</span></div><div class="m">Número de cuenta ${esc(x.cuenta)} · Debe ${debeDe(x)==null?"—":money(debeDe(x))} · Crédito disponible ${x.creditoDisponible==null||x.creditoDisponible===""?"sin dato":money(x.creditoDisponible)} · Cuota ${x.cuota==null||x.cuota===""?"—":money(x.cuota)}</div><div class="m">Nivel ${x.nivel} · ${x.pagos} pagos · ${esc(telFmtP(x.tel))}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${(x.intentos||[]).length?`${(x.intentos||[]).length} intento(s) · último ${esc(INT_R[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}`:"Nadie lo ha llamado"}${ap?" · cita: "+esc(APPT_ST[ap.status]||ap.status)+(ap.sale?" · vendió":""):""}${x.motivo&&!x.califica?" · "+esc(x.motivo):""}</div></button>`; };
   const chips = [["califica","Califican"],["nuevos","Sin llamar"]].concat(importa?[["no","No califican"],["todos","Todos"]]:[]);
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<button class="btn small" id="hc-imp">Importar CSV o JSON</button>`:""}</div>
     <h2>Niveles de crédito <span class="note">${rows.length}</span></h2>
-    <p class="note">Al día y con los pagos que pide Hy Cite: 7 si está en nivel 9, 6 si está en nivel 4 a 8. La llamada es para agendar la cita, subir el crédito y entregar el regalo.</p>
+    <p class="note">Al día y con los pagos que pide Hy Cite: 7 si está en nivel 9, 6 si está en nivel 4 a 8. Con $1,000 o más de crédito disponible se puede llamar. Con menos, se espera.</p>
+    <div class="chips"><button class="chip ${ll===""?"on":""}" data-cll="">Todos</button><button class="chip ${ll==="listo"?"on":""}" data-cll="listo">Listos para llamar</button><button class="chip ${ll==="esperar"?"on":""}" data-cll="esperar">Esperar</button></div>
     <div class="chips">${chips.map(([k,l]) => `<button class="chip ${f===k?"on":""}" data-cf="${k}">${l}</button>`).join("")}</div></div>
     <div class="card">${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${importa?"Importa la lista con nombre, cuenta, teléfono, correo, dirección, nivel, pagos, último pago, saldo y emprendedor.":"No hay clientes en este filtro."}</div>`}</div>`;
 }
 function bindCredito(){
   document.querySelectorAll("[data-cf]").forEach(b => b.onclick = () => { S.f.cf = b.dataset.cf; render(); });
+  document.querySelectorAll("[data-cll]").forEach(b => b.onclick = () => { S.f.cll = b.dataset.cll; render(); });
   document.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => openCredito(b.dataset.hc));
-  const imp = document.getElementById("hc-imp"); if (imp) imp.onclick = () => openModal(`<h3>Importar nivel de crédito</h3><p class="note">Columnas: nombre, cuenta, telefono, correo, direccion, nivel, pagos, ultimo_pago, saldo, emprendedor. Opcional: aldia (si/no). Si el saldo es 0 y no viene aldia, se toma como al día. La misma cuenta se actualiza, no se duplica.</p><textarea class="i" id="hc-txt" style="min-height:160px" placeholder="nombre,cuenta,telefono,correo,direccion,nivel,pagos,ultimo_pago,saldo,emprendedor"></textarea><div class="row"><button class="btn" id="hc-ok">Importar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
+  const imp = document.getElementById("hc-imp"); if (imp) imp.onclick = () => openModal(`<h3>Importar nivel de crédito</h3><p class="note">Columnas: nombre, cuenta, telefono, correo, direccion, nivel, pagos, ultimo_pago, saldo, emprendedor. También, si vienen: debe (cuánto debe), credito_disponible y cuota. Opcional: aldia (si/no). La misma cuenta se actualiza, no se duplica.</p><textarea class="i" id="hc-txt" style="min-height:160px" placeholder="nombre,cuenta,telefono,correo,direccion,nivel,pagos,ultimo_pago,saldo,emprendedor,debe,credito_disponible,cuota"></textarea><div class="row"><button class="btn" id="hc-ok">Importar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     document.getElementById("hc-ok").onclick = async () => {
       const C = window.Credito; if (!C) return;
       let got; try { got = C.filas(document.getElementById("hc-txt").value); } catch(e) { return toast("No pude leer la tabla."); }
@@ -1413,6 +1421,9 @@ function bindCredito(){
         const b = S.db.batch();
         got.rows.slice(i, i+400).forEach(row => {
           const base = {cuenta:row.cuenta, nombre:row.nombre, tel:row.tel||"", correo:row.correo||"", direccion:row.direccion||"", nivel:row.nivel, pagos:row.pagos, ultimoPago:row.ultimoPago||"", saldo:row.saldo||0, emprendedor:row.emprendedor||"", califica:!!row.califica, motivo:row.motivo||"", by:S.uid, updatedAt:Date.now()};
+          if (row.debe != null) base.debe = row.debe;
+          if (row.creditoDisponible != null) base.creditoDisponible = row.creditoDisponible;
+          if (row.cuota != null) base.cuota = row.cuota;
           const prev = (S.hcredito||{})[row.cuenta];
           if (prev) b.set(credDoc(row.cuenta), base, {merge:true});
           else b.set(credDoc(row.cuenta), Object.assign({status:"nuevo", notes:"", socioId:"", apptId:"", statusAt:0, intentos:[]}, base));
@@ -1429,7 +1440,12 @@ function openCredito(id){
   const tel = x.tel || "";
   const ap = x.apptId && S.appts?.[x.apptId];
   const gente = (role()==="tele" ? sociosPara({...S.me, id:S.uid}) : socios()).filter(m => m.role!=="baja");
-  openModal(`<h3>${esc(x.nombre)}</h3><p class="note" style="margin:0">Cuenta ${esc(x.cuenta)} · nivel ${x.nivel} · ${x.pagos} pagos${x.ultimoPago?" · último pago "+esc(x.ultimoPago):""}${x.saldo?" · saldo $"+x.saldo:""}</p>
+  const av = window.Credito && Credito.llamar ? Credito.llamar(x.creditoDisponible == null || x.creditoDisponible === "" ? null : +x.creditoDisponible) : { listo:false, texto:"" };
+  openModal(`<h3>${esc(x.nombre)}</h3><p class="note" style="margin:0">Número de cuenta ${esc(x.cuenta)} · nivel ${x.nivel} · ${x.pagos} pagos${x.ultimoPago?" · último pago "+esc(x.ultimoPago):""}</p>
+    <div class="banner ${av.listo?"good":""}">${esc(av.texto)}${av.listo?"":" · no llamar todavía"}</div>
+    <div class="grid2"><label class="f">Cuánto debe<input class="i" id="hc-debe" type="number" min="0" step="0.01" value="${x.debe!=null&&x.debe!==""?x.debe:(x.saldo!=null?x.saldo:"")}"></label>
+      <label class="f">Crédito disponible<input class="i" id="hc-cred" type="number" min="0" step="0.01" value="${x.creditoDisponible!=null&&x.creditoDisponible!==""?x.creditoDisponible:""}"></label>
+      <label class="f">Cuota<input class="i" id="hc-cuota" type="number" min="0" step="0.01" value="${x.cuota!=null&&x.cuota!==""?x.cuota:""}"></label></div>
     <p class="note" style="margin:0">${x.califica?"Califica para bajar a nivel 3.":esc(x.motivo||"No califica.")}${x.emprendedor?" Emprendedor: "+esc(x.emprendedor)+".":""}</p>
     ${x.direccion?`<p class="note" style="margin:0">${esc(x.direccion)}</p>`:""}
     ${x.correo?`<p class="note" style="margin:0">${esc(x.correo)}</p>`:""}
@@ -1443,9 +1459,12 @@ function openCredito(id){
     <div class="row"><button class="btn" id="hc-cita">📅 Agendar cita</button><button class="btn ghost" id="hc-save">Guardar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     const guardar = async (extra) => {
       extra = extra || {};
-      const o = {status: extra.status || document.getElementById("hc-st").value, notes:document.getElementById("hc-n").value.trim().slice(0,1000), socioId:document.getElementById("hc-para").value||"", statusAt:Date.now()};
+      const num = idn => { const el = document.getElementById(idn); if (!el || el.value==="") return null; const n = Math.round((+el.value||0)*100)/100; return n < 0 ? 0 : n; };
+      const o = {status: extra.status || document.getElementById("hc-st").value, notes:document.getElementById("hc-n").value.trim().slice(0,1000), socioId:document.getElementById("hc-para").value||"", statusAt:Date.now(), debe:num("hc-debe"), creditoDisponible:num("hc-cred"), cuota:num("hc-cuota")};
       if (extra.intentos) o.intentos = extra.intentos;
-      try { await credDoc(id).update(o); Object.assign(S.hcredito[id], {status:o.status, notes:o.notes, socioId:o.socioId, statusAt:o.statusAt}); if (extra.r) (S.hcredito[id].intentos = S.hcredito[id].intentos||[]).push({at:o.statusAt, by:S.uid, r:extra.r}); toast("Guardado"); openCredito(id); }
+      const payload = Object.assign({}, o);
+      ["debe","creditoDisponible","cuota"].forEach(k => { if (payload[k]==null) payload[k] = firebase.firestore.FieldValue.delete(); });
+      try { await credDoc(id).update(payload); Object.assign(S.hcredito[id], o); if (extra.r) (S.hcredito[id].intentos = S.hcredito[id].intentos||[]).push({at:o.statusAt, by:S.uid, r:extra.r}); toast("Guardado"); openCredito(id); }
       catch(e){ console.log(e); toast("No se pudo guardar."); }
     };
     document.querySelectorAll("[data-hcint]").forEach(b => b.onclick = () => guardar({r:b.dataset.hcint, intentos: firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:b.dataset.hcint}), status: b.dataset.hcint==="ok" ? "llamado" : document.getElementById("hc-st").value}));

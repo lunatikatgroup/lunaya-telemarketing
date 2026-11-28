@@ -427,6 +427,9 @@ service cloud.firestore {
           && request.resource.data.emprendedor is string && request.resource.data.emprendedor.size() <= 80
           && request.resource.data.califica is bool
           && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 160
+          && (!('debe' in request.resource.data) || (request.resource.data.debe is number && request.resource.data.debe >= 0 && request.resource.data.debe <= 5000000))
+          && (!('creditoDisponible' in request.resource.data) || (request.resource.data.creditoDisponible is number && request.resource.data.creditoDisponible >= 0 && request.resource.data.creditoDisponible <= 5000000))
+          && (!('cuota' in request.resource.data) || (request.resource.data.cuota is number && request.resource.data.cuota >= 0 && request.resource.data.cuota <= 5000000))
           && request.resource.data.by == request.auth.uid;
       }
       allow read: if credVe();
@@ -443,8 +446,11 @@ service cloud.firestore {
         && request.resource.data.apptId == resource.data.apptId
         && request.resource.data.intentos == resource.data.intentos;
       allow update: if (isOwnerEmail() || isProgramTele())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt', 'notes', 'intentos', 'socioId', 'apptId'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt', 'notes', 'intentos', 'socioId', 'apptId', 'debe', 'creditoDisponible', 'cuota'])
         && request.resource.data.status in ['nuevo', 'llamado', 'cita', 'no_interesa']
+        && (!('debe' in request.resource.data) || (request.resource.data.debe is number && request.resource.data.debe >= 0 && request.resource.data.debe <= 5000000))
+        && (!('creditoDisponible' in request.resource.data) || (request.resource.data.creditoDisponible is number && request.resource.data.creditoDisponible >= 0 && request.resource.data.creditoDisponible <= 5000000))
+        && (!('cuota' in request.resource.data) || (request.resource.data.cuota is number && request.resource.data.cuota >= 0 && request.resource.data.cuota <= 5000000))
         && request.resource.data.notes is string && request.resource.data.notes.size() <= 1000
         && request.resource.data.socioId is string && request.resource.data.socioId.size() <= 80
         && request.resource.data.apptId is string && request.resource.data.apptId.size() <= 80
