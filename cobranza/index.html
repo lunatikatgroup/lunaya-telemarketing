@@ -79,8 +79,8 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202611280955"></script>
-<script src="../transfer.js?v=202611280955"></script>
+<script src="logic.js?v=202611281042"></script>
+<script src="../transfer.js?v=202611281042"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
 if (window.top !== window.self) document.documentElement.classList.add("framed");
@@ -389,26 +389,31 @@ function resumenTrans(){
   const rows = Object.values(S.trans||{});
   if (!puedeTransferir() && !rows.length) return "";
   const by = {};
-  rows.forEach(t => { const k = t.emprendedorId||""; const g = by[k] || (by[k] = {n:t.emprendedorNombre||"Sin nombre", tot:0, pend:0}); g.tot++; if (faltaSeg(t)) g.pend++; });
-  const lista = Object.entries(by).sort((a,b) => b[1].pend - a[1].pend || a[1].n.localeCompare(b[1].n, "es"));
+  rows.forEach(t => { const k = t.emprendedorId||""; const g = by[k] || (by[k] = {n:t.emprendedorNombre||"Sin nombre", tot:0, pend:0, sin:0}); g.tot++; if (faltaSeg(t)) g.pend++; if (!postventaHecha(t)) g.sin++; });
+  const lista = Object.entries(by).sort((a,b) => b[1].sin - a[1].sin || a[1].n.localeCompare(b[1].n, "es"));
   const fil = S.f.trem || "";
-  const pend = rows.filter(faltaSeg).length;
+  const fp = S.f.tpost || "";
+  const sin = rows.filter(t => !postventaHecha(t)).length;
   return `<div class="card"><h2>Clientes del emprendedor <span class="note">${rows.length}</span></h2>
-    <p class="note" style="margin-top:-6px">La venta personal de Katerine se pasa a un emprendedor. Aquí se ve quién tiene la visita, el servicio o el pago automático sin hacer.</p>
-    <div class="tiles"><div class="tile"><b>${rows.length}</b><span>Transferidos</span></div><div class="tile"><b>${pend}</b><span>Con algo pendiente</span></div></div>
-    <div class="chips" style="margin-top:8px"><button class="chip ${fil===""?"on":""}" data-trem="">Todos</button><button class="chip ${fil==="pend"?"on":""}" data-trem="pend">Pendientes</button>${lista.map(([id,g]) => `<button class="chip ${fil===id?"on":""}" data-trem="${esc(id)}">${esc(g.n)} · ${g.pend} pendiente${g.pend===1?"":"s"}</button>`).join("")}</div></div>`;
+    <p class="note" style="margin-top:-6px">La venta personal de Katerine se pasa a un emprendedor. En rojo falta el servicio de postventa; en verde ya quedó hecho.</p>
+    <div class="tiles"><div class="tile"><b>${rows.length}</b><span>Transferidos</span></div><div class="tile" style="background:#fee2e2"><b style="color:#b91c1c">${sin}</b><span>Sin postventa</span></div></div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${fp===""?"on":""}" data-tpost="">Todos</button><button class="chip ${fp==="con"?"on":""}" data-tpost="con">Con postventa</button><button class="chip ${fp==="sin"?"on":""}" data-tpost="sin">Sin postventa</button></div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${fil===""?"on":""}" data-trem="">Todos los emprendedores</button><button class="chip ${fil==="pend"?"on":""}" data-trem="pend">Seguimiento pendiente</button>${lista.map(([id,g]) => `<button class="chip ${fil===id?"on":""}" data-trem="${esc(id)}">${esc(g.n)} · <b style="color:#b91c1c">${g.sin} sin postventa</b></button>`).join("")}</div></div>`;
 }
 function vPost(){
   const fil = S.f.trem || "";
   let ords = Object.entries(S.post).sort((a,b) => String(a[1].entrega||"9999").localeCompare(String(b[1].entrega||"9999")));
   if (fil==="pend") ords = ords.filter(([id]) => faltaSeg(S.trans[id]));
   else if (fil) ords = ords.filter(([id]) => (S.trans[id]||{}).emprendedorId===fil);
+  const fp = S.f.tpost || "";
+  if (fp==="con") ords = ords.filter(([id]) => postventaHecha(S.trans[id]));
+  else if (fp==="sin") ords = ords.filter(([id]) => S.trans[id] && !postventaHecha(S.trans[id]));
   const legacy = Object.entries(S.cli).filter(([,c]) => c.etapa==="postventa");
   const fila = ([id,o]) => { const m = semanaDe(o.entrega); const cls = m==="hoy"?"hoy":m==="semana"?"semana":"normal";
     const cn = o.clientId && S.cli[o.clientId] ? nombreDe(S.cli[o.clientId]) : (o.nombre||"Cliente"); const vt = o.clientId && S.cli[o.clientId] ? vendTxt(S.cli[o.clientId]) : "";
     const tr = S.trans[id];
     const seg = tr ? `Cliente de ${esc(tr.emprendedorNombre||"emprendedor")} · visita ${tr.visita?esc(tr.visita):"falta"} · servicio ${tr.servicio?esc(tr.servicio):"falta"} · autopago ${tr.autopago?"sí":"no"}` : "Sin transferir";
-    return `<div class="item ${cls}" style="cursor:default"><div style="flex:1;min-width:0;cursor:pointer" data-ord="${esc(id)}"><div class="t">${esc(cn)} ${m==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:m==="semana"?`<span class="tag tg-warn">Esta semana</span>`:""}${tr&&faltaSeg(tr)?` <span class="tag tg-warn">Seguimiento pendiente</span>`:tr?` <span class="tag tg-good">Seguimiento listo</span>`:""}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}
+    return `<div class="item ${cls}" style="cursor:default;${postventaEstilo(tr)}"><div style="flex:1;min-width:0;cursor:pointer" data-ord="${esc(id)}"><div class="t">${esc(cn)} ${postventaEtiqueta(tr)} ${m==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:m==="semana"?`<span class="tag tg-warn">Esta semana</span>`:""}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}
       <div class="m">${esc(o.producto||"Sin producto")} · ${esc(o.carrier||"sin paquetería")} ${o.tracking?`· ${esc(o.tracking)}`:""}</div>
       <div class="m">${o.entrega?`Entrega ${esc(o.entrega)}`:"Sin fecha"} · ${o.entregado?"Entregado":"En camino"} · ${o.recibio?"Cliente confirmó":"Sin confirmar"} · ${o.autopay?"Autopay "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo||""):"Sin autopay"}</div>
       <div class="m">${seg}</div></div>${puedeTransferir()?`<button class="btn small" data-trans="${esc(id)}">Transferir al emprendedor</button>`:""}</div>`; };
@@ -1052,6 +1057,7 @@ function bind(){
   all("[data-ord]", b => b.onclick = () => openOrden(b.dataset.ord));
   all("[data-trans]", b => b.onclick = ev => { ev.stopPropagation(); openTransferir(b.dataset.trans); });
   all("[data-trem]", b => b.onclick = () => { S.f.trem = b.dataset.trem; render(); });
+  all("[data-tpost]", b => b.onclick = () => { S.f.tpost = b.dataset.tpost; render(); });
   const q = $("#q"); if (q) q.oninput = () => { S.f.q = q.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = q.selectionStart; render(); const e = $("#q"); if (e){ e.focus(); try { e.setSelectionRange(pos,pos); } catch(err){} } }, 280); };
   const fc = $("#f-cob"); if (fc) fc.onchange = () => { S.f.cob = fc.value; render(); };
   const ft = $("#f-tono"); if (ft) ft.onchange = () => { S.f.tono = ft.value; render(); };
