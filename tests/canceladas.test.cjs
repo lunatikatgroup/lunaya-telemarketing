@@ -2,6 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../canceladas.js");
 
+test("una fecha de Excel se lee como día de cancelación", () => {
+  const out = C.filas(JSON.stringify([{ orden: "X1", cliente: "Ana Ejemplo", telefono: "6195550101", direccion: "", productos: "Olla", total: 10, fecha_cancelacion: 46327, razon: "", emprendedor: "Jorge" }]));
+  assert.equal(out.rows[0].fecha_cancelacion, "2026-11-01");
+});
+
 test("solo se muestra a los 2 meses de la cancelación", () => {
   assert.equal(C.visibleEn("2026-09-28", "2026-11-28"), true);
   assert.equal(C.visibleEn("2026-09-29", "2026-11-28"), false);
