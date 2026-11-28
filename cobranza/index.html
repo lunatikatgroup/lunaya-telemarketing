@@ -79,7 +79,8 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202611281015"></script>
+<script src="logic.js?v=202611281042"></script>
+<script src="../transfer.js?v=202611281042"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
 if (window.top !== window.self) document.documentElement.classList.add("framed");
@@ -110,7 +111,7 @@ const METODOS = {cheque:"Cheque", sitio:"Sitio web", llamada:"Llamada", tarjeta:
 const METODO_AUTO = {cheque:"Cheque", sitio:"Sitio web", llamada:"Llamada", tarjeta:"Tarjeta en archivo"};
 const SKIP_TXT = "En skip: Hy Cite tiene bloqueados pagos y links. Objetivo: que el cliente llame a Hy Cite para quitar el skip.";
 const AGENDA_TIPO = {llamar:"Llamar", visita:"Visitar al cliente", ir:"Ir por pago", entrega:"Confirmar entrega", otro:"Otro"};
-const S = {db:null, auth:null, user:null, uid:"", email:"", owners:[], cfg:{}, me:null, meLoaded:false, cfgLoaded:false, cli:{}, acts:{}, actsReady:false, pagos:{}, post:{}, links:{}, cards:{}, autos:{}, agenda:{}, revs:{}, drive:"", agWhen:"hoy", agWho:"", members:{}, membersLoaded:false, ventas:{}, privs:{}, view:"g30", f:{q:"", cob:"", tono:"", mios:false}, per:"hoy", loaded:false, unsub:[], tarDraft:null, reveal:{}};
+const S = {db:null, auth:null, user:null, uid:"", email:"", owners:[], cfg:{}, me:null, meLoaded:false, cfgLoaded:false, cli:{}, acts:{}, actsReady:false, pagos:{}, post:{}, trans:{}, links:{}, cards:{}, autos:{}, agenda:{}, revs:{}, drive:"", agWhen:"hoy", agWho:"", members:{}, membersLoaded:false, ventas:{}, privs:{}, view:"g30", f:{q:"", cob:"", tono:"", mios:false, trem:""}, per:"hoy", loaded:false, unsub:[], tarDraft:null, reveal:{}};
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -202,6 +203,7 @@ function subCli(){ S.subC = true;
   S.unsub.push(S.db.collectionGroup("act").onSnapshot(s => { S.acts = {}; s.docs.forEach(d => { const cid = d.ref.parent.parent.id; (S.acts[cid] = S.acts[cid]||[]).push(Object.assign({id:d.id}, d.data())); }); S.actsReady = true; render(); }, bad("act")));
   S.unsub.push(S.db.collection("cpagos").onSnapshot(s => { S.pagos = {}; s.docs.forEach(d => S.pagos[d.id] = Object.assign({id:d.id}, d.data())); render(); }, bad("pagos")));
   S.unsub.push(S.db.collection("cpost").onSnapshot(s => { S.post = {}; s.docs.forEach(d => S.post[d.id] = Object.assign({id:d.id}, d.data())); render(); }, bad("post")));
+  S.unsub.push(S.db.collection("ctransfer").onSnapshot(s => { S.trans = {}; s.docs.forEach(d => S.trans[d.id] = d.data()); render(); }, bad("trans")));
   S.unsub.push(S.db.collection("clinkreq").onSnapshot(s => { S.links = {}; s.docs.forEach(d => S.links[d.id] = Object.assign({id:d.id}, d.data())); render(); }, bad("links")));
   S.unsub.push(S.db.collection("cautopago").onSnapshot(s => { S.autos = {}; s.docs.forEach(d => S.autos[d.id] = Object.assign({id:d.id}, d.data())); render(); }, bad("autopago")));
   S.unsub.push(S.db.collection("cagenda").onSnapshot(s => { S.agenda = {}; s.docs.forEach(d => S.agenda[d.id] = Object.assign({id:d.id}, d.data())); render(); }, bad("agenda")));
@@ -381,15 +383,41 @@ function vHoy(){
 function ventasCard(nv){
   return `<div class="card"><h2>Ventas aprobadas de Lunaya <span class="note">${nv.length}</span></h2><p class="note" style="margin-top:-6px">Pásalas a postventa para la bienvenida, la visita y el pago automático.</p>${nv.length?`<div class="list">${nv.slice(0,30).map(([id,a]) => { const p = priv(id)||{}; const vend = memberNom(a.socioId); return `<div class="item normal" style="cursor:default"><div style="flex:1"><div class="t">${esc(nombreVenta(id,a,p))}</div><div class="m">${vend?`Vendedor: ${esc(vend)} · `:""}${money(a.amount)} · ${fmt(a.when||Date.now(),{day:"numeric",month:"short"})}${p.phone?" · "+telFmt(p.phone):""}</div></div><button class="btn small" data-pv="${esc(id)}">A postventa</button></div>`; }).join("")}</div>`:`<div class="empty">No hay ventas aprobadas nuevas.</div>`}</div>`;
 }
+const puedeTransferir = () => !isBot() && (isOwner() || S.me?.role==="admin");
+const faltaSeg = t => (typeof transPendiente==="function" ? transPendiente(t) : !!(t && t.emprendedorId && (!t.visita || !t.servicio || t.autopago!==true)));
+function resumenTrans(){
+  const rows = Object.values(S.trans||{});
+  if (!puedeTransferir() && !rows.length) return "";
+  const by = {};
+  rows.forEach(t => { const k = t.emprendedorId||""; const g = by[k] || (by[k] = {n:t.emprendedorNombre||"Sin nombre", tot:0, pend:0, sin:0}); g.tot++; if (faltaSeg(t)) g.pend++; if (!postventaHecha(t)) g.sin++; });
+  const lista = Object.entries(by).sort((a,b) => b[1].sin - a[1].sin || a[1].n.localeCompare(b[1].n, "es"));
+  const fil = S.f.trem || "";
+  const fp = S.f.tpost || "";
+  const sin = rows.filter(t => !postventaHecha(t)).length;
+  return `<div class="card"><h2>Clientes del emprendedor <span class="note">${rows.length}</span></h2>
+    <p class="note" style="margin-top:-6px">La venta personal de Katerine se pasa a un emprendedor. En rojo falta el servicio de postventa; en verde ya quedó hecho.</p>
+    <div class="tiles"><div class="tile"><b>${rows.length}</b><span>Transferidos</span></div><div class="tile" style="background:#fee2e2"><b style="color:#b91c1c">${sin}</b><span>Sin postventa</span></div></div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${fp===""?"on":""}" data-tpost="">Todos</button><button class="chip ${fp==="con"?"on":""}" data-tpost="con">Con postventa</button><button class="chip ${fp==="sin"?"on":""}" data-tpost="sin">Sin postventa</button></div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${fil===""?"on":""}" data-trem="">Todos los emprendedores</button><button class="chip ${fil==="pend"?"on":""}" data-trem="pend">Seguimiento pendiente</button>${lista.map(([id,g]) => `<button class="chip ${fil===id?"on":""}" data-trem="${esc(id)}">${esc(g.n)} · <b style="color:#b91c1c">${g.sin} sin postventa</b></button>`).join("")}</div></div>`;
+}
 function vPost(){
-  const ords = Object.entries(S.post).sort((a,b) => String(a[1].entrega||"9999").localeCompare(String(b[1].entrega||"9999")));
+  const fil = S.f.trem || "";
+  let ords = Object.entries(S.post).sort((a,b) => String(a[1].entrega||"9999").localeCompare(String(b[1].entrega||"9999")));
+  if (fil==="pend") ords = ords.filter(([id]) => faltaSeg(S.trans[id]));
+  else if (fil) ords = ords.filter(([id]) => (S.trans[id]||{}).emprendedorId===fil);
+  const fp = S.f.tpost || "";
+  if (fp==="con") ords = ords.filter(([id]) => postventaHecha(S.trans[id]));
+  else if (fp==="sin") ords = ords.filter(([id]) => S.trans[id] && !postventaHecha(S.trans[id]));
   const legacy = Object.entries(S.cli).filter(([,c]) => c.etapa==="postventa");
   const fila = ([id,o]) => { const m = semanaDe(o.entrega); const cls = m==="hoy"?"hoy":m==="semana"?"semana":"normal";
     const cn = o.clientId && S.cli[o.clientId] ? nombreDe(S.cli[o.clientId]) : (o.nombre||"Cliente"); const vt = o.clientId && S.cli[o.clientId] ? vendTxt(S.cli[o.clientId]) : "";
-    return `<div class="item ${cls}" data-ord="${esc(id)}" style="cursor:pointer"><div style="flex:1"><div class="t">${esc(cn)} ${m==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:m==="semana"?`<span class="tag tg-warn">Esta semana</span>`:""}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}
+    const tr = S.trans[id];
+    const seg = tr ? `Cliente de ${esc(tr.emprendedorNombre||"emprendedor")} · visita ${tr.visita?esc(tr.visita):"falta"} · servicio ${tr.servicio?esc(tr.servicio):"falta"} · autopago ${tr.autopago?"sí":"no"}` : "Sin transferir";
+    return `<div class="item ${cls}" style="cursor:default;${postventaEstilo(tr)}"><div style="flex:1;min-width:0;cursor:pointer" data-ord="${esc(id)}"><div class="t">${esc(cn)} ${postventaEtiqueta(tr)} ${m==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:m==="semana"?`<span class="tag tg-warn">Esta semana</span>`:""}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}
       <div class="m">${esc(o.producto||"Sin producto")} · ${esc(o.carrier||"sin paquetería")} ${o.tracking?`· ${esc(o.tracking)}`:""}</div>
-      <div class="m">${o.entrega?`Entrega ${esc(o.entrega)}`:"Sin fecha"} · ${o.entregado?"Entregado":"En camino"} · ${o.recibio?"Cliente confirmó":"Sin confirmar"} · ${o.autopay?"Autopay "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo||""):"Sin autopay"}</div></div></div>`; };
-  return `<div class="card"><div class="row"><button class="btn" id="add-ord">Nueva orden</button>${isOwner()||isBot()?`<button class="btn dark" id="imp-ord">Importar órdenes</button>`:""}</div>
+      <div class="m">${o.entrega?`Entrega ${esc(o.entrega)}`:"Sin fecha"} · ${o.entregado?"Entregado":"En camino"} · ${o.recibio?"Cliente confirmó":"Sin confirmar"} · ${o.autopay?"Autopay "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo||""):"Sin autopay"}</div>
+      <div class="m">${seg}</div></div>${puedeTransferir()?`<button class="btn small" data-trans="${esc(id)}">Transferir al emprendedor</button>`:""}</div>`; };
+  return `${resumenTrans()}<div class="card"><div class="row"><button class="btn" id="add-ord">Nueva orden</button>${isOwner()||isBot()?`<button class="btn dark" id="imp-ord">Importar órdenes</button>`:""}</div>
     <p class="note">Ordenadas por fecha de entrega. «Llega hoy» y «esta semana» se marcan solas. Quien confirma que el cliente ya recibió es, en la práctica, Arisbel: queda anotado el correo de quien lo marcó.</p></div>
     <div class="card"><h2>Órdenes <span class="note">${ords.length}</span></h2>${ords.length?`<div class="list">${ords.map(fila).join("")}</div>`:`<div class="empty">Todavía no hay órdenes de postventa. Las ventas que ya estaban en la lista de abajo siguen ahí.</div>`}</div>
     <div class="card"><h2>Clientes que ya estaban en postventa <span class="note">${legacy.length}</span></h2><p class="note" style="margin-top:-6px">El flujo de antes: bienvenida, visita y pago automático. No se borró.</p>${legacy.length?`<div class="list">${legacy.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">Ninguno.</div>`}</div>
@@ -723,6 +751,32 @@ function openNuevo(pre){
 function ordenDoc(base){
   return {clientId:base.clientId||"", nombre:base.nombre||"", tel:base.tel||"", email:base.email||"", producto:base.producto||"", pedido:base.pedido||"", carrier:base.carrier||"", tracking:base.tracking||"", entrega:base.entrega||"", entregado:!!base.entregado, recibio:!!base.recibio, recibioAt:base.recibioAt||0, recibioBy:base.recibioBy||"", autopay:!!base.autopay, autopayFecha:base.autopayFecha||"", autopayMetodo:base.autopayMetodo||"", notas:base.notas||"", createdAt:base.createdAt||Date.now(), updatedAt:Date.now(), lastSyncAt:isBot()?Date.now():(base.lastSyncAt||0), syncedBy:isBot()?S.email:(base.syncedBy||""), by:base.by||S.email};
 }
+function openTransferir(id){
+  const o = S.post[id]; if (!o) return;
+  const c = o.clientId && S.cli[o.clientId];
+  const sug = c ? vendedorDe(c) : {id:"", nombre:""};
+  const actual = S.trans[id] || {};
+  const sel = actual.emprendedorId || sug.id || "";
+  const gente = Object.entries(S.members||{}).filter(([,m]) => m && m.role==="socio" && m.tipo==="Emprendedor" && m.role!=="baja");
+  if (sel && !gente.some(([uid]) => uid===sel)) gente.push([sel, {name: actual.emprendedorNombre || sug.nombre || memberNom(sel) || "Emprendedor"}]);
+  gente.sort((a,b) => String(a[1].name||"").localeCompare(String(b[1].name||""), "es"));
+  const cn = c ? nombreDe(c) : (o.nombre||"Cliente");
+  openModal(`<h3>Transferir al emprendedor</h3>
+    <p class="note" style="margin:0">${esc(cn)}${o.producto?" · "+esc(o.producto):""}. El volumen de la venta no cambia: solo se le asigna el seguimiento.</p>
+    ${sug.nombre?`<p class="note">En la venta aparece <b>${esc(sug.nombre)}</b>. Puedes dejarlo o escoger otro.</p>`:`<p class="note">Esta orden no tiene un emprendedor en la venta. Escoge a quién se la pasas.</p>`}
+    <label class="f">Emprendedor<select class="i" id="tr-emp"><option value="">Escoge</option>${gente.map(([uid,m]) => `<option value="${esc(uid)}" ${sel===uid?"selected":""}>${esc(m.name||"Sin nombre")}</option>`).join("")}</select></label>
+    <div class="row"><button class="btn" id="tr-ok">Transferir</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
+    document.getElementById("tr-ok").onclick = async () => {
+      const uid = document.getElementById("tr-emp").value;
+      if (!uid) return toast("Escoge el emprendedor");
+      const nom = (S.members[uid]?.name || (uid===sel ? (actual.emprendedorNombre||sug.nombre) : "") || "Emprendedor").trim().slice(0,80);
+      const mismo = actual.emprendedorId === uid;
+      const data = { ordenId:id, cliente:String(cn||"Cliente").slice(0,120), tel:String(o.tel||c?.tel||"").slice(0,30), producto:String(o.producto||"").slice(0,160), entrega:String(o.entrega||"").slice(0,20), emprendedorId:uid, emprendedorNombre:nom, visita: mismo ? (actual.visita||"") : "", servicio: mismo ? (actual.servicio||"") : "", autopago: mismo ? !!actual.autopago : false, notas: mismo ? String(actual.notas||"").slice(0,1000) : "", actualizado: Date.now() };
+      try { await S.db.doc("ctransfer/"+id).set(data); S.trans[id] = data; toast("Transferido a "+nom); closeModal(); render(); }
+      catch(e){ err(e); }
+    };
+  });
+}
 function openOrden(id){
   const o = id ? (S.post[id]||{}) : {};
   const opts = Object.entries(S.cli).sort((a,b)=>String(a[1].nombre||"").localeCompare(String(b[1].nombre||"")));
@@ -1001,6 +1055,9 @@ function bind(){
   const dk = $("#ag-drive-ok"); if (dk) dk.onclick = async () => { const url = qv("ag-drive").trim(); if (url && !/^https:\/\//i.test(url)) return toast("El enlace tiene que empezar con https://"); try { await S.db.doc("cautolink/main").set({url, by:S.email, updatedAt:Date.now()}); toast("Enlace guardado"); } catch(e){ err(e); } };
   const fl = $("#ag-file"); if (fl) fl.onchange = async () => { const f = fl.files && fl.files[0]; fl.value = ""; if (!f) return; try { await importarAutos(f); } catch(e){ toast("No se pudo leer el archivo. Prueba con CSV o Excel."); console.log(e); } };
   all("[data-ord]", b => b.onclick = () => openOrden(b.dataset.ord));
+  all("[data-trans]", b => b.onclick = ev => { ev.stopPropagation(); openTransferir(b.dataset.trans); });
+  all("[data-trem]", b => b.onclick = () => { S.f.trem = b.dataset.trem; render(); });
+  all("[data-tpost]", b => b.onclick = () => { S.f.tpost = b.dataset.tpost; render(); });
   const q = $("#q"); if (q) q.oninput = () => { S.f.q = q.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = q.selectionStart; render(); const e = $("#q"); if (e){ e.focus(); try { e.setSelectionRange(pos,pos); } catch(err){} } }, 280); };
   const fc = $("#f-cob"); if (fc) fc.onchange = () => { S.f.cob = fc.value; render(); };
   const ft = $("#f-tono"); if (ft) ft.onchange = () => { S.f.tono = ft.value; render(); };
