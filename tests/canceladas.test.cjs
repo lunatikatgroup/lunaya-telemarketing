@@ -33,6 +33,24 @@ test("las comas dentro de comillas no se comen la fecha de cancelación", () => 
   assert.equal(viejo.rows.length, 2);
 });
 
+test("la distribución de Katerine es ella y sus emprendedores directos", () => {
+  const members = {
+    kat: { role: "admin", name: "Katerine", email: "lunatikatgroup@gmail.com" },
+    rebeca: { role: "socio", name: "Rebeca", upline: "kat" },
+    andres: { role: "socio", name: "Andrés Mantilla", leadsPropios: true },
+    jorge: { role: "socio", name: "Jorge", upline: "andres" },
+    byron: { role: "socio", tipo: "Socio distribuidor", name: "Byron" },
+    seb: { role: "socio", name: "Sebastián", upline: "byron" }
+  };
+  assert.equal(C.esDistribucionPrincipal("kat", "kat", members), true);
+  assert.equal(C.esDistribucionPrincipal("rebeca", "kat", members), true);
+  assert.equal(C.esDistribucionPrincipal("andres", "kat", members), false);
+  assert.equal(C.esDistribucionPrincipal("jorge", "kat", members), false);
+  assert.equal(C.esDistribucionPrincipal("byron", "kat", members), false);
+  assert.equal(C.esDistribucionPrincipal("seb", "kat", members), false);
+  assert.equal(C.esDistribucionPrincipal("", "kat", members), false);
+});
+
 test("el CSV actualiza por orden y deja fuera el mal crédito", () => {
   const csv = "orden,cliente,telefono,direccion,productos,total,fecha_cancelacion,razon,emprendedor,mal_credito\nA-100,Ana Ejemplo,619-555-0101,123 Main,Olla,250.5,2026-09-01,cambió de opinión,Rebeca,no\nA-100,Ana Otra,6195550199,456 Oak,Sartén,$80,9/2/2026,precio,Rebeca,\nB-200,Luis Mal,6195550102,1 Oak,Olla,40,2026-01-01,crédito,Rebeca,si\n";
   const out = C.filas(csv);

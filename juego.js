@@ -879,7 +879,7 @@ function viewLeadsAreas(){
     ${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
     ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}
     ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => (!x[1].status || x[1].status==="nuevo")).length, "en el año")}
-    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Órdenes canceladas en RoyalOne, listas para volver a sacar cita cuando ya pasaron 2 meses.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`;
+    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Las de Katerine y sus emprendedores directos, y las órdenes de RoyalOne para volver a llamar.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`;
 }
 function viewLeadsMeta(r, volver){
   const f = S.f.lead || "nuevo"; const socs = [...new Set(prospectos().map(([,l]) => l.socioId))];
