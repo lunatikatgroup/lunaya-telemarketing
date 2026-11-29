@@ -46,6 +46,21 @@
 
    Al pasar a recibido, cada ítem genera una entrada y sube la existencia.
    Solo una vez.
+
+   inventarioPrestamo/{id}   mercancía prestada
+     codigo, nombre, cantidad
+     quien       a quién se le prestó
+     fecha       AAAA-MM-DD, el día del préstamo
+     nota
+     estado      pendiente | devuelto | no_regreso
+     creado, actualizado
+     by, byName
+     cerradoAt   milisegundos, o 0 si sigue pendiente
+     cerradoPor  uid de quien lo cerró, o vacío
+
+   Al registrarlo se anota una salida y baja la existencia. Devuelto anota
+   una entrada y las piezas vuelven. No regresó / se vendió solo cierra el
+   préstamo: las piezas no vuelven.
 */
 (function (root, factory) {
   const api = factory();
@@ -165,7 +180,20 @@
       return norm(p.nombre).indexOf(n) >= 0 || norm(p.codigo).indexOf(n) >= 0;
     }).slice(0, 12);
   }
-  return { codigoDe: codigoDe, aplicar: aplicar, buscar: buscar, filas: filas, filasExistencia: filasExistencia, filasMovimiento: filasMovimiento, filasPedido: filasPedido, parseTabla: parseTabla, tipoDe: tipoDe, fecha: fecha };
+  function fichaPrestamo(p) {
+    const codigo = codigoDe(p && p.codigo);
+    const nombre = texto(p && p.nombre).slice(0, 120);
+    const cantidad = entero(p && p.cantidad);
+    const quien = texto(p && p.quien).slice(0, 80);
+    const dia = fecha(p && p.fecha);
+    const nota = texto(p && p.nota).slice(0, 300);
+    if (!codigo || !nombre) return { ok: false, motivo: "Elige el producto.", row: null };
+    if (!cantidad) return { ok: false, motivo: "La cantidad tiene que ser mayor a 0.", row: null };
+    if (!quien) return { ok: false, motivo: "Escribe a quién se lo prestaste.", row: null };
+    if (!dia) return { ok: false, motivo: "La fecha no se entendió.", row: null };
+    return { ok: true, motivo: "", row: { codigo: codigo, nombre: nombre, cantidad: cantidad, quien: quien, fecha: dia, nota: nota, estado: "pendiente" } };
+  }
+  return { codigoDe: codigoDe, aplicar: aplicar, buscar: buscar, fichaPrestamo: fichaPrestamo, filas: filas, filasExistencia: filasExistencia, filasMovimiento: filasMovimiento, filasPedido: filasPedido, parseTabla: parseTabla, tipoDe: tipoDe, fecha: fecha };
 });
 
 function veInventario(){
@@ -177,11 +205,12 @@ function veInventario(){
 function viewInventario(){
   if (!veInventario()) return `<div class="card empty">El inventario es solo de Katerine y Andrés.</div>`;
   const sec = S.f.inv || "stock";
-  const chips = [["stock","Existencias"],["salida","Salida de producto"],["mov","Movimientos"],["ped","Pedidos a Hy Cite"]];
+  const chips = [["stock","Existencias"],["salida","Salida de producto"],["pre","Préstamos"],["mov","Movimientos"],["ped","Pedidos a Hy Cite"]];
   const cabeza = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Inventario</h2></div>
     <p class="note">Mercancía de Katerine y Andrés. Lo anotan ellos o Iker, con la cuenta de bots. Una entrada suma, una salida resta y un ajuste deja el conteo que se escribe.</p>
     <div class="chips">${chips.map(([k,l]) => `<button class="chip ${sec===k?"on":""}" data-inv="${k}">${l}</button>`).join("")}</div></div>`;
   if (sec === "salida") return cabeza + vistaSalida();
+  if (sec === "pre") return cabeza + vistaPrestamos();
   if (sec === "mov") return cabeza + vistaMovimientos();
   if (sec === "ped") return cabeza + vistaPedidos();
   return cabeza + vistaExistencias();
@@ -214,6 +243,45 @@ function vistaSalida(){
     </div>
     <button class="btn" id="inv-sal-ok" ${sel&&r&&r.ok?"":"disabled"}>Registrar salida</button></div>
     <div class="card"><h2>Historial de salidas <span class="note">${hist.length}</span></h2>${hist.length?`<div class="list">${hist.map(fila).join("")}</div>`:`<div class="empty">Todavía no hay salidas.</div>`}</div>`;
+}
+function vistaPrestamos(){
+  const I = window.Inventario;
+  const q = S.f.invPreQ || "";
+  const lista = Object.entries(S.inventario || {}).map(([id,x]) => ({ codigo: x.codigo || id, nombre: x.nombre || id, cantidad: Math.max(0, Math.round(+x.cantidad || 0)) }));
+  const hits = I ? I.buscar(lista, q) : [];
+  if (S.f.invPreCod && !hits.some(p => p.codigo === S.f.invPreCod)) S.f.invPreCod = "";
+  if (!S.f.invPreCod && hits.length === 1) S.f.invPreCod = hits[0].codigo;
+  const sel = hits.find(p => p.codigo === S.f.invPreCod) || null;
+  const cant = Math.max(0, Math.round(+S.f.invPreN || 0));
+  const quien = S.f.invPreQuien || "";
+  const nota = S.f.invPreNota || "";
+  const dia = S.f.invPreFecha || (typeof today === "function" ? today() : "");
+  const r = sel && cant > 0 && I ? I.aplicar(sel.cantidad, "salida", cant) : null;
+  const aviso = r && !r.ok ? r.motivo : "";
+  const quedaTxt = !sel ? "" : (r && r.ok ? "Si lo prestas, quedan " + r.queda + " disponibles." : "Hay " + sel.cantidad + " disponibles.");
+  const opcion = p => `<button type="button" class="item" data-invpre="${esc(p.codigo)}" style="display:block;text-align:left"><div class="t">${esc(p.nombre)} ${p.codigo===S.f.invPreCod?'<span class="tag tg-good">Elegido</span>':""}</div><div class="m">${esc(p.codigo)} · hay ${p.cantidad}</div></button>`;
+  const todos = Object.entries(S.invPre || {});
+  const pend = todos.filter(([,x]) => (x.estado || "pendiente") === "pendiente").sort((a,b) => String(a[1].fecha||"").localeCompare(String(b[1].fecha||"")) || String(a[1].quien||"").localeCompare(String(b[1].quien||""), "es"));
+  const cerr = todos.filter(([,x]) => x.estado && x.estado !== "pendiente").sort((a,b) => (b[1].cerradoAt||0) - (a[1].cerradoAt||0)).slice(0, 80);
+  const etiq = { devuelto: "Devuelto", no_regreso: "No regresó / se vendió" };
+  const itemP = ([id,x]) => `<div class="item" style="cursor:default"><div style="min-width:0;flex:1"><div class="t">${esc(x.nombre || x.codigo)} <b>${x.cantidad}</b></div><div class="m">Lo tiene ${esc(x.quien)} · desde ${esc(x.fecha||"")}${x.nota?" · "+esc(x.nota):""}</div></div><div class="row" style="flex-wrap:nowrap;flex:none"><button class="btn small" data-predev="${esc(id)}">Devuelto</button><button class="btn small ghost" data-prenov="${esc(id)}">No regresó / se vendió</button></div></div>`;
+  const itemC = ([,x]) => `<div class="item" style="cursor:default"><div><div class="t">${esc(x.nombre || x.codigo)} <b>${x.cantidad}</b> <span class="tag ${x.estado==="devuelto"?"tg-good":"tg-warn"}">${etiq[x.estado]||esc(x.estado)}</span></div><div class="m">${esc(x.quien)} · prestado ${esc(x.fecha||"")}${x.nota?" · "+esc(x.nota):""}</div></div></div>`;
+  const listo = !!(sel && r && r.ok && quien.trim() && dia);
+  return `<div class="card"><h2>Préstamos</h2>
+    <p class="note" style="margin-top:-6px">Mercancía que se le presta a alguien. Al registrarlo sale del inventario disponible. Si lo devuelven, las piezas vuelven. Si no regresó o se vendió, se cierra y no vuelven.</p>
+    <label class="f">Producto<input class="i" id="inv-pre-q" value="${esc(q)}" placeholder="cafetera" autocomplete="off"></label>
+    ${q && !hits.length ? `<div class="empty">No hay un producto con ese nombre. Agrégalo en Existencias.</div>` : (hits.length ? `<div class="list">${hits.map(opcion).join("")}</div>` : `<p class="note">Escribe al menos una letra del nombre.</p>`)}
+    ${sel?`<p class="note" style="margin-bottom:0"><b>${esc(sel.nombre)}</b>. ${quedaTxt}</p>`:""}
+    ${aviso?`<div class="banner bad">${esc(aviso)} No se presta y el inventario no baja de 0.</div>`:""}
+    <div class="grid2">
+      <label class="f">Cuántas<input class="i" id="inv-pre-n" type="number" min="1" step="1" value="${cant||""}" placeholder="1"></label>
+      <label class="f">A quién<input class="i" id="inv-pre-quien" maxlength="80" value="${esc(quien)}" placeholder="Nombre"></label>
+      <label class="f">Fecha<input class="i" id="inv-pre-fecha" type="date" value="${esc(dia)}"></label>
+      <label class="f">Nota (opcional)<input class="i" id="inv-pre-nota" maxlength="300" value="${esc(nota)}" placeholder="Para qué o algún detalle"></label>
+    </div>
+    <button class="btn" id="inv-pre-ok" ${listo?"":"disabled"}>Registrar préstamo</button></div>
+    <div class="card"><h2>Pendientes <span class="note">${pend.length}</span></h2>${pend.length?`<div class="list">${pend.map(itemP).join("")}</div>`:`<div class="empty">Nadie tiene mercancía prestada.</div>`}</div>
+    <div class="card"><h2>Préstamos cerrados <span class="note">${cerr.length}</span></h2>${cerr.length?`<div class="list">${cerr.map(itemC).join("")}</div>`:`<div class="empty">Todavía no hay préstamos cerrados.</div>`}</div>`;
 }
 function vistaExistencias(){
   const q = (S.f.invQ || "").trim().toLowerCase();
@@ -252,6 +320,15 @@ function bindInventario(){
   const snota = document.getElementById("inv-sal-nota"); if (snota) snota.oninput = () => { S.f.invSalNota = snota.value; render(); };
   document.querySelectorAll("[data-invsal]").forEach(b => b.onclick = () => { S.f.invSalCod = b.dataset.invsal; render(); });
   const sok = document.getElementById("inv-sal-ok"); if (sok) sok.onclick = () => registrarSalida();
+  const pq = document.getElementById("inv-pre-q"); if (pq) pq.oninput = () => { S.f.invPreQ = pq.value; S.f.invPreCod = ""; render(); };
+  const pn = document.getElementById("inv-pre-n"); if (pn) pn.oninput = () => { S.f.invPreN = pn.value; render(); };
+  const pquien = document.getElementById("inv-pre-quien"); if (pquien) pquien.oninput = () => { S.f.invPreQuien = pquien.value; render(); };
+  const pfecha = document.getElementById("inv-pre-fecha"); if (pfecha) pfecha.onchange = () => { S.f.invPreFecha = pfecha.value; render(); };
+  const pnota = document.getElementById("inv-pre-nota"); if (pnota) pnota.oninput = () => { S.f.invPreNota = pnota.value; render(); };
+  document.querySelectorAll("[data-invpre]").forEach(b => b.onclick = () => { S.f.invPreCod = b.dataset.invpre; render(); });
+  const pok = document.getElementById("inv-pre-ok"); if (pok) pok.onclick = () => registrarPrestamo();
+  document.querySelectorAll("[data-predev]").forEach(b => b.onclick = () => cerrarPrestamo(b.dataset.predev, "devuelto"));
+  document.querySelectorAll("[data-prenov]").forEach(b => b.onclick = () => cerrarPrestamo(b.dataset.prenov, "no_regreso"));
   const prod = document.getElementById("inv-prod"); if (prod) prod.onclick = () => openProducto("");
   const mov = document.getElementById("inv-mov"); if (mov) mov.onclick = () => openMovimiento();
   const ped = document.getElementById("inv-ped"); if (ped) ped.onclick = () => openPedido("");
@@ -286,6 +363,62 @@ async function loteMovimientos(lista){
     if (usados) await bt.commit();
   }
   return { n: n, warnings: warnings };
+}
+function docPrestamo(row){
+  const ahora = Date.now();
+  return { codigo: row.codigo, nombre: row.nombre, cantidad: row.cantidad, quien: row.quien, fecha: row.fecha, nota: row.nota || "", estado: "pendiente", creado: ahora, actualizado: ahora, by: S.uid, byName: String(nombreDe(S.uid)).slice(0, 80), cerradoAt: 0, cerradoPor: "" };
+}
+async function registrarPrestamo(){
+  const I = window.Inventario;
+  const cod = S.f.invPreCod || "";
+  const p = (S.inventario || {})[cod];
+  const cant = Math.round(+S.f.invPreN || 0);
+  const quien = String(S.f.invPreQuien || "").trim();
+  const dia = S.f.invPreFecha || (typeof today === "function" ? today() : "");
+  const nota = String(S.f.invPreNota || "").trim();
+  if (!p) return toast("Elige el producto de la lista.");
+  const ficha = I.fichaPrestamo({ codigo: cod, nombre: p.nombre || cod, cantidad: cant, quien: quien, fecha: dia, nota: nota });
+  if (!ficha.ok) return toast(ficha.motivo);
+  const stock = I.aplicar(p.cantidad, "salida", ficha.row.cantidad);
+  if (!stock.ok) return toast(stock.motivo + " No se anota.");
+  try {
+    const ref = S.db.collection("inventarioPrestamo").doc();
+    const bt = S.db.batch();
+    bt.set(S.db.collection("inventarioMov").doc(), { fecha: ficha.row.fecha, codigo: cod, nombre: ficha.row.nombre, cantidad: stock.cantidad, tipo: "salida", razon: ("Préstamo a " + ficha.row.quien).slice(0, 300), cliente: ficha.row.quien, pedido: ref.id.slice(0, 40), anterior: stock.anterior, queda: stock.queda, by: S.uid, byName: String(nombreDe(S.uid)).slice(0, 80), at: Date.now() });
+    bt.set(S.db.doc("inventario/" + cod), fichaProducto(cod, { nombre: ficha.row.nombre, cantidad: stock.queda }), { merge: true });
+    bt.set(ref, docPrestamo(ficha.row));
+    await bt.commit();
+    S.f.invPreN = "";
+    S.f.invPreNota = "";
+    toast("Prestado. Quedan " + stock.queda + " disponibles.");
+    render();
+  } catch (e) { console.log(e); toast("No se pudo anotar el préstamo."); }
+}
+async function cerrarPrestamo(id, estado){
+  const x = (S.invPre || {})[id];
+  if (!x || (x.estado || "pendiente") !== "pendiente") return;
+  if (estado !== "devuelto" && estado !== "no_regreso") return;
+  if (estado === "no_regreso" && !confirm("¿Cerrar este préstamo sin regresar las piezas? El inventario no sube.")) return;
+  const ahora = Date.now();
+  const cierre = { estado: estado, actualizado: ahora, cerradoAt: ahora, cerradoPor: S.uid };
+  try {
+    if (estado === "devuelto") {
+      const I = window.Inventario;
+      const antes = Math.max(0, Math.round(+(((S.inventario || {})[x.codigo] || {}).cantidad) || 0));
+      const stock = I.aplicar(antes, "entrada", x.cantidad);
+      if (!stock.ok) return toast(stock.motivo);
+      const bt = S.db.batch();
+      bt.set(S.db.collection("inventarioMov").doc(), { fecha: typeof today === "function" ? today() : x.fecha, codigo: x.codigo, nombre: x.nombre || x.codigo, cantidad: stock.cantidad, tipo: "entrada", razon: ("Devolución de " + (x.quien || "")).slice(0, 300), cliente: String(x.quien || "").slice(0, 120), pedido: String(id).slice(0, 40), anterior: stock.anterior, queda: stock.queda, by: S.uid, byName: String(nombreDe(S.uid)).slice(0, 80), at: ahora });
+      bt.set(S.db.doc("inventario/" + x.codigo), fichaProducto(x.codigo, { nombre: x.nombre, cantidad: stock.queda }), { merge: true });
+      bt.update(S.db.doc("inventarioPrestamo/" + id), cierre);
+      await bt.commit();
+      toast("Devuelto. Quedan " + stock.queda + ".");
+    } else {
+      await S.db.doc("inventarioPrestamo/" + id).update(cierre);
+      toast("Cerrado. Las piezas no volvieron al inventario.");
+    }
+    render();
+  } catch (e) { console.log(e); toast("No se pudo cerrar el préstamo."); }
 }
 async function registrarSalida(){
   const I = window.Inventario;

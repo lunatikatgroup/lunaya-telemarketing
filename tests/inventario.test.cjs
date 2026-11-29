@@ -50,6 +50,19 @@ test("la salida se busca por nombre y no baja de cero", () => {
   assert.equal(I.aplicar(4, "salida", 4).queda, 0);
 });
 
+test("un préstamo pide producto, cantidad, persona y fecha", () => {
+  const ok = I.fichaPrestamo({ codigo: "caf12", nombre: "Cafetera", cantidad: 2, quien: "Ana", fecha: "2026-11-01", nota: "demo" });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.row.codigo, "CAF12");
+  assert.equal(ok.row.estado, "pendiente");
+  assert.equal(ok.row.cantidad, 2);
+  assert.equal(I.fichaPrestamo({ codigo: "CAF12", nombre: "Cafetera", cantidad: 0, quien: "Ana", fecha: "2026-11-01" }).ok, false);
+  assert.equal(I.fichaPrestamo({ codigo: "CAF12", nombre: "Cafetera", cantidad: 1, quien: "", fecha: "2026-11-01" }).ok, false);
+  assert.equal(I.fichaPrestamo({ codigo: "CAF12", nombre: "Cafetera", cantidad: 1, quien: "Ana", fecha: "no" }).ok, false);
+  assert.equal(I.aplicar(3, "salida", 2).queda, 1);
+  assert.equal(I.aplicar(1, "salida", 2).ok, false);
+});
+
 test("pegar ítems de un pedido no los toma como existencia", () => {
   const out = I.filasPedido("codigo,nombre,cantidad\n7PC,Olla,3\n");
   assert.equal(out.kind, "pedido");
