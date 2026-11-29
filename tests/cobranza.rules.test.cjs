@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, collectionGroup, arrayUnion } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, collectionGroup, arrayUnion, query, where } = require("firebase/firestore");
 
 let env, owner, bot, aris, milady, otra, stranger;
 
@@ -316,6 +316,16 @@ test("las ventas canceladas las ven las telemarketers y no el distribuidor", asy
   await assertFails(setDoc(doc(db(aris), "ventascanceladas/C300"), cancelada("aris")));
   await assertFails(deleteDoc(doc(db(bot), "ventascanceladas/B200")));
   await assertFails(setDoc(doc(db(owner), "ventascanceladas/D400"), cancelada("kat", { orden: "D400", mal_credito: true })));
+});
+
+test("listar canceladas sin filtro falla; con mal_credito distinto de true sí", async () => {
+  await assertSucceeds(setDoc(doc(db(owner), "ventascanceladas/A100"), cancelada("kat")));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "ventascanceladas/Z0"), cancelada("kat", { orden: "Z0", cliente: "Cero", mal_credito: 0 }));
+  });
+  await assertFails(getDocs(collection(db(owner), "ventascanceladas")));
+  const snap = await assertSucceeds(getDocs(query(collection(db(owner), "ventascanceladas"), where("mal_credito", "!=", true))));
+  assert.deepEqual(snap.docs.map(d => d.id).sort(), ["A100", "Z0"]);
 });
 
 function transferencia(extra) {

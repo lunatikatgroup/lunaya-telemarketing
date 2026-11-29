@@ -7,6 +7,19 @@ test("una fecha de Excel se lee como día de cancelación", () => {
   assert.equal(out.rows[0].fecha_cancelacion, "2026-11-01");
 });
 
+test("mal crédito en 0 no es mal crédito, y las fechas con mes escrito se leen", () => {
+  assert.equal(C.esMalCredito(0), false);
+  assert.equal(C.esMalCredito(false), false);
+  assert.equal(C.esMalCredito("0"), false);
+  assert.equal(C.esMalCredito(true), true);
+  assert.equal(C.esMalCredito("si"), true);
+  assert.equal(C.fechaDe("Oct 15, 2022"), "2022-10-15");
+  assert.equal(C.fechaDe("15 de octubre de 2022"), "2022-10-15");
+  assert.equal(C.fechaDe("15/10/2022"), "2022-10-15");
+  assert.equal(C.fechaDe("2022/10/15"), "2022-10-15");
+  assert.equal(C.visibleEn("Oct 15, 2022", "2026-11-29"), true);
+});
+
 test("solo se muestra a los 2 meses de la cancelación", () => {
   assert.equal(C.visibleEn("2026-09-28", "2026-11-28"), true);
   assert.equal(C.visibleEn("2026-09-29", "2026-11-28"), false);
