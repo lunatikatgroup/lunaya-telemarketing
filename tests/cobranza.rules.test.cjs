@@ -415,7 +415,7 @@ function recompra(by, extra) {
   return Object.assign({
     nombre: "Ana Ejemplo", cuenta: "20001", tel: "6195550101", fecha: "2026-01-15",
     monto: 800, saldo: 800, fuente: "financiado-distribuidor", prox: "", responsable: "",
-    resultado: "sin_contactar", notas: [], ccliId: "", direccion: "", by: by, createdAt: 1, updatedAt: 1
+    resultado: "sin_contactar", notas: [], ccliId: "", direccion: "", correo: "", nivel: "", emprendedor: "", fechaOrden: "", by: by, createdAt: 1, updatedAt: 1
   }, extra);
 }
 
@@ -424,8 +424,10 @@ test("el bot carga recomprados por número de cuenta y no borra el seguimiento",
   await assertSucceeds(setDoc(doc(db(bot), "crecompra/20001"), recompra("bot@example.com")));
   await assertSucceeds(getDoc(doc(db(aris), "crecompra/20001")));
   await assertFails(getDoc(doc(db(stranger), "crecompra/20001")));
-  await assertSucceeds(updateDoc(doc(db(bot), "crecompra/20001"), { saldo: 100, monto: 800, nombre: "Ana Ejemplo", cuenta: "20001", tel: "6195550101", fecha: "2026-01-15", fuente: "financiado-distribuidor", direccion: "123 Main St", updatedAt: 3 }));
+  await assertSucceeds(updateDoc(doc(db(bot), "crecompra/20001"), { saldo: 100, monto: 800, nombre: "Ana Ejemplo", cuenta: "20001", tel: "6195550101", fecha: "2026-01-15", fuente: "financiado-distribuidor", direccion: "123 Main St", correo: "ana@ejemplo.com", nivel: "9", emprendedor: "Rebeca", fechaOrden: "2024-02-01", updatedAt: 3 }));
   await assertFails(updateDoc(doc(db(bot), "crecompra/20001"), { direccion: 12, updatedAt: 4 }));
+  await assertFails(updateDoc(doc(db(bot), "crecompra/20001"), { correo: 12, updatedAt: 4 }));
+  await assertFails(updateDoc(doc(db(bot), "crecompra/20001"), { fechaOrden: "ayer", updatedAt: 4 }));
   await assertFails(updateDoc(doc(db(bot), "crecompra/20001"), { resultado: "acuerdo", updatedAt: 4 }));
   await assertSucceeds(updateDoc(doc(db(aris), "crecompra/20001"), { resultado: "acuerdo", updatedAt: 5 }));
   await assertFails(deleteDoc(doc(db(bot), "crecompra/20001")));
