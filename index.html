@@ -204,22 +204,22 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611281747"></script>
-<script src="anuncios.js?v=202611281747"></script>
-<script src="tabla.js?v=202611281747"></script>
-<script src="historia.js?v=202611281747"></script>
-<script src="credito.js?v=202611281747"></script>
-<script src="portal-listas.js?v=202611281747"></script>
-<script src="referidos.js?v=202611281747"></script>
-<script src="juego.js?v=202611281747"></script>
-<script src="depositos.js?v=202611281747"></script>
-<script src="canceladas.js?v=202611281747"></script>
-<script src="transfer.js?v=202611281747"></script>
-<script src="inventario.js?v=202611281747"></script>
+<script src="demo.js?v=202611281758"></script>
+<script src="anuncios.js?v=202611281758"></script>
+<script src="tabla.js?v=202611281758"></script>
+<script src="historia.js?v=202611281758"></script>
+<script src="credito.js?v=202611281758"></script>
+<script src="portal-listas.js?v=202611281758"></script>
+<script src="referidos.js?v=202611281758"></script>
+<script src="juego.js?v=202611281758"></script>
+<script src="depositos.js?v=202611281758"></script>
+<script src="canceladas.js?v=202611281758"></script>
+<script src="transfer.js?v=202611281758"></script>
+<script src="inventario.js?v=202611281758"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611281747";
+const APP_VER = "202611281758";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -889,30 +889,48 @@ function metaSemEquipoCard(){ const M = metaSem(); const tl = telesLunaya(); if 
    Meta del equipo (la pone Dirección): 120 números a la semana → 30–50 citas → 12–16 demostraciones → 3–6 ventas. */
 const DEF_EMB = {leads:120, citas:30, citasMax:50, demos:12, demosMax:16, ventas:3, ventasMax:6};
 const emb = () => ({...DEF_EMB, ...(S.config.embudo||{})});
-function personasReferidos(){
-  return Object.values(S.leads||{}).filter(l => l && (l.kind==="jugador" || l.kind==="hoja")).map(l => ({tel:l.tel||"", name:l.name||"", at:l.at||0, socioId:l.socioId||""}));
+/* Cada fila es un reporte del periodo, no una persona. La base vieja
+   (tipo "base", o fuente de clientes antiguos / del sistema sin marcarla
+   como nueva) no entra. La cita y el detalle del mismo día no se suman. */
+function filasReferidos(){
+  const out = [];
+  Object.values(S.appts||{}).forEach(a => {
+    if (!a || !(+a.refsDemo > 0) || a.tipoVisita==="servicio") return;
+    out.push({ clase:"cita", n:+a.refsDemo, at:a.when||0, socioId:a.socioId||"", dia:laDate(a.when||0) });
+  });
+  allRefs().forEach(x => {
+    const tipo = x.tipo || "";
+    const clase = tipo==="abordaje" ? "abordaje" : (tipo==="vieja" ? "extra" : "detalle");
+    out.push({ clase, tipo, source:x.source||"", n:+x.n||0, at:x.at||0, socioId:x.socioId||"", dia:laDate(x.at||0) });
+  });
+  Object.values(S.leads||{}).forEach(l => {
+    if (!l) return;
+    if (l.kind==="jugador") out.push({ clase:"prospecto", n:1, at:l.at||0, socioId:l.socioId||"", dia:laDate(l.at||0) });
+    else if (l.kind==="hoja") out.push({ clase:"detalle", n:1, at:l.at||0, socioId:l.socioId||"", dia:laDate(l.at||0) });
+  });
+  return out;
 }
 function refsContados(desde, hasta){
-  if (window.Referidos && Referidos.contar) return Referidos.contar(personasReferidos(), desde, hasta);
-  return { nuevos:0, repetidos:0, porSocio:{} };
+  if (window.Referidos && Referidos.contar) return Referidos.contar(filasReferidos(), desde, hasta);
+  return { nuevos:0, baseVieja:0, porSocio:{} };
 }
 function embudoDe(ids, r){ const set = new Set(ids);
-  /* Cada persona cuenta una sola vez. Si ya estaba en Lunaya, es repetido y no suma.
-     El número que se escribe en la cita no se usa: no trae teléfono ni nombre. */
+  /* Nuevos: cita, reporte, prospecto y abordaje del periodo. No cuenta la base vieja.
+     La cita y el reporte del mismo día no se suman. */
   const cuenta = refsContados(r[0], r[1]);
-  let refs = 0, repetidos = 0;
-  set.forEach(id => { const p = cuenta.porSocio[id]; if (!p) return; refs += p.nuevos; repetidos += p.repetidos; });
+  let refs = 0, baseVieja = 0;
+  set.forEach(id => { const p = cuenta.porSocio[id]; if (!p) return; refs += p.nuevos; baseVieja += p.baseVieja; });
   let refsDemo = 0; Object.values(S.appts).filter(a => set.has(a.socioId) && a.refsDemo && inR(a.when||0, r)).forEach(a => { refsDemo += +a.refsDemo||0; });
-  const ruleta = 0; const viejas = repetidos;
+  const ruleta = 0; const viejas = baseVieja; const repetidos = baseVieja;
   const ap = Object.values(S.appts).filter(a => set.has(a.socioId));
   const citas = ap.filter(a => inR(a.createdAt||0, r)).length;
   const demos = ap.filter(a => a.status==="hecha" && inR(a.when||0, r)).length;
   const vl = ap.filter(a => a.sale && (a.saleStatus||"pendiente")!=="cancelada" && inR(a.when||0, r));
-  return {leads: refs, refs, refsDemo, viejas, repetidos, ruleta, citas, demos, ventas: vl.length, monto: vl.reduce((t,a) => t + (+a.amount||0), 0)}; }
+  return {leads: refs, refs, refsDemo, viejas, baseVieja, repetidos, ruleta, citas, demos, ventas: vl.length, monto: vl.reduce((t,a) => t + (+a.amount||0), 0)}; }
 function embudoCard(uid){ const m = S.members[uid] || {}; const E = emb(); const wk = S.f.wk2 || "semana";
   const r = wk==="semana" ? range("semana") : (() => { const mo = addDays(mondayOf(today()), -7); return [laToMs(mo,"00:00"), laToMs(addDays(mo,7),"00:00")]; })();
   const ids = metaGrupo(uid); const e = embudoDe(ids, r);
-  const st = [["Números (leads)", e.leads, E.leads, 0, `${e.refs} nuevos${e.repetidos?` · <span style="color:#9ca3af">${e.repetidos} repetidos (no cuentan)</span>`:""}`], ["Citas", e.citas, E.citas, E.citasMax, ""], ["Demostraciones", e.demos, E.demos, E.demosMax, ""], ["Ventas", e.ventas, E.ventas, E.ventasMax, e.monto ? money(e.monto) : ""]];
+  const st = [["Números (leads)", e.leads, E.leads, 0, `${e.refs} nuevos${e.baseVieja?` · <span style="color:#9ca3af">${e.baseVieja} de base vieja (no cuentan)</span>`:""}`], ["Citas", e.citas, E.citas, E.citasMax, ""], ["Demostraciones", e.demos, E.demos, E.demosMax, ""], ["Ventas", e.ventas, E.ventas, E.ventasMax, e.monto ? money(e.monto) : ""]];
   const W = [100, 82, 64, 46];
   return `<div class="card"><h2>${uid===S.uid?"Mi embudo de la semana":"Embudo de "+esc(m.name)}<span class="chips"><button class="chip ${wk==="semana"?"on":""}" data-wk2="semana">Esta semana</button><button class="chip ${wk==="ant"?"on":""}" data-wk2="ant">Semana pasada</button></span></h2>
     ${ids.length>1?`<p class="note" style="margin-top:-6px">Tú y tu grupo.</p>`:""}
@@ -925,13 +943,13 @@ function embudoCard(uid){ const m = S.members[uid] || {}; const E = emb(); const
 function embudoEquipoCard(){ const E = emb(); const r = range("semana"); const ss = socios().filter(s => s.role!=="baja");
   const rows = ss.map(s => ({s, e: embudoDe([s.id], r)})).sort((a,b) => b.e.leads - a.e.leads || b.e.viejas - a.e.viejas);
   return `<div class="card"><h2>Embudo de la semana por socio</h2><p class="note" style="margin-top:-6px">Toca el número de un socio para ver de dónde salió. Meta: ${E.leads} números → ${E.citas}–${E.citasMax} citas → ${E.demos}–${E.demosMax} demos → ${E.ventas}–${E.ventasMax} ventas.</p>
-    <div class="tbl-wrap"><table><thead><tr><th>Socio</th><th class="n">Números</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th></tr></thead><tbody>${rows.map(({s,e}) => `<tr><td><b>${esc(s.name)}</b></td>${[[e.leads,E.leads],[e.citas,E.citas],[e.demos,E.demos],[e.ventas,E.ventas]].map(([v,lo],i) => `<td class="n">${i===0&&(v||e.repetidos)?`<button class="linkbtn" data-embdet="${s.id}" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline dotted">`:""}<span class="${v>=lo?"pct-good":v>=lo/2?"pct-mid":"pct-low"}">${v}</span>${i===0&&e.repetidos?`<div class="note" style="color:#9ca3af;font-size:11px">${e.repetidos} repetidos (no cuentan)</div>`:""}${i===0&&(v||e.repetidos)?"</button>":""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Socio</th><th class="n">Números</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th></tr></thead><tbody>${rows.map(({s,e}) => `<tr><td><b>${esc(s.name)}</b></td>${[[e.leads,E.leads],[e.citas,E.citas],[e.demos,E.demos],[e.ventas,E.ventas]].map(([v,lo],i) => `<td class="n">${i===0&&(v||e.baseVieja)?`<button class="linkbtn" data-embdet="${s.id}" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline dotted">`:""}<span class="${v>=lo?"pct-good":v>=lo/2?"pct-mid":"pct-low"}">${v}</span>${i===0&&e.baseVieja?`<div class="note" style="color:#9ca3af;font-size:11px">${e.baseVieja} de base vieja (no cuentan)</div>`:""}${i===0&&(v||e.baseVieja)?"</button>":""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Cambiar la meta del embudo</summary><div class="grid2" style="margin-top:8px">${[["leads","Números a la semana"],["citas","Citas (mínimo)"],["citasMax","Citas (máximo)"],["demos","Demostraciones (mínimo)"],["demosMax","Demostraciones (máximo)"],["ventas","Ventas (mínimo)"],["ventasMax","Ventas (máximo)"]].map(([k,l]) => `<label class="f">${l}<input class="i" type="number" min="0" data-emb="${k}" value="${E[k]}"></label>`).join("")}</div><button class="btn small" data-act="embudo" style="margin-top:8px">Guardar meta</button></details></div>`; }
 /* Detalle de los números de un socio en la semana: quién los anotó, cuándo y de qué fuente */
 function openEmbDet(sid){ const r = range("semana");
   const refs = allRefs().filter(x => x.socioId===sid && inR(x.at, r)).sort((a,b) => b.at - a.at);
   const ru = Object.values(S.leads||{}).filter(l => (l.kind==="jugador" || l.kind==="hoja") && l.socioId===sid && inR(l.at||0, r));
-  openModal(`<h3>Números de ${esc(memberName(sid))}</h3><p class="note" style="margin-top:-6px">Esta semana cuentan solo las personas nuevas en Lunaya: mismo teléfono, o el mismo nombre completo si no hay teléfono. Si ya estaba, sale como repetido y no suma. Si el socio y la telemarketer anotan a la misma persona, cuenta una sola vez, para el socio.</p>
+  openModal(`<h3>Números de ${esc(memberName(sid))}</h3><p class="note" style="margin-top:-6px">Cuentan las referencias de la cita, lo que anota la telemarketer, los prospectos y los abordajes. No cuenta la base vieja (tipo “Base de datos vieja”, o la fuente de clientes antiguos y del sistema). Si el teléfono se repite, igual cuenta. Si el socio y la telemarketer anotan la misma cita el mismo día, cuenta una sola vez.</p>
     ${refs.length ? `<div class="tbl-wrap"><table><thead><tr><th>Día</th><th>Quién lo anotó</th><th>Tipo</th><th>Fuente</th><th class="n">Cantidad</th></tr></thead><tbody>${refs.map(x => `<tr><td>${fmt(x.at,{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(memberName(x.teleId))}</td><td>${tipoCell(x)}</td><td>${esc(x.source||"—")}</td><td class="n"><b>${+x.n||0}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Sin referidos anotados.</p>`}
     ${(() => { const dm = Object.values(S.appts).filter(a => a.socioId===sid && a.refsDemo && inR(a.when||0, r)).sort((a,b) => b.when - a.when); return dm.length ? `<div class="eyebrow" style="margin-top:8px">Referidos sacados en demos</div><div class="tbl-wrap"><table><tbody>${dm.map(a => `<tr><td>${fmt(a.when,{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(cName(a))}</td><td class="n"><b>${a.refsDemo}</b></td></tr>`).join("")}</tbody></table></div><p class="note">Si una telemarketer anotó esos mismos referidos como nuevos el mismo día, no se suman dos veces: cuenta la cifra mayor.</p>` : ""; })()}
     ${ru.length ? `<p><b>${ru.length}</b> prospecto(s) de la ruleta.</p>` : ""}
@@ -1923,8 +1941,8 @@ function socioEval(id, r){
   const demos = past.filter(a => a.status==="hecha"), noHizo = past.filter(a => a.status==="no_se_hizo"), canc = past.filter(a => a.status==="cancelada"), sinRes = past.filter(a => a.status==="agendada");
   const sales = demos.filter(a => a.sale), ventas = sales.filter(a => (a.saleStatus||"pendiente")!=="cancelada"), aprob = Object.values(S.appts).filter(a => a.socioId===id && a.sale && a.saleStatus==="aprobada" && a.tipoVisita!=="servicio" && inR(aprobAt(a), r));
   const sum = l => l.reduce((t,a)=>t+(+a.amount||0),0);
-  const box = (refsContados(r[0], r[1]).porSocio[id]) || {nuevos:0, repetidos:0};
-  return {referidos:box.nuevos, repetidos:box.repetidos, citas:ap.length, proximas:ap.length-past.length, pasadas:past.length, demos:demos.length, noHizo:noHizo.length, canc:canc.length, sinRes:sinRes.length,
+  const box = (refsContados(r[0], r[1]).porSocio[id]) || {nuevos:0, baseVieja:0};
+  return {referidos:box.nuevos, baseVieja:box.baseVieja, repetidos:box.baseVieja, citas:ap.length, proximas:ap.length-past.length, pasadas:past.length, demos:demos.length, noHizo:noHizo.length, canc:canc.length, sinRes:sinRes.length,
     ventas:ventas.length, aprob:aprob.length, ventCanc:sales.length-ventas.length, monto:sum(ventas), montoAprob:sum(aprob), conRes:past.length-sinRes.length,
     ...["tm","asig","propia"].reduce((o,k) => { const c = ap.filter(a=>origenDe(a)===k), v = ventas.filter(a=>origenDe(a)===k); o["c_"+k]=c.length; o["v_"+k]=v.length; o["m_"+k]=sum(v); return o; }, {}),
     refsDemo: demos.reduce((t,a)=>t+(+a.refsDemo||0),0),
@@ -1944,11 +1962,11 @@ function socioEvalCard(rg){ return socioTableCard(socios(), rg, "Evaluación de 
 function socioTableCard(list, rg, title, sub){
   const rows = list.map(s => ({s, e:socioEval(s.id, rg)}));
   const tot = rows.reduce((t,x)=>{ for (const k in x.e) if (k!=="dadores") t[k]=(t[k]||0)+x.e[k]; return t; },{});
-  const tr = (n, e, cls="") => `<tr class="${cls}"><td>${n}</td><td class="n"><b>${e.referidos||0}</b><div class="note" style="color:#9ca3af">Repetidos (no cuentan): ${e.repetidos||0}</div></td><td class="n">${e.citas}</td><td class="n">${e.demos}</td><td class="n">${e.ventas}</td><td class="n">${e.aprob}</td><td class="n">${money(e.monto)}</td><td class="n">${e.ventas?money(e.monto/e.ventas):"—"}</td><td class="n">${pctHtml(e.ventas,e.demos,40,20)}</td><td class="n"><b>${e.referidos||0}</b><div class="note" style="color:#9ca3af">Repetidos (no cuentan): ${e.repetidos||0}</div></td>${["tm","asig","propia"].map(k=>`<td class="n">${e["v_"+k]||0} <span class="note">· ${money(e["m_"+k]||0)}</span><div class="note">de ${e["c_"+k]||0} citas</div>${k==="asig"&&e.dadores&&Object.keys(e.dadores).length?`<div class="note">${Object.entries(e.dadores).map(([d,n])=>`${esc(memberName(d))} (${n})`).join(", ")}</div>`:""}</td>`).join("")}<td class="n"><b>${e.ventas?Math.round((e.v_tm||0)*100/e.ventas)+"%":"—"}</b></td></tr>`;
+  const tr = (n, e, cls="") => `<tr class="${cls}"><td>${n}</td><td class="n"><b>${e.referidos||0}</b><div class="note" style="color:#9ca3af">Base vieja (no cuentan): ${e.baseVieja||0}</div></td><td class="n">${e.citas}</td><td class="n">${e.demos}</td><td class="n">${e.ventas}</td><td class="n">${e.aprob}</td><td class="n">${money(e.monto)}</td><td class="n">${e.ventas?money(e.monto/e.ventas):"—"}</td><td class="n">${pctHtml(e.ventas,e.demos,40,20)}</td><td class="n"><b>${e.referidos||0}</b><div class="note" style="color:#9ca3af">Base vieja (no cuentan): ${e.baseVieja||0}</div></td>${["tm","asig","propia"].map(k=>`<td class="n">${e["v_"+k]||0} <span class="note">· ${money(e["m_"+k]||0)}</span><div class="note">de ${e["c_"+k]||0} citas</div>${k==="asig"&&e.dadores&&Object.keys(e.dadores).length?`<div class="note">${Object.entries(e.dadores).map(([d,n])=>`${esc(memberName(d))} (${n})`).join(", ")}</div>`:""}</td>`).join("")}<td class="n"><b>${e.ventas?Math.round((e.v_tm||0)*100/e.ventas)+"%":"—"}</b></td></tr>`;
   return `<div class="card"><h2>${title} ${periodChips()}</h2><p class="note" style="margin-top:-6px">${sub}</p>
     <div class="tbl-wrap"><table><thead><tr><th>Socio</th><th class="n">Nuevos</th><th class="n">Citas</th><th class="n">Demostraciones</th><th class="n">Cant. de ventas</th><th class="n">Ventas aprobadas</th><th class="n">Volumen de ventas</th><th class="n">Venta promedio</th><th class="n">% efectividad demo → venta</th><th class="n">👥 Referidos nuevos</th><th class="n">📞 Ventas de telemarketing</th><th class="n">🤝 Ventas de citas asignadas</th><th class="n">🙋 Ventas propias</th><th class="n">% de sus ventas que vienen de telemarketing</th></tr></thead>
     <tbody>${rows.map(x => tr(`<button class="linkbtn" data-origen="${x.s.id}" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left">${who(x.s.id,28)}</button>${x.s.tipo?`<div class="note">${esc(x.s.tipo)}</div>`:x.s.role==="admin"?`<div class="note">Dirección</div>`:""}`, x.e)).join("")}${rows.length>1?tr("Total", tot, "total"):""}</tbody></table></div>
-    <p class="note"><b>Toca el nombre de un socio</b> para ver quién le dio cada cita y cuánto cierra con cada una. Nuevos: personas que entran por primera vez en Lunaya en el periodo (mismo teléfono, o el mismo nombre completo si no hay teléfono). En gris, los repetidos: ya estaban, o el socio y la telemarketer anotaron a la misma persona; no cuentan. % efectividad demo → venta: de cada 100 demostraciones, cuántas cerraron en venta. 📞 Ventas de telemarketing: salieron de citas que agendaron las telemarketers. 🤝 Asignadas: citas que le dio otra persona del equipo (Dirección u otro socio), con el nombre de quién se las dio. 🙋 Propias: citas que el socio consiguió por su cuenta.</p></div>`;
+    <p class="note"><b>Toca el nombre de un socio</b> para ver quién le dio cada cita y cuánto cierra con cada una. Nuevos: referencias de la cita, lo que anota la telemarketer, prospectos y abordajes del periodo. Si el teléfono se repite, igual cuenta. En gris, la base vieja (listas importadas y clientes del sistema): no cuenta. Si el socio y la telemarketer anotan la misma cita el mismo día, cuenta una sola vez. % efectividad demo → venta: de cada 100 demostraciones, cuántas cerraron en venta. 📞 Ventas de telemarketing: salieron de citas que agendaron las telemarketers. 🤝 Asignadas: citas que le dio otra persona del equipo (Dirección u otro socio), con el nombre de quién se las dio. 🙋 Propias: citas que el socio consiguió por su cuenta.</p></div>`;
 }
 function evalTable(rows, calls){
   const tot = rows.reduce((t,x)=>{ for (const k in x.e) t[k]=(t[k]||0)+x.e[k]; return t; },{});
