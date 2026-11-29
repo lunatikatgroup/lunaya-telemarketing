@@ -145,6 +145,12 @@ test("recomprado, chargeback, cargo de vuelta y purgado son la misma marca", () 
   assert.equal(ok.id, "20001");
   assert.equal(ok.row.cuenta, "20001");
   assert.equal(ok.row.fuente, "financiado-distribuidor");
+  const ficha = C.armarRecompra({ nombre: "Ana", cuenta: "20001", direccion: "123 Main St", correo: "ana@ejemplo.com", nivel: "9", emprendedor: "Rebeca", fechaOrden: "2024-02-01" });
+  assert.equal(ficha.row.direccion, "123 Main St");
+  assert.equal(ficha.row.correo, "ana@ejemplo.com");
+  assert.equal(ficha.row.nivel, "9");
+  assert.equal(ficha.row.emprendedor, "Rebeca");
+  assert.equal(ficha.row.fechaOrden, "2024-02-01");
   assert.equal(C.armarRecompra({ nombre: "Ana", cuenta: "12" }).ok, false);
   assert.equal(C.pendienteRecompra({ resultado: "sin_contactar" }), true);
   assert.equal(C.pendienteRecompra({ resultado: "pagando" }), false);
