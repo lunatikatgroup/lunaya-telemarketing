@@ -131,18 +131,21 @@ test("Arisbel y Milady se marcan si hay una sola de cada una", () => {
   assert.equal(dos.notes.some(n => n.includes("más de una")), true);
 });
 
-test("chargeback y cargo de vuelta son recomprado; purgado va aparte", () => {
-  assert.equal(C.estadoRecompraDe("Chargeback 12/1"), "recomprado");
-  assert.equal(C.estadoRecompraDe("cargo de vuelta de la reserva"), "recomprado");
-  assert.equal(C.estadoRecompraDe("cliente recomprado"), "recomprado");
-  assert.equal(C.estadoRecompraDe("cuenta purgada"), "purgado");
-  assert.equal(C.estadoRecompraDe("pasa a recompra este mes"), "");
-  assert.equal(C.detectarEnCuenta({ notasHy: "Charge back tomado de la reserva" }), "recomprado");
-  const ok = C.armarRecompra({ nombre: "Ana", estado: "recomprado", monto: 120.5, resultado: "acuerdo" });
+test("recomprado, chargeback, cargo de vuelta y purgado son la misma marca", () => {
+  assert.equal(C.esMarcaRecompra("Chargeback 12/1"), true);
+  assert.equal(C.esMarcaRecompra("cargo de vuelta de la reserva"), true);
+  assert.equal(C.esMarcaRecompra("cliente recomprado"), true);
+  assert.equal(C.esMarcaRecompra("cuenta purgada"), true);
+  assert.equal(C.esMarcaRecompra("pasa a recompra este mes"), false);
+  assert.equal(C.detectarEnCuenta({ notasHy: "Charge back tomado de la reserva" }), true);
+  assert.equal(C.idRecompra("20-001234"), "20001234");
+  assert.equal(C.idRecompra("12"), "");
+  const ok = C.armarRecompra({ nombre: "Ana", cuenta: "20001", monto: 120.5, resultado: "acuerdo", fuente: "financiado-distribuidor" });
   assert.equal(ok.ok, true);
-  assert.equal(ok.row.estado, "recomprado");
-  assert.equal(ok.row.resultado, "acuerdo");
-  assert.equal(C.armarRecompra({ nombre: "Ana", estado: "chargeback" }).ok, false);
+  assert.equal(ok.id, "20001");
+  assert.equal(ok.row.cuenta, "20001");
+  assert.equal(ok.row.fuente, "financiado-distribuidor");
+  assert.equal(C.armarRecompra({ nombre: "Ana", cuenta: "12" }).ok, false);
   assert.equal(C.pendienteRecompra({ resultado: "sin_contactar" }), true);
   assert.equal(C.pendienteRecompra({ resultado: "pagando" }), false);
 });

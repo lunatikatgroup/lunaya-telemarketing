@@ -413,21 +413,22 @@ test("el inventario lo comparten Katerine, Andrés y el bot", async () => {
 
 function recompra(by, extra) {
   return Object.assign({
-    nombre: "Ana Ejemplo", cuenta: "20001", tel: "6195550101", estado: "recomprado", fecha: "2026-01-15",
-    monto: 800, saldo: 800, prox: "", responsable: "", resultado: "sin_contactar", notas: [],
-    ccliId: "", origen: "manual", by: by, createdAt: 1, updatedAt: 1
+    nombre: "Ana Ejemplo", cuenta: "20001", tel: "6195550101", fecha: "2026-01-15",
+    monto: 800, saldo: 800, fuente: "financiado-distribuidor", prox: "", responsable: "",
+    resultado: "sin_contactar", notas: [], ccliId: "", by: by, createdAt: 1, updatedAt: 1
   }, extra);
 }
 
-test("los recomprados los ve cobranza y chargeback no es otro estado", async () => {
-  await assertSucceeds(setDoc(doc(db(owner), "crecompra/r1"), recompra(OWNER)));
-  await assertSucceeds(getDoc(doc(db(aris), "crecompra/r1")));
-  await assertFails(getDoc(doc(db(stranger), "crecompra/r1")));
-  await assertFails(setDoc(doc(db(owner), "crecompra/r2"), recompra(OWNER, { estado: "chargeback" })));
-  await assertSucceeds(setDoc(doc(db(aris), "crecompra/r3"), recompra("arisbel@example.com", { estado: "purgado", nombre: "Luis" })));
-  await assertSucceeds(updateDoc(doc(db(owner), "crecompra/r3"), { resultado: "acuerdo", updatedAt: 2 }));
-  await assertFails(deleteDoc(doc(db(aris), "crecompra/r1")));
-  await assertSucceeds(deleteDoc(doc(db(owner), "crecompra/r1")));
+test("el bot carga recomprados por número de cuenta y no borra el seguimiento", async () => {
+  await assertFails(setDoc(doc(db(bot), "crecompra/otra"), recompra("bot@example.com")));
+  await assertSucceeds(setDoc(doc(db(bot), "crecompra/20001"), recompra("bot@example.com")));
+  await assertSucceeds(getDoc(doc(db(aris), "crecompra/20001")));
+  await assertFails(getDoc(doc(db(stranger), "crecompra/20001")));
+  await assertSucceeds(updateDoc(doc(db(bot), "crecompra/20001"), { saldo: 100, monto: 800, nombre: "Ana Ejemplo", cuenta: "20001", tel: "6195550101", fecha: "2026-01-15", fuente: "financiado-distribuidor", updatedAt: 3 }));
+  await assertFails(updateDoc(doc(db(bot), "crecompra/20001"), { resultado: "acuerdo", updatedAt: 4 }));
+  await assertSucceeds(updateDoc(doc(db(aris), "crecompra/20001"), { resultado: "acuerdo", updatedAt: 5 }));
+  await assertFails(deleteDoc(doc(db(bot), "crecompra/20001")));
+  await assertSucceeds(deleteDoc(doc(db(owner), "crecompra/20001")));
 });
 
 test("el bot crea postventa y no la borra", async () => {

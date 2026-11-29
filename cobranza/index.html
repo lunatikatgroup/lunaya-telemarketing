@@ -79,8 +79,8 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202611281817"></script>
-<script src="../transfer.js?v=202611281817"></script>
+<script src="logic.js?v=202611281825"></script>
+<script src="../transfer.js?v=202611281825"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
 if (window.top !== window.self) document.documentElement.classList.add("framed");
@@ -282,7 +282,7 @@ function render(){
   tabs.hidden = false;
   tabs.innerHTML = tops.map(([k,l,c]) => { const n = tabCount(k); return `<button type="button" data-go="${k}" class="${S.view===k?"on":""}" style="--c:${c}" aria-current="${S.view===k?"true":"false"}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]||""}</svg><span>${l}</span>${n==null?"":`<small>${n}</small>`}</button>`; }).join("");
   tabs.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { S.view = b.dataset.go; render(); scrollTo(0,0); });
-  const T = {g30:["0-30 días","De 1 a 30 días de atraso. Al día (0) se ve en verde, en la búsqueda."], g60:["31-60 días","Cuentas con 31 a 60 días de atraso."], g90:["61+","61 días o más. Recompra."], rmes:["Recompra del mes","Clientes que cruzan a recompra este mes: caerles encima desde el principio de mes."], recomp:["Clientes recomprados","Quien dejó de pagar y el monto salió de la reserva. Recomprado, chargeback y cargo de vuelta son lo mismo. Desde aquí no se manda ningún mensaje."], post:["Postventa","Entregas, rastreo y pago programado."], agenda:["Agenda","Llamadas, visitas y la revisión del pago automático."], pagos:["Pagos y actividad","Llamadas del equipo, promesas y pagos anotados."], hoy:["Hola, "+first(nameOf(S.email)),"Pagos automáticos de hoy y ventas nuevas."], ajustes:["Equipo","Quién cobra y quién puede ver las tarjetas."]};
+  const T = {g30:["0-30 días","De 1 a 30 días de atraso. Al día (0) se ve en verde, en la búsqueda."], g60:["31-60 días","Cuentas con 31 a 60 días de atraso."], g90:["61+","61 días o más. Recompra."], rmes:["Recompra del mes","Clientes que cruzan a recompra este mes: caerles encima desde el principio de mes."], recomp:["Clientes recomprados","Quien dejó de pagar y el monto salió de la reserva. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. La cuenta de bots los carga. Desde aquí no se manda ningún mensaje."], post:["Postventa","Entregas, rastreo y pago programado."], agenda:["Agenda","Llamadas, visitas y la revisión del pago automático."], pagos:["Pagos y actividad","Llamadas del equipo, promesas y pagos anotados."], hoy:["Hola, "+first(nameOf(S.email)),"Pagos automáticos de hoy y ventas nuevas."], ajustes:["Equipo","Quién cobra y quién puede ver las tarjetas."]};
   const tit = T[S.view] || ["Cobranza",""]; $("#title").textContent = tit[0]; $("#subtitle").textContent = tit[1];
   if (!S.loaded){ m.innerHTML = `<div class="card empty">Cargando clientes…</div>`; return; }
   if (S.loadErr){ m.innerHTML = `<div class="card"><h2>Falta un paso</h2><p class="note">Pega las reglas nuevas de Firebase (Firestore → Reglas → Publicar) y vuelve a abrir esta página. No se publican solas.</p></div>`; return; }
@@ -1053,33 +1053,29 @@ function detectadosRecompra(){
   }).filter(Boolean);
 }
 function vRecomp(){
-  const est = S.f.reEst || "todos";
   const res = S.f.reRes || "todos";
   const all = Object.entries(S.recomp||{});
   const pend = all.filter(([,r]) => L.pendienteRecompra(r)).length;
-  const rows = all.filter(([,r]) => (est==="todos" || r.estado===est) && (res==="todos" || (r.resultado||"sin_contactar")===res))
+  const rows = all.filter(([,r]) => res==="todos" || (r.resultado||"sin_contactar")===res)
     .sort((a,b) => String(a[1].nombre||"").localeCompare(String(b[1].nombre||""), "es"));
-  const chip = (grupo, k, l) => `<button type="button" class="chip ${(grupo==="est"?est:res)===k?"on":""}" data-re${grupo}="${k}">${l}</button>`;
   const det = detectadosRecompra();
   const item = ([id,r]) => {
     const tel = tel10(r.tel);
     const fono = tel.length===10 ? `<a href="tel:+1${esc(tel)}">${esc(telFmt(r.tel))}</a>` : (r.tel?esc(r.tel):"sin teléfono");
     const prox = r.prox ? ` · próxima ${esc(r.prox)}` : "";
-    return `<div class="item" data-reopen="${esc(id)}"><div style="flex:1"><div class="t">${esc(r.nombre)} <span class="tag ${r.estado==="purgado"?"tg-warn":"tg-bad"}">${esc(L.EST_RECOMPRA[r.estado]||r.estado)}</span></div><div class="m">Cuenta ${esc(r.cuenta||"—")} · ${fono} · ${esc(L.RES_RECOMPRA[r.resultado]||"Sin contactar")}${r.fecha?" · "+esc(r.fecha):""}${r.monto?" · "+money(r.monto):""}${r.saldo!=null?" · saldo "+money(r.saldo):""}${prox}</div>${r.responsable?`<div class="m">Responsable: ${esc(nameOf(r.responsable))}</div>`:""}</div></div>`;
+    return `<div class="item" data-reopen="${esc(id)}"><div style="flex:1"><div class="t">${esc(r.nombre)} <span class="tag tg-bad">Recomprado</span></div><div class="m">Cuenta ${esc(r.cuenta||id)} · ${fono} · ${esc(L.RES_RECOMPRA[r.resultado]||"Sin contactar")}${r.fecha?" · "+esc(r.fecha):""}${r.monto?" · "+money(r.monto):""}${r.saldo!=null?" · saldo "+money(r.saldo):""}${prox}</div>${r.responsable?`<div class="m">Responsable: ${esc(nameOf(r.responsable))}</div>`:""}</div></div>`;
   };
   return `<div class="card"><h2>Clientes recomprados</h2>
-    <p class="note" style="margin-top:-6px">Quien dejó de pagar, pasó a colecciones y el monto se tomó de la reserva de Katerine. Recomprado, chargeback y cargo de vuelta son lo mismo. La campaña es ofrecer un acuerdo de pago para que recuperen su crédito. Desde aquí no se manda ningún mensaje.</p>
+    <p class="note" style="margin-top:-6px">Quien dejó de pagar, pasó a colecciones y el monto se tomó de la reserva de Katerine. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. Rocío, con la cuenta de bots, los carga desde Financiado por el distribuidor. La campaña es ofrecer un acuerdo de pago para que recuperen su crédito. Desde aquí no se manda ningún mensaje.</p>
     <div class="tiles"><div class="tile"><b>${pend}</b><span>Sin contactar</span></div><div class="tile"><b>${all.length}</b><span>En la lista</span></div></div>
-    <button class="btn" id="re-add" style="margin-top:10px">＋ Agregar cliente</button></div>
-    ${det.length?`<div class="card"><h2>Encontrados en las cuentas <span class="note">${det.length}</span></h2><p class="note" style="margin-top:-6px">En las notas de una cuenta ya aparece chargeback, cargo de vuelta, recomprado o purgado. No se copian solos.</p><div class="list">${det.map(x => `<div class="item" style="cursor:default"><div style="flex:1"><div class="t">${esc(nombreDe(x.c)||x.c.nombre||"Cliente")}</div><div class="m">Cuenta ${esc(x.c.cuenta||"—")} · ${esc(L.EST_RECOMPRA[x.est])}</div></div><button class="btn small" data-readd="${esc(x.id)}">Agregar</button></div>`).join("")}</div></div>`:""}
-    <div class="card"><div class="chips">${chip("est","todos","Todos")}${Object.entries(L.EST_RECOMPRA).map(([k,l]) => chip("est",k,l)).join("")}</div>
-    <div class="chips" style="margin-top:8px">${chip("res","todos","Todos los resultados")}${Object.entries(L.RES_RECOMPRA).map(([k,l]) => chip("res",k,l)).join("")}</div></div>
-    <div class="card"><h2>Lista <span class="note">${rows.length}</span></h2>${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${all.length?"Nadie en este filtro.":"Todavía no hay clientes recomprados. Agrégalos a mano."}</div>`}</div>`;
+    <button class="btn ghost" id="re-add" style="margin-top:10px">＋ Agregar a mano</button></div>
+    ${det.length?`<div class="card"><h2>Encontrados en las notas <span class="note">${det.length}</span></h2><p class="note" style="margin-top:-6px">En las notas de una cuenta ya aparece recomprado, chargeback, cargo de vuelta o purgado. No se copian solos.</p><div class="list">${det.map(x => `<div class="item" style="cursor:default"><div style="flex:1"><div class="t">${esc(nombreDe(x.c)||x.c.nombre||"Cliente")}</div><div class="m">Cuenta ${esc(x.c.cuenta||"—")}</div></div><button class="btn small" data-readd="${esc(x.id)}">Agregar</button></div>`).join("")}</div></div>`:""}
+    <div class="card"><div class="chips"><button type="button" class="chip ${res==="todos"?"on":""}" data-reres="todos">Todos los resultados</button>${Object.entries(L.RES_RECOMPRA).map(([k,l]) => `<button type="button" class="chip ${res===k?"on":""}" data-reres="${k}">${l}</button>`).join("")}</div></div>
+    <div class="card"><h2>Lista <span class="note">${rows.length}</span></h2>${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${all.length?"Nadie en este filtro.":"Todavía no hay clientes recomprados. Los carga la cuenta de bots."}</div>`}</div>`;
 }
 function openRecomp(id, base){
   const r = id ? (S.recomp||{})[id] : (base||{});
   const gente = Object.entries(staff());
-  const optsE = Object.entries(L.EST_RECOMPRA).map(([k,l]) => `<option value="${k}" ${(r.estado||"recomprado")===k?"selected":""}>${l}</option>`).join("");
   const optsR = Object.entries(L.RES_RECOMPRA).map(([k,l]) => `<option value="${k}" ${(r.resultado||"sin_contactar")===k?"selected":""}>${l}</option>`).join("");
   const notas = (r.notas||[]).slice().sort((a,b) => (b.at||0)-(a.at||0));
   const hist = notas.length ? `<div class="tl">${notas.map(n => `<div><small>${esc(laDate(n.at||0))} · ${esc(nameOf(n.by))}</small>${esc(n.texto)}</div>`).join("")}</div>` : `<p class="note">Todavía no hay notas.</p>`;
@@ -1089,7 +1085,6 @@ function openRecomp(id, base){
       <label class="f">Nombre<input class="i" id="rc-nom" value="${esc(r.nombre||"")}" maxlength="120"></label>
       <label class="f">Número de cuenta<input class="i" id="rc-cu" value="${esc(r.cuenta||"")}" maxlength="40"></label>
       <label class="f">Teléfono<input class="i" id="rc-tel" value="${esc(r.tel||"")}" maxlength="30"></label>
-      <label class="f">Estado<select class="i" id="rc-est">${optsE}</select></label>
       <label class="f">Fecha del chargeback<input class="i" id="rc-fec" type="date" value="${esc(r.fecha||"")}"></label>
       <label class="f">Monto<input class="i" id="rc-mon" type="number" min="0" step="0.01" value="${r.monto||""}"></label>
       <label class="f">Saldo<input class="i" id="rc-sal" type="number" min="0" step="0.01" value="${r.saldo||""}"></label>
@@ -1108,12 +1103,12 @@ async function guardarRecomp(id){
   const nota = qv("rc-nota").trim();
   const notas = (prev && prev.notas ? prev.notas.slice() : []);
   if (nota) notas.push({ at: Date.now(), by: S.email, texto: nota });
-  const got = L.armarRecompra({ nombre: qv("rc-nom"), cuenta: qv("rc-cu"), tel: qv("rc-tel"), estado: qv("rc-est"), fecha: qv("rc-fec"), monto: qv("rc-mon"), saldo: qv("rc-sal"), prox: qv("rc-prox"), responsable: qv("rc-resp"), resultado: qv("rc-res"), notas, ccliId: qv("rc-ccli"), origen: qv("rc-ccli") ? "cuenta" : "manual" });
+  const got = L.armarRecompra({ nombre: qv("rc-nom"), cuenta: qv("rc-cu"), tel: qv("rc-tel"), fecha: qv("rc-fec"), monto: qv("rc-mon"), saldo: qv("rc-sal"), fuente: (prev && prev.fuente) || (qv("rc-ccli") ? "cuenta" : "manual"), prox: qv("rc-prox"), responsable: qv("rc-resp"), resultado: qv("rc-res"), notas, ccliId: qv("rc-ccli") });
   if (!got.ok) return toast(got.motivo);
-  const data = Object.assign({}, got.row, { by: (prev && prev.by) || S.email, createdAt: (prev && prev.createdAt) || Date.now(), updatedAt: Date.now() });
+  const ya = (S.recomp||{})[got.id] || prev;
+  const data = Object.assign({}, got.row, { by: (ya && ya.by) || S.email, createdAt: (ya && ya.createdAt) || Date.now(), updatedAt: Date.now() });
   try {
-    if (id) await S.db.doc("crecompra/"+id).set(data);
-    else await S.db.collection("crecompra").add(data);
+    await S.db.doc("crecompra/"+got.id).set(data);
     toast("Guardado"); closeModal();
   } catch(e){ err(e); }
 }
@@ -1143,10 +1138,9 @@ function bind(){
   const mi = $("#mios"); if (mi) mi.onchange = () => { S.f.mios = mi.checked; render(); };
   const ac = $("#add-c"); if (ac) ac.onclick = () => openNuevo();
   const rea = $("#re-add"); if (rea) rea.onclick = () => openRecomp("");
-  all("[data-reest]", b => b.onclick = () => { S.f.reEst = b.dataset.reest; render(); });
   all("[data-reres]", b => b.onclick = () => { S.f.reRes = b.dataset.reres; render(); });
   all("[data-reopen]", b => b.onclick = ev => { if (ev.target.closest("a")) return; openRecomp(b.dataset.reopen); });
-  all("[data-readd]", b => b.onclick = () => { const c = S.cli[b.dataset.readd]; if (!c) return; openRecomp("", { nombre: nombreDe(c)||c.nombre||"", cuenta: c.cuenta||"", tel: c.tel||"", estado: L.detectarEnCuenta(c)||"recomprado", saldo: c.saldo||0, monto: c.vencido||c.saldo||0, ccliId: b.dataset.readd, origen: "cuenta", resultado: "sin_contactar" }); });
+  all("[data-readd]", b => b.onclick = () => { const c = S.cli[b.dataset.readd]; if (!c) return; openRecomp("", { nombre: nombreDe(c)||c.nombre||"", cuenta: c.cuenta||"", tel: c.tel||"", saldo: c.saldo||0, monto: c.vencido||c.saldo||0, ccliId: b.dataset.readd, fuente: "cuenta", resultado: "sin_contactar" }); });
   const im = $("#imp"); if (im) im.onclick = () => openImport("clientes");
   const ip = $("#imp-portal"); if (ip) ip.onclick = openPortal;
   const ao = $("#add-ord"); if (ao) ao.onclick = () => openOrden(null);
