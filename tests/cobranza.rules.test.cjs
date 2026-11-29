@@ -125,6 +125,15 @@ test("en skip igual se puede guardar el link y el pago", async () => {
   await assertSucceeds(addDoc(collection(db(bot), "ccli/skipme/act"), act("bot@example.com", { clientId: "skipme", resultado: "pago" })));
 });
 
+test("el bot guarda la carta de charge back y las referencias en la cuenta", async () => {
+  await assertSucceeds(updateDoc(doc(db(bot), "ccli/ana"), {
+    fechaChargeBack: "2026-11-29",
+    referencias: [{ nombre: "Carlos Nicolas", tel: "6193666416" }],
+    nivel: 9,
+    pagos: 8
+  }));
+});
+
 test("la cuenta no acepta datos de tarjeta", async () => {
   await assertFails(updateDoc(doc(db(bot), "ccli/ana"), { cvv: "123" }));
   await assertFails(updateDoc(doc(db(bot), "ccli/ana"), { numero: "4111111111111111" }));

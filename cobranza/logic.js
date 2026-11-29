@@ -25,6 +25,9 @@
     pagosatras: "pagosAtras", paymentsbehind: "pagosAtras", npagos: "pagosAtras",
     proxvence: "proxVence", proximovencimiento: "proxVence", nextdue: "proxVence", nextduedate: "proxVence",
     notas: "notasHy", notes: "notasHy", notashycite: "notasHy",
+    nivel: "nivel", level: "nivel",
+    pagos: "pagos", numerodepagos: "pagos",
+    fechachargeback: "fechaChargeBack", chargebackdate: "fechaChargeBack", fechacarta: "fechaChargeBack", cartadechargeback: "fechaChargeBack", cbdate: "fechaChargeBack",
     skip: "skip",
     skipnota: "skipNota", skipnote: "skipNota",
     update: "updateOn", calificaupdate: "updateOn", calificaparaupdate: "updateOn",
@@ -64,9 +67,9 @@
     pago: "pago", paid: "pago",
     equivocado: "equivocado", numeroequivocado: "equivocado", wrongnumber: "equivocado"
   };
-  const NUMS = new Set(["saldo", "mensual", "vencido", "atraso", "pagosAtras", "updateMonto", "promesaMonto"]);
+  const NUMS = new Set(["saldo", "mensual", "vencido", "atraso", "pagosAtras", "updateMonto", "promesaMonto", "nivel", "pagos"]);
   const BOOLS = new Set(["skip", "updateOn", "updateAprobado", "carolina", "entregado", "recibio", "autopay"]);
-  const DATES = new Set(["proxVence", "updateFecha", "carolinaFecha", "entrega", "recibioFecha", "autopayFecha", "fecha", "promesaFecha"]);
+  const DATES = new Set(["proxVence", "updateFecha", "carolinaFecha", "entrega", "recibioFecha", "autopayFecha", "fecha", "promesaFecha", "fechaChargeBack"]);
 
   function normKey(s) {
     return String(s ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
@@ -415,6 +418,17 @@
     (c.log || []).forEach(function (x) { bits.push(x && (x.nota || x.mensaje)); });
     return esMarcaRecompra(bits.filter(Boolean).join("\n"));
   }
+  /* La carta de charge back no alcanza para pasar a Recomprados.
+     Solo una nota de que ya está recomprado, purgado, con cargo de vuelta
+     o financiado por el distribuidor. La fecha de la carta lo deja fuera. */
+  function textoListoRecomprado(c) {
+    c = c || {};
+    if (fechaChargeBackDe(c)) return false;
+    const bits = [c.notasHy, c.skipNota, c.updateNotas, c.notas];
+    (c.log || []).forEach(function (x) { bits.push(x && (x.nota || x.mensaje)); });
+    const s = bits.filter(Boolean).join("\n").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return /cargo\s+de\s+vuelta|\brecomprad|\bpurgad|financiado\s+por\s+el\s+distribuidor/.test(s);
+  }
   function diaIso(v) {
     const s = String(v || "").trim();
     return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
@@ -455,6 +469,167 @@
   }
   function pendienteRecompra(r) { return !r || !r.resultado || r.resultado === "sin_contactar"; }
 
+  /* Carta de charge back. No mueve a Recomprados: el cliente sigue en la cartera
+     que diga Hy Cite. Solo entra en Recompra del mes del mes de esta fecha.
+     Deniss Angulo (29062995) queda en el 29 nov 2026 hasta que el bot escriba la fecha.
+     Las demás cuentas no se inventan. */
+  function fechaChargeBackDe(c) {
+    c = c || {};
+    const keys = ["fechaChargeBack", "chargeBack", "charge_back", "fechaCarta", "cartaChargeBack", "chargeBackDate", "cbDate"];
+    for (let i = 0; i < keys.length; i++) {
+      const raw = c[keys[i]];
+      if (raw == null || String(raw).trim() === "") continue;
+      const d = diaIso(raw) || asDate(raw);
+      if (d) return d;
+    }
+    const cuenta = String(c.cuenta || "").replace(/\D/g, "");
+    if (cuenta === "29062995") return "2026-11-29";
+    return "";
+  }
+  function recompraDelMes(entries, opts) {
+    opts = opts || {};
+    const hoy = diaIso(opts.hoy) || asDate(opts.hoy);
+    const umbral = +opts.umbral || 61;
+    const ym = String(opts.ym || (hoy ? hoy.slice(0, 7) : ""));
+    const ahora = opts.ahora != null ? +opts.ahora : (hoy ? Date.parse(hoy + "T12:00:00Z") : Date.now());
+    const out = [];
+    (entries || []).forEach(function (e) {
+      const id = e && (e.id != null ? e.id : e[0]);
+      const c = (e && (e.c || e[1])) || {};
+      if (!c || c.etapa === "cerrado" || c.etapa === "postventa") return;
+      const a0 = +c.atraso || 0;
+      let porDias = null;
+      if (a0 > 0 && hoy) {
+        const base = c.atrasoAt || c.updatedAt || 0;
+        const extra = base ? Math.max(0, Math.floor((ahora - +base) / 864e5)) : 0;
+        const hoyD = a0 + extra;
+        const fecha = addDaysISO(hoy, umbral - hoyD);
+        if (fecha && fecha.slice(0, 7) === ym) porDias = { fecha: fecha, dias: hoyD, falta: umbral - hoyD, ya: hoyD >= umbral };
+      }
+      const carta = fechaChargeBackDe(c);
+      const porCarta = !!(carta && carta.slice(0, 7) === ym);
+      if (!porDias && !porCarta) return;
+      out.push({
+        id: id,
+        c: c,
+        fecha: porCarta ? carta : porDias.fecha,
+        dias: porDias ? porDias.dias : a0,
+        falta: porCarta ? diasEntre(hoy, carta) : porDias.falta,
+        ya: porCarta ? carta <= hoy : porDias.ya,
+        carta: porCarta ? carta : ""
+      });
+    });
+    out.sort(function (a, b) {
+      return String(a.fecha).localeCompare(String(b.fecha)) || String((a.c && a.c.nombre) || "").localeCompare(String((b.c && b.c.nombre) || ""), "es");
+    });
+    return out;
+  }
+  function diasEntre(desde, hasta) {
+    const a = Date.parse(String(desde) + "T12:00:00Z");
+    const b = Date.parse(String(hasta) + "T12:00:00Z");
+    if (!isFinite(a) || !isFinite(b)) return 0;
+    return Math.round((b - a) / 864e5);
+  }
+  function vencidoDeCuenta(c) {
+    c = c || {};
+    if (c.vencido != null && c.vencido !== "") return dinero(c.vencido);
+    return dinero(c.saldo);
+  }
+  function sumaRecompra(rows) {
+    const t = { n: 0, vencido: 0, saldo: 0 };
+    (rows || []).forEach(function (x) {
+      const c = (x && x.c) || {};
+      t.n += 1;
+      t.vencido = dinero(t.vencido + vencidoDeCuenta(c));
+      t.saldo = dinero(t.saldo + dinero(c.saldo));
+    });
+    return t;
+  }
+  function armarReferencias(list) {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(function (r) {
+      if (out.length >= 8 || !r) return;
+      const nombre = String(r.nombre || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      const digits = String(r.tel || "").replace(/\D/g, "");
+      const tel = digits.length === 11 && digits[0] === "1" ? digits.slice(1) : digits;
+      if (!nombre || tel.length !== 10) return;
+      out.push({ nombre: nombre, tel: tel });
+    });
+    return out;
+  }
+
+  /* Reserva requerida. Manual ed. 5, nov 2026, p.64, y memo del 3 sep 2026.
+     El saldo a 61+ días sale del nivel y va al 100%. 31-60 se queda en el % del nivel.
+     El cargo de reserva de una orden nueva no es reserva requerida. */
+  const RESERVA_PCT = { 1: 0.10, 2: 0.14, 3: 0.18, 4: 0.20, 5: 0.24, 6: 0.28, 7: 0.32, 8: 0.32, 9: 0.42 };
+  const RESERVA_EJEMPLO = {
+    fuente: "Account Summary / Situación financiera",
+    reportado: "2026-11-29",
+    periodo: "202611",
+    reserve: 80439.97,
+    required: 86761.77,
+    short: 6321.80,
+    requerido61: 20789.49
+  };
+  function nivelNum(c) {
+    const n = Math.round(+((c && c.nivel) || 0));
+    return n >= 1 && n <= 9 ? n : 0;
+  }
+  function reservaCuenta(c) {
+    c = c || {};
+    const saldo = dinero(c.saldo);
+    const atraso = Math.max(0, Math.round(+c.atraso || 0));
+    const nivel = nivelNum(c);
+    if (atraso >= 61) return { saldo: saldo, atraso: atraso, nivel: nivel, pct: 1, requerido: saldo, banda: "61+", faltaNivel: false };
+    if (!nivel) return { saldo: saldo, atraso: atraso, nivel: 0, pct: null, requerido: null, banda: atraso >= 31 ? "31-60" : "al-dia", faltaNivel: true };
+    return { saldo: saldo, atraso: atraso, nivel: nivel, pct: RESERVA_PCT[nivel], requerido: dinero(saldo * RESERVA_PCT[nivel]), banda: atraso >= 31 ? "31-60" : "al-dia", faltaNivel: false };
+  }
+  function efectoVentaNivel89(c) {
+    const nivel = nivelNum(c);
+    if (nivel !== 8 && nivel !== 9) return null;
+    const saldo = dinero(c.saldo);
+    const pagos = c.pagos == null || c.pagos === "" ? null : Math.round(+c.pagos);
+    const atraso = Math.max(0, Math.round(+c.atraso || 0));
+    const hoy = dinero(saldo * RESERVA_PCT[nivel]);
+    const a3 = dinero(saldo * RESERVA_PCT[3]);
+    return {
+      nivel: nivel, saldo: saldo, pagos: pagos, atraso: atraso, enUpdate: esUpdate(c), pasado: atraso > 0,
+      pctHoy: RESERVA_PCT[nivel], requeridoHoy: hoy, requeridoSiTodoElSaldoPasaA3: a3, bajaSiTodoElSaldoPasaA3: dinero(hoy - a3)
+    };
+  }
+  function efectoUpdate(c) {
+    const row = reservaCuenta(c);
+    if (row.atraso < 31) return null;
+    if (row.banda === "61+") {
+      if (!row.nivel) return { banda: "61+", saldo: row.saldo, nivel: 0, requeridoHoy: row.requerido, requeridoDespues: null, baja: null, faltaNivel: true };
+      const despues = dinero(row.saldo * RESERVA_PCT[row.nivel]);
+      return { banda: "61+", saldo: row.saldo, nivel: row.nivel, requeridoHoy: row.requerido, requeridoDespues: despues, baja: dinero(row.requerido - despues), faltaNivel: false };
+    }
+    return { banda: "31-60", saldo: row.saldo, nivel: row.nivel, pct: row.pct, requeridoHoy: row.requerido, requeridoDespues: row.requerido, baja: 0, faltaNivel: row.faltaNivel };
+  }
+  function evaluarReserva(clientes) {
+    let requerido = 0, saldoContado = 0, req61 = 0, sinNivel = 0, saldoSinNivel = 0, cuentas = 0;
+    const venta = [], updates = [];
+    (Array.isArray(clientes) ? clientes : []).forEach(function (c) {
+      if (!c || c.etapa === "cerrado" || c.etapa === "postventa") return;
+      cuentas += 1;
+      const row = reservaCuenta(c);
+      if (row.faltaNivel) { sinNivel += 1; saldoSinNivel = dinero(saldoSinNivel + row.saldo); }
+      else {
+        requerido = dinero(requerido + row.requerido);
+        saldoContado = dinero(saldoContado + row.saldo);
+        if (row.banda === "61+") req61 = dinero(req61 + row.requerido);
+      }
+      const v = efectoVentaNivel89(c);
+      if (v) venta.push(Object.assign({ nombre: c.nombre || "", cuenta: String(c.cuenta || "") }, v));
+      if (esUpdate(c) && (+c.atraso || 0) >= 31) {
+        const u = efectoUpdate(c);
+        if (u) updates.push(Object.assign({ nombre: c.nombre || "", cuenta: String(c.cuenta || "") }, u));
+      }
+    });
+    return { ejemplo: RESERVA_EJEMPLO, pct: RESERVA_PCT, cuentas: cuentas, requerido: requerido, saldoContado: saldoContado, req61: req61, sinNivel: sinNivel, saldoSinNivel: saldoSinNivel, venta: venta, updates: updates };
+  }
+
   /* El correo (en minúsculas) está en cconfig/main.staff. La dueña y el bot se deciden aparte. */
   function enStaffCobranza(email, staff) {
     if (!staff || typeof staff !== "object" || !email) return false;
@@ -490,6 +665,8 @@
     bucketOf: bucketOf, esSkip: esSkip, esUpdate: esUpdate, updateAprobado: updateAprobado, toneOf: toneOf, canPay: canPay,
     digitsCard: digitsCard, maskCard: maskCard, formatCard: formatCard, safeHttps: safeHttps, safeMail: safeMail,
     mensajeCliente: mensajeCliente, parseTable: parseTable, sugerirTarjetas: sugerirTarjetas, enStaffCobranza: enStaffCobranza, revisionFecha: revisionFecha, nombreCompleto: nombreCompleto, nombreMasLargo: nombreMasLargo, asDate: asDate, money: money,
-    RES_RECOMPRA: RES_RECOMPRA, esMarcaRecompra: esMarcaRecompra, idRecompra: idRecompra, detectarEnCuenta: detectarEnCuenta, armarRecompra: armarRecompra, pendienteRecompra: pendienteRecompra
+    RES_RECOMPRA: RES_RECOMPRA, esMarcaRecompra: esMarcaRecompra, idRecompra: idRecompra, detectarEnCuenta: detectarEnCuenta, textoListoRecomprado: textoListoRecomprado, armarRecompra: armarRecompra, pendienteRecompra: pendienteRecompra,
+    fechaChargeBackDe: fechaChargeBackDe, recompraDelMes: recompraDelMes, sumaRecompra: sumaRecompra, armarReferencias: armarReferencias,
+    RESERVA_PCT: RESERVA_PCT, RESERVA_EJEMPLO: RESERVA_EJEMPLO, reservaCuenta: reservaCuenta, evaluarReserva: evaluarReserva
   };
 });

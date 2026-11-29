@@ -149,3 +149,85 @@ test("recomprado, chargeback, cargo de vuelta y purgado son la misma marca", () 
   assert.equal(C.pendienteRecompra({ resultado: "sin_contactar" }), true);
   assert.equal(C.pendienteRecompra({ resultado: "pagando" }), false);
 });
+
+test("la carta de charge back mete a Deniss en noviembre y no inventa a las demás", () => {
+  const hoy = "2026-11-29";
+  const ahora = Date.parse(hoy + "T20:00:00Z");
+  const base = { etapa: "activo", atraso: 95, atrasoAt: ahora, saldo: 100, vencido: 40 };
+  const rows = C.recompraDelMes([
+    { id: "deniss", c: Object.assign({ nombre: "Deniss Angulo", cuenta: "29062995" }, base) },
+    { id: "laura", c: Object.assign({ nombre: "Laura Benitez", cuenta: "23944354", saldo: 4053.22, vencido: 500 }, base) },
+    { id: "maria", c: { nombre: "Maria Olivares", cuenta: "24963773", etapa: "activo", atraso: 20, saldo: 1380.76, vencido: 200, fechaChargeBack: "2026-11-15" } },
+    { id: "dic", c: { nombre: "Otra", cuenta: "11112222", etapa: "activo", atraso: 10, saldo: 10, fechaChargeBack: "2026-12-02" } }
+  ], { hoy: hoy, umbral: 61, ym: "2026-11", ahora: ahora });
+  const ids = rows.map(r => r.id);
+  assert.deepEqual(ids.filter(id => id === "deniss"), ["deniss"]);
+  assert.equal(rows.find(r => r.id === "deniss").carta, "2026-11-29");
+  assert.equal(rows.find(r => r.id === "deniss").c.etapa, "activo");
+  assert.equal(ids.includes("laura"), false);
+  assert.equal(ids.includes("maria"), true);
+  assert.equal(ids.includes("dic"), false);
+  assert.equal(C.fechaChargeBackDe({ cuenta: "2906-2995" }), "2026-11-29");
+  assert.equal(C.fechaChargeBackDe({ cuenta: "29062995", fechaChargeBack: "2026-12-01" }), "2026-12-01");
+  assert.equal(C.fechaChargeBackDe({ cuenta: "24963773", charge_back: "11/15/2026" }), "2026-11-15");
+  assert.equal(C.fechaChargeBackDe({ cuenta: "23944354" }), "");
+  assert.equal(C.textoListoRecomprado({ cuenta: "29062995", notasHy: "charge back letter" }), false);
+  assert.equal(C.textoListoRecomprado({ cuenta: "111", notasHy: "charge back letter" }), false);
+  assert.equal(C.textoListoRecomprado({ cuenta: "111", notasHy: "financiado por el distribuidor" }), true);
+});
+
+test("el mosaico suma vencido y saldo de todos los del mes, también los que ya cruzaron", () => {
+  const hoy = "2026-11-29";
+  const ahora = Date.parse(hoy + "T20:00:00Z");
+  const rows = C.recompraDelMes([
+    { id: "ya", c: { nombre: "Ya", cuenta: "10001", etapa: "activo", atraso: 70, atrasoAt: ahora, saldo: 4053.22, vencido: 800 } },
+    { id: "falta", c: { nombre: "Falta", cuenta: "10002", etapa: "activo", atraso: 60, atrasoAt: ahora, saldo: 2135.70, vencido: 400 } },
+    { id: "carta", c: { nombre: "Carta", cuenta: "10003", etapa: "activo", atraso: 120, atrasoAt: ahora, saldo: 1958.52, vencido: 300, fechaChargeBack: "2026-11-29" } }
+  ], { hoy: hoy, umbral: 61, ym: "2026-11", ahora: ahora });
+  assert.equal(rows.length, 3);
+  assert.equal(rows.filter(r => r.ya).length >= 1, true);
+  const suma = C.sumaRecompra(rows);
+  assert.equal(suma.n, 3);
+  assert.equal(suma.vencido, 1500);
+  assert.equal(suma.saldo, 8147.44);
+  const seis = C.sumaRecompra([
+    { c: { saldo: 4053.22, vencido: 1 } },
+    { c: { saldo: 2135.70, vencido: 1 } },
+    { c: { saldo: 1958.52, vencido: 1 } },
+    { c: { saldo: 1684.20, vencido: 1 } },
+    { c: { saldo: 1380.76, vencido: 1 } },
+    { c: { saldo: 857.21, vencido: 1 } }
+  ]);
+  assert.equal(seis.saldo, 12069.61);
+});
+
+test("las referencias guardan nombre y teléfono y no inventan ninguna", () => {
+  assert.deepEqual(C.armarReferencias(null), []);
+  assert.deepEqual(C.armarReferencias([{ nombre: "Carlos Nicolas", tel: "+1 (619) 366-6416" }]), [{ nombre: "Carlos Nicolas", tel: "6193666416" }]);
+  assert.deepEqual(C.armarReferencias([{ nombre: "", tel: "6195550100" }, { nombre: "Ana", tel: "12" }]), []);
+});
+
+test("la reserva usa el porcentaje del nivel, y 61+ va al 100%", () => {
+  assert.equal(C.reservaCuenta({ saldo: 1000, nivel: 9, atraso: 10 }).requerido, 420);
+  assert.equal(C.reservaCuenta({ saldo: 1000, nivel: 9, atraso: 45 }).requerido, 420);
+  assert.equal(C.reservaCuenta({ saldo: 1000, nivel: 9, atraso: 45 }).banda, "31-60");
+  assert.equal(C.reservaCuenta({ saldo: 1000, nivel: 8, atraso: 70 }).requerido, 1000);
+  assert.equal(C.reservaCuenta({ saldo: 1000, atraso: 20 }).requerido, null);
+  const ev = C.evaluarReserva([
+    { nombre: "Nueve", cuenta: "1", nivel: 9, saldo: 1000, atraso: 70, updateOn: true, pagos: 8 },
+    { nombre: "Ocho", cuenta: "2", nivel: 8, saldo: 500, atraso: 0, pagos: 4 },
+    { nombre: "Sin", cuenta: "3", saldo: 200, atraso: 20 }
+  ]);
+  assert.equal(ev.req61, 1000);
+  assert.equal(ev.requerido, 1000 + 160);
+  assert.equal(ev.sinNivel, 1);
+  assert.equal(ev.updates[0].baja, 580);
+  assert.equal(ev.venta[0].bajaSiTodoElSaldoPasaA3, 240);
+  assert.equal(ev.venta[1].bajaSiTodoElSaldoPasaA3, 70);
+  assert.equal(ev.ejemplo.required, 86761.77);
+  assert.equal(ev.ejemplo.requerido61, 20789.49);
+  assert.equal(C.RESERVA_PCT[1], 0.10);
+  assert.equal(C.RESERVA_PCT[3], 0.18);
+  assert.equal(C.RESERVA_PCT[8], 0.32);
+  assert.equal(C.RESERVA_PCT[9], 0.42);
+});
