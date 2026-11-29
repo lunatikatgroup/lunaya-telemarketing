@@ -78,7 +78,9 @@
     const iN = col(head, ["customer name", "nombre"]);
     const iC = col(head, ["customer no", "customer #", "cuenta"]);
     const iH = col(head, ["home phone", "telefono", "tel"]);
-    const iW = col(head, ["work phone"]);
+    const iW = col(head, ["work phone", "telefono trabajo"]);
+    const iCell = col(head, ["cell phone", "celular", "mobile", "cell"]);
+    const iAny = col(head, ["phone"]);
     const iB = col(head, ["balance", "saldo"]);
     const iD = col(head, ["birth", "cumple"]);
     const iDir = col(head, ["address", "direccion", "address1", "street"]);
@@ -98,10 +100,15 @@
       if (!nombre && !cuenta) continue;
       if (!cuenta) { warnings.push("Fila sin número de cliente: " + nombre); continue; }
       const cumple = parseCumple(row[iD]);
+      const casa = telDigits(iH >= 0 ? row[iH] : "");
+      const trabajo = telDigits(iW >= 0 && iW !== iH ? row[iW] : "");
+      const cel = telDigits(iCell >= 0 && iCell !== iH && iCell !== iW ? row[iCell] : "");
+      const otro = telDigits(iAny >= 0 && iAny !== iH && iAny !== iW && iAny !== iCell ? row[iAny] : "");
+      const tels = [casa, trabajo, cel, otro].filter(function (t, i, arr) { return t && arr.indexOf(t) === i; });
       rows.push({
         cuenta: cuenta, nombre: nombre.slice(0, 120),
-        tel: telDigits(row[iH]) || telDigits(row[iW]),
-        tel2: telDigits(row[iW]) && telDigits(row[iW]) !== telDigits(row[iH]) ? telDigits(row[iW]) : "",
+        tel: tels[0] || "",
+        tel2: tels[1] || "",
         saldo: typeof row[iB] === "number" ? Math.round(row[iB] * 100) / 100 : 0,
         cumple: cumple, promo: "", detalle: "", estado: "", accion: "",
         direccion: armarDireccion(iDir >= 0 ? row[iDir] : "", iCity >= 0 ? row[iCity] : "", iSt >= 0 ? row[iSt] : "", iZip >= 0 ? row[iZip] : "")
@@ -315,7 +322,14 @@
       const hit = n && indice.porNombre[n];
       if (hit) { cred = hit; como = "nombre"; }
     }
-    const tel = text(fila && fila.tel) || text(cred && cred.tel);
+    const diez = function (v) {
+      const d = String(v == null ? "" : v).replace(/\D/g, "");
+      if (d.length === 11 && d[0] === "1") return d.slice(1);
+      return d.length >= 10 ? d.slice(-10) : "";
+    };
+    const candidatos = [fila && fila.tel, fila && fila.tel2, fila && fila.celular, cred && cred.tel, cred && cred.tel2].map(diez).filter(function (t, i, arr) { return t && arr.indexOf(t) === i; });
+    const tel = candidatos[0] || "";
+    const tel2 = candidatos[1] || "";
     const direccion = text(fila && fila.direccion) || text(cred && cred.direccion);
     const lugar = lugarDe(direccion);
     const num = function (v) { if (v == null || v === "") return null; const n = +v; return Number.isFinite(n) ? n : null; };
@@ -325,7 +339,7 @@
     return {
       cuenta: cuenta,
       tel: tel,
-      tel2: text(fila && fila.tel2),
+      tel2: tel2,
       direccion: direccion,
       ciudad: lugar.ciudad,
       estado: lugar.codigo || lugar.estado,
@@ -343,5 +357,28 @@
     return parseCumples(aoa || []);
   }
 
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar };
+  var MOTIVOS_QUITAR = { recomprado: 1, atrasado: 1, otro: 1 };
+  function estaQuitado(x) { return !!(x && x.quitado === true); }
+  /* Una carga nueva actualiza teléfono y dirección, pero no devuelve a la lista a quien ya se quitó. */
+  function fusionarImport(prev, base) {
+    const out = Object.assign({}, base);
+    if (!estaQuitado(prev)) return out;
+    out.quitado = true;
+    out.quitadoMotivo = MOTIVOS_QUITAR[prev.quitadoMotivo] ? prev.quitadoMotivo : "otro";
+    out.quitadoPor = text(prev.quitadoPor);
+    out.quitadoAt = Number.isFinite(+prev.quitadoAt) ? +prev.quitadoAt : 0;
+    return out;
+  }
+  function mapaUrl(direccion) {
+    const s = text(direccion);
+    if (!s) return "";
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s);
+  }
+  function tonoEstado(codigo) {
+    if (codigo === "CA") return "ca";
+    if (codigo === "NY") return "ny";
+    if (codigo) return "otro";
+    return "";
+  }
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport };
 });

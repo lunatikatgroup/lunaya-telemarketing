@@ -398,7 +398,20 @@ service cloud.firestore {
         && request.resource.data.status == resource.data.status
         && request.resource.data.notes == resource.data.notes
         && request.resource.data.sigue == resource.data.sigue
-        && request.resource.data.intentos == resource.data.intentos;
+        && request.resource.data.intentos == resource.data.intentos
+        && request.resource.data.get('quitado', false) == resource.data.get('quitado', false)
+        && request.resource.data.get('quitadoMotivo', '') == resource.data.get('quitadoMotivo', '')
+        && request.resource.data.get('quitadoPor', '') == resource.data.get('quitadoPor', '')
+        && request.resource.data.get('quitadoAt', 0) == resource.data.get('quitadoAt', 0);
+      // Quitar de Cartucho o Cumpleaños. No borra el documento: el Excel no puede volver a mostrarlo.
+      // Solo la dueña y la cuenta de bots. Una telemarketer no puede.
+      allow update: if portalImporta()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quitado', 'quitadoMotivo', 'quitadoPor', 'quitadoAt', 'updatedAt'])
+        && request.resource.data.quitado == true
+        && request.resource.data.quitadoMotivo in ['recomprado', 'atrasado', 'otro']
+        && request.resource.data.quitadoPor == request.auth.uid
+        && request.resource.data.quitadoAt is number
+        && request.resource.data.updatedAt is number;
       allow update: if (isProgramTele() || isOwnerEmail())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'notes', 'intentos', 'sigue', 'statusAt', 'updatedAt'])
         && request.resource.data.status in ['nuevo', 'llamado', 'seguimiento', 'no_interesa', 'llamo', 'nc', 'no', 'cita', 'msj', 'otro']

@@ -871,7 +871,7 @@ function viewJuego(r){
 }
 function viewLeadsAreas(){
   const meta = (typeof nuevosLeads==="function" ? nuevosLeads() : 0) || 0;
-  const cart = Object.values(S.portal||{}).filter(x => (x.lista==="filtros" || x.lista==="mant") && (!x.status || x.status==="nuevo")).length;
+  const cart = Object.values(S.portal||{}).filter(x => (x.lista==="filtros" || x.lista==="mant") && (!x.status || x.status==="nuevo") && !(x.quitado===true)).length;
   const cred = Object.values(S.hcredito||{}).filter(x => x.califica===true && (!x.status || x.status==="nuevo")).length;
   const card = (id, color, titulo, nota, n, etiqueta) => `<button class="card" data-leadarea="${id}" style="display:block;width:100%;text-align:left;border-left:6px solid ${color};cursor:pointer"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">${titulo}</h2><p class="note" style="margin:4px 0 0">${nota}</p></div><span class="tag ${n?"tg-warn":"tg-mute"}">${n?n+" "+etiqueta:"Al día"}</span></div></button>`;
   return `<div class="card"><h2>Leads</h2><p class="note" style="margin-top:-6px">Elige el área. Cada una conserva sus propias llamadas, notas y citas.</p></div>
@@ -1479,8 +1479,14 @@ function openCredito(id){
 }
 
 const PL_ST = {nuevo:"Sin llamar", llamo:"Se llamó", nc:"No contestó", no:"No quiso cita", cita:"Cita agendada", msj:"Le dejé mensaje", otro:"Otro"};
+function portalVisible(x){
+  const PL = window.PortalListas;
+  if (PL && PL.estaQuitado) return !PL.estaQuitado(x);
+  return !(x && x.quitado===true);
+}
+function puedeQuitarLista(){ return !!(S.isOwner || (typeof esBot==="function" && esBot())); }
 function portalFilas(lista){
-  const all = Object.entries(S.portal || {}).filter(([,x]) => x.mes===S.pMes && x.lista===lista);
+  const all = Object.entries(S.portal || {}).filter(([,x]) => x.mes===S.pMes && x.lista===lista && portalVisible(x));
   const f = S.pFilt || "todos";
   const rows = all.filter(([,x]) => f==="todos" ? true : f==="llamar" ? (x.status==="nuevo" || !x.status || (x.sigue && x.sigue <= today())) : f==="seguimiento" ? !!x.sigue : (x.intentos||[]).length);
   rows.sort((a,b) => String(a[1].vence||a[1].nombre).localeCompare(String(b[1].vence||b[1].nombre), "es"));
@@ -1494,10 +1500,17 @@ function fichaDeLista(x){
 function colorEstado(codigo){
   if (codigo==="CA") return { borde:"#1d4ed8", fondo:"#eff6ff", etiqueta:"California" };
   if (codigo==="NY") return { borde:"#c2410c", fondo:"#fff7ed", etiqueta:"Nueva York" };
-  return { borde:"#9ca3af", fondo:"#f3f4f6", etiqueta: codigo ? codigo : "Sin estado" };
+  if (codigo) return { borde:"#15803d", fondo:"#dcfce7", etiqueta: codigo };
+  return { borde:"#9ca3af", fondo:"#f3f4f6", etiqueta:"Sin estado" };
 }
 function leyendaEstados(){
-  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #1d4ed8">California</span><span class="tag" style="background:#fff7ed;color:#c2410c;border:1px solid #c2410c">Nueva York</span><span class="tag" style="background:#f3f4f6;color:#4b5563;border:1px solid #9ca3af">Otro o sin estado</span></div>`;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #1d4ed8">California</span><span class="tag" style="background:#fff7ed;color:#c2410c;border:1px solid #c2410c">Nueva York</span><span class="tag" style="background:#dcfce7;color:#15803d;border:1px solid #15803d">Otro estado</span><span class="tag" style="background:#f3f4f6;color:#4b5563;border:1px solid #9ca3af">Sin dato</span></div>`;
+}
+function mapaLink(direccion){
+  const PL = window.PortalListas;
+  const url = PL && PL.mapaUrl ? PL.mapaUrl(direccion) : "";
+  if (!url) return "Sin dirección";
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(direccion)}</a>`;
 }
 function telLlama(tel){
   const d = String(tel||"").replace(/\D/g,"");
@@ -1520,7 +1533,8 @@ function portalItem(id, x, prefijo){
   const ult = (x.intentos||[]).slice(-1)[0];
   const sig = x.sigue ? (x.sigue < today() ? "Seguimiento atrasado " : "Seguimiento ") + x.sigue : "";
   const lugar = [f.ciudad, f.codigo || f.estado].filter(Boolean).join(", ") || "Sin ciudad ni estado";
-  return `<div class="item" data-pl="${esc(id)}" style="display:block;cursor:pointer;border-left:6px solid ${col.borde};background:${col.fondo}"><div class="t">${prefijo||""}${esc(x.nombre||"Cliente")} <span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span> <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc(PL_ST[x.status]||"Sin llamar")}</span> <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span></div><div class="m">${telLlama(f.tel)}${f.tel2?" · trabajo "+telLlama(f.tel2):""}</div><div class="m">${f.direccion?esc(f.direccion):"Sin dirección"}</div><div class="m">${esc(lugar)}</div><div class="m">Cuenta ${esc(f.cuenta||"—")} · Debe ${dineroLista(f.debe)} · Cuota ${dineroLista(f.cuota)} · Crédito disponible ${f.disponible==null?"sin dato":dineroLista(f.disponible)}</div><div class="m">${[x.producto||"", x.cumple&&PL?PL.cumpleTxt(x.cumple):"", x.vence?("toca "+x.vence):"", x.promo||""].filter(Boolean).map(esc).join(" · ")}</div><div class="m">${ult ? `${esc(PL_ST[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}` : "Nadie lo ha llamado"}${sig?" · "+esc(sig):""}</div></div>`;
+  const telPrincipal = f.tel || f.tel2;
+  return `<div class="item" data-pl="${esc(id)}" style="display:block;cursor:pointer;border-left:6px solid ${col.borde};background:${col.fondo}"><div class="t">${prefijo||""}${esc(x.nombre||"Cliente")} <span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span> <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc(PL_ST[x.status]||"Sin llamar")}</span> <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span></div><div class="m">${telLlama(telPrincipal)}${f.tel2 && f.tel2!==telPrincipal?" · otro "+telLlama(f.tel2):""}</div><div class="m">${mapaLink(f.direccion)}</div><div class="m">${esc(lugar)}</div><div class="m">Cuenta ${esc(f.cuenta||"—")} · Debe ${dineroLista(f.debe)} · Cuota ${dineroLista(f.cuota)} · Crédito disponible ${f.disponible==null?"sin dato":dineroLista(f.disponible)}</div><div class="m">${[x.producto||"", x.cumple&&PL?PL.cumpleTxt(x.cumple):"", x.vence?("toca "+x.vence):"", x.promo||""].filter(Boolean).map(esc).join(" · ")}</div><div class="m">${ult ? `${esc(PL_ST[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}` : "Nadie lo ha llamado"}${sig?" · "+esc(sig):""}</div>${puedeQuitarLista()?`<button class="btn small ghost" type="button" data-pquitar="${esc(id)}" style="margin-top:6px">Quitar</button>`:""}</div>`;
 }
 function viewCartucho(){
   const PL = window.PortalListas;
@@ -1531,7 +1545,7 @@ function viewCartucho(){
   const meses = [...new Set(conDatos.concat([hoyMes]))].sort();
   const filtro = S.pFilt || "todos";
   const importa = S.isOwner || esBot() || leadsPropios();
-  const nEn = (mes, lista) => Object.values(S.portal||{}).filter(x => x.mes===mes && x.lista===lista).length;
+  const nEn = (mes, lista) => Object.values(S.portal||{}).filter(x => x.mes===mes && x.lista===lista && portalVisible(x)).length;
   const otros = conDatos.filter(m => m !== S.pMes).map(m => { const f = nEn(m,"filtros"), n = nEn(m,"mant"); const bits = [f?f+" filtros":"", n?n+" mantenimientos":""].filter(Boolean).join(" y "); return bits ? m+" ("+bits+")" : ""; }).filter(Boolean);
   const sec = (lista, titulo, nota) => { const rows = portalFilas(lista); return `<div class="card"><h2>${titulo} <span class="note">${rows.length}</span></h2><p class="note" style="margin-top:-6px">${nota}</p>${rows.length?`<div class="list">${rows.map(([id,x]) => portalItem(id,x)).join("")}</div>`:`<div class="empty">Nadie en ${esc(S.pMes)}.</div>`}</div>`; };
   const cumple = portalFilas("cumple");
@@ -1543,15 +1557,49 @@ function viewCartucho(){
     ${otros.length?`<p class="note">También hay gente en otros meses: ${esc(otros.join(" · "))}. Cámbialo en la lista de arriba.</p>`:""}
     <p class="note">La llamada guarda el resultado, quién llamó, las notas y la próxima fecha. Igual que en las listas del portal.</p>
     ${leyendaEstados()}
+    ${puedeQuitarLista()?`<p class="note">Quitar saca a quien recompró o está atrasado. Si se vuelve a subir el mismo Excel, no regresa.</p>`:""}
     ${importa?`<div class="row"><label class="btn small">Subir Excel de filtros<input id="p-file" type="file" accept=".xls,.xlsx,.html,text/html,.csv,.json" hidden></label><button class="btn small ghost" id="p-tabla" type="button">Pegar CSV o JSON</button></div><p class="note">La cuenta Bots sube el Excel de CARP (filtros) o pega el mantenimiento: cuenta, nombre, telefono, direccion, producto, fecha. Si el cliente ya estaba, se actualizan sus datos y se conservan las llamadas.</p>`:""}</div>
     ${sec("filtros","Filtros del mes","Cliente, teléfonos, promoción, avisos que ya mandó Hy Cite y fechas.")}
     ${sec("mant","Mantenimiento de filtro 6 meses","Fresca Flow, Fresca Pure u otro filtro. Toca a los 6 meses de la compra.")}
     ${cumple.length?`<div class="card"><h2>Cumpleaños del mes <span class="note">${cumple.length}</span></h2><p class="note" style="margin-top:-6px">No es un cartucho. Quedó de las listas del portal, con el mismo seguimiento.</p><div class="list">${cumple.map(([id,x]) => portalItem(id,x)).join("")}</div></div>`:""}`;
 }
+function bindPortalItems(){
+  document.querySelectorAll("[data-pl]").forEach(b => b.onclick = (e) => {
+    if (e.target.closest && (e.target.closest("a") || e.target.closest("[data-pquitar]"))) return;
+    openPortalCliente(b.dataset.pl);
+  });
+  document.querySelectorAll("[data-pquitar]").forEach(b => b.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pedirQuitarLista(b.dataset.pquitar);
+  });
+}
+function pedirQuitarLista(id){
+  const x = (S.portal||{})[id];
+  if (!x || !puedeQuitarLista()) return;
+  openModal(`<h3>Quitar de la lista</h3>
+    <p>${esc(x.nombre||"Cliente")} (cuenta ${esc(x.cuenta||"—")}) deja de verse. Si vuelven a subir el mismo Excel, no regresa.</p>
+    <label class="f">Motivo<select class="i" id="pq-m"><option value="recomprado">Recomprado</option><option value="atrasado">Atrasado</option><option value="otro">Otro</option></select></label>
+    <div class="row"><button class="btn" id="pq-ok" type="button">Quitar</button><button class="btn ghost" type="button" data-close>Cancelar</button></div>`, () => {
+    document.getElementById("pq-ok").onclick = () => confirmarQuitarLista(id);
+  });
+}
+async function confirmarQuitarLista(id){
+  const motivo = (document.getElementById("pq-m")||{}).value;
+  if (!["recomprado","atrasado","otro"].includes(motivo)) return;
+  const o = { quitado:true, quitadoMotivo:motivo, quitadoPor:S.uid, quitadoAt:Date.now(), updatedAt:Date.now() };
+  try {
+    await portalDoc(id).update(o);
+    if (S.portal && S.portal[id]) Object.assign(S.portal[id], o);
+    closeModal();
+    render();
+    toast("Quitado de la lista");
+  } catch(e) { console.log(e); toast("No se pudo quitar."); }
+}
 function bindCartucho(){
   const mes = document.getElementById("p-mes"); if (mes) mes.onchange = () => { S.pMes = mes.value; render(); };
   const fil = document.getElementById("p-fil"); if (fil) fil.onchange = () => { S.pFilt = fil.value; render(); };
-  document.querySelectorAll("[data-pl]").forEach(b => b.onclick = (e) => { if (e.target.closest && e.target.closest("a")) return; openPortalCliente(b.dataset.pl); });
+  bindPortalItems();
   const file = document.getElementById("p-file"); if (file) file.onchange = async () => { const f = file.files && file.files[0]; file.value = ""; if (f) importarPortal(f); };
   const tab = document.getElementById("p-tabla"); if (tab) tab.onclick = () => openModal(`<h3>Pegar CSV o JSON</h3><p class="note">Mantenimiento: cuenta, nombre, telefono, direccion, producto, fecha (AAAA-MM-DD). Filtros también acepta el Excel del portal (CARP).</p><label class="f">Lista<select class="i" id="p-kind"><option value="mant">Mantenimiento de filtro</option><option value="filtros">Filtros</option></select></label><textarea class="i" id="p-txt" style="min-height:140px" placeholder="cuenta,nombre,telefono,direccion,producto,fecha"></textarea><div class="row"><button class="btn" id="p-ok">Importar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => { document.getElementById("p-ok").onclick = () => importarPortalTexto(document.getElementById("p-kind").value, document.getElementById("p-txt").value); });
 }
@@ -1562,7 +1610,7 @@ function openPortalCliente(id){
   const tel = ficha.tel || "";
   const mostrar = t => t && t.length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"");
   openModal(`<h3>${esc(x.nombre)}</h3><p class="note" style="margin:0">${x.lista==="mant"?"Mantenimiento":x.lista==="cumple"?"Cumpleaños":"Filtros"} · ${esc(x.mes)} · cuenta ${esc(ficha.cuenta||x.cuenta)}${x.cumple&&PL?" · "+esc(PL.cumpleTxt(x.cumple)):""}${x.vence?" · toca el "+esc(x.vence):""}</p>
-    <p class="note" style="margin:0">${ficha.direccion?esc(ficha.direccion):"Sin dirección"}${ficha.ciudad?" · "+esc(ficha.ciudad):""}${ficha.codigo?" "+esc(ficha.codigo):""}</p>
+    <p class="note" style="margin:0">${mapaLink(ficha.direccion)}${ficha.ciudad?" · "+esc(ficha.ciudad):""}${ficha.codigo?" "+esc(ficha.codigo):""}</p>
     <p class="note" style="margin:0">Debe ${dineroLista(ficha.debe)} · Cuota ${dineroLista(ficha.cuota)} · Crédito disponible ${ficha.disponible==null?"sin dato":dineroLista(ficha.disponible)} · ${esc(avisoCabe(ficha.disponible).texto)}</p>
     ${x.producto?`<p class="note" style="margin:0">${esc(x.producto)}</p>`:""}
     ${x.promo?`<p class="note" style="margin:0">${esc(x.promo)}${x.detalle?" · "+esc(x.detalle):""}${x.accion?" · "+esc(x.accion):""}${x.estado?" · "+esc(x.estado):""}</p>`:""}
@@ -1642,8 +1690,9 @@ async function guardarPortal(kind, mes, rows, warnings){
       const id = PL.docId(kind, mes, row.cuenta);
       const base = {lista:kind, mes, cuenta:row.cuenta, nombre:row.nombre||"Sin nombre", tel:row.tel||"", tel2:row.tel2||"", direccion:(row.direccion||"").slice(0,300), producto:(row.producto||"").slice(0,200), vence:row.vence||"", saldo:+row.saldo||0, cumple:row.cumple||"", promo:(row.promo||"").slice(0,160), detalle:(row.detalle||"").slice(0,200), estado:row.estado||"", accion:row.accion||"", by:S.uid, updatedAt:Date.now()};
       const prev = (S.portal||{})[id];
-      if (prev) b.set(portalDoc(id), base, {merge:true});
-      else b.set(portalDoc(id), Object.assign({status:"nuevo", notes:"", sigue:"", statusAt:0, intentos:[]}, base));
+      const datos = PL.fusionarImport ? PL.fusionarImport(prev, base) : base;
+      if (prev) b.set(portalDoc(id), datos, {merge:true});
+      else b.set(portalDoc(id), Object.assign({status:"nuevo", notes:"", sigue:"", statusAt:0, intentos:[]}, datos));
       n++;
     });
     await b.commit();
@@ -1654,7 +1703,7 @@ async function guardarPortal(kind, mes, rows, warnings){
 
 /* ===== Cumpleaños de clientes: de las listas del portal (Customer Birthdays) y cualquier lista que traiga la fecha ===== */
 function cumplesLista(){ const seen = new Map();
-  Object.entries(S.portal||{}).forEach(([id,x]) => { if (!/^\d{2}-\d{2}$/.test(String(x.cumple||""))) return; const k = String(x.tel||"").slice(-10) || String(x.cuenta||"") || String(x.nombre||"").toLowerCase();
+  Object.entries(S.portal||{}).forEach(([id,x]) => { if (!portalVisible(x)) return; if (!/^\d{2}-\d{2}$/.test(String(x.cumple||""))) return; const k = String(x.tel||"").slice(-10) || String(x.cuenta||"") || String(x.nombre||"").toLowerCase();
     const prev = seen.get(k); if (!prev || (x.lista==="cumple" && prev[1].lista!=="cumple") || String(x.mes||"") > String(prev[1].mes||"")) seen.set(k, [id,x]); });
   return [...seen.values()]; }
 /* ¿El cumpleaños (MM-DD) cae en el periodo? semana = hoy a 6 días; mes / prox = mes actual / siguiente; "MM" = ese mes; año = todos */
@@ -1684,12 +1733,13 @@ function viewCumples(){ const PL = window.PortalListas; const telFmtP = t => t &
       <select class="i" id="cu-mes" style="width:auto;padding:4px 8px"><option value="">Otro mes…</option>${MES_NOM.slice(1).map((n,i) => { const v = String(i+1).padStart(2,"0"); return `<option value="${v}" ${per===v?"selected":""}>${n}</option>`; }).join("")}</select></div>
     <input class="i" id="cu-q" type="search" placeholder="🔍 Buscar por nombre, teléfono o cuenta" value="${esc(S.f.cuQ||"")}" style="margin-top:8px">
     <p class="note" style="margin-top:6px">Sale de la lista de cumpleaños del portal de Hy Cite (Customer Birthdays). El teléfono se toca para llamar. La cuenta, lo que debe y el crédito salen de Niveles de crédito cuando el número de cuenta coincide.</p>
-    ${leyendaEstados()}</div>
+    ${leyendaEstados()}
+    ${puedeQuitarLista()?`<p class="note">Quitar saca a quien recompró o está atrasado. Si se vuelve a subir el mismo Excel, no regresa.</p>`:""}</div>
     ${cuerpo}`; }
 function bindCumples(){
   document.querySelectorAll("[data-cuper]").forEach(b => b.onclick = () => { S.f.cuPer = b.dataset.cuper; render(); });
   const m = document.getElementById("cu-mes"); if (m) m.onchange = () => { if (m.value){ S.f.cuPer = m.value; render(); } };
   const q = document.getElementById("cu-q"); if (q) q.oninput = () => { S.f.cuQ = q.value; clearTimeout(S.cuT); S.cuT = setTimeout(() => { q.blur(); render(); setTimeout(() => { const n = document.getElementById("cu-q"); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 500); };
-  document.querySelectorAll("[data-pl]").forEach(b => b.onclick = (e) => { if (e.target.closest && e.target.closest("a")) return; openPortalCliente(b.dataset.pl); });
+  bindPortalItems();
   const f = document.getElementById("cu-file"); if (f) f.onchange = async () => { const x = f.files && f.files[0]; f.value = ""; if (x) importarPortal(x); };
 }

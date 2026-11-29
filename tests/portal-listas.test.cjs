@@ -104,6 +104,47 @@ test("el cruce usa la cuenta y solo el nombre si no hay dos iguales", () => {
   assert.equal(ambiguo.disponible, null);
 });
 
+test("el cumpleaños llama al trabajo o al celular si no hay casa", () => {
+  const aoa = [
+    ["CUSTOMER NAME", "CUSTOMER NO", "WORK PHONE", "CELL PHONE", "BIRTH DAY"],
+    ["Ana Ejemplo", "10000001", "619-555-0101", "619-555-0102", "November 6"]
+  ];
+  const out = P.parse("cumple", aoa);
+  assert.equal(out.rows[0].tel, "6195550101");
+  assert.equal(out.rows[0].tel2, "6195550102");
+  const soloTrabajo = P.cruzar({ cuenta: "9", nombre: "Nadie", tel: "", tel2: "6195550108", direccion: "" }, P.indiceCredito([]));
+  assert.equal(soloTrabajo.tel, "6195550108");
+});
+
+test("otro estado tiene color propio y sin dato no", () => {
+  assert.equal(P.tonoEstado("CA"), "ca");
+  assert.equal(P.tonoEstado("NY"), "ny");
+  assert.equal(P.tonoEstado("TX"), "otro");
+  assert.equal(P.tonoEstado(""), "");
+});
+
+test("una carga nueva no revive a quien ya se quitó", () => {
+  const base = { nombre: "Ana", tel: "6195550101", saldo: 0 };
+  const fresco = P.fusionarImport(null, base);
+  assert.equal(fresco.quitado, undefined);
+  assert.equal(P.fusionarImport({ quitado: false }, base).quitado, undefined);
+  const sigue = P.fusionarImport({ quitado: true, quitadoMotivo: "recomprado", quitadoPor: "bot1", quitadoAt: 5, nombre: "Viejo" }, base);
+  assert.equal(sigue.quitado, true);
+  assert.equal(sigue.quitadoMotivo, "recomprado");
+  assert.equal(sigue.quitadoPor, "bot1");
+  assert.equal(sigue.quitadoAt, 5);
+  assert.equal(sigue.nombre, "Ana");
+  assert.equal(sigue.tel, "6195550101");
+  assert.equal(P.estaQuitado(sigue), true);
+  assert.equal(P.estaQuitado({}), false);
+  assert.equal(P.fusionarImport({ quitado: true, quitadoMotivo: "inventado" }, base).quitadoMotivo, "otro");
+});
+
+test("la dirección abre Google Maps", () => {
+  assert.equal(P.mapaUrl("123 Main, San Diego, CA 92101"), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("123 Main, San Diego, CA 92101"));
+  assert.equal(P.mapaUrl(""), "");
+});
+
 test("el cumpleaños guarda la dirección si el Excel la trae", () => {
   const aoa = [
     ["CUSTOMER NAME", "CUSTOMER NO", "HOME PHONE", "CUSTOMER BALANCE", "BIRTH DAY", "ADDRESS", "CITY", "STATE", "ZIP"],
