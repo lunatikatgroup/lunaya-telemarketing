@@ -79,8 +79,8 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202611281835"></script>
-<script src="../transfer.js?v=202611281835"></script>
+<script src="logic.js?v=202611281929"></script>
+<script src="../transfer.js?v=202611281929"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
 if (window.top !== window.self) document.documentElement.classList.add("framed");
@@ -1063,7 +1063,9 @@ function vRecomp(){
     const tel = tel10(r.tel);
     const fono = tel.length===10 ? `<a href="tel:+1${esc(tel)}">${esc(telFmt(r.tel))}</a>` : (r.tel?esc(r.tel):"sin teléfono");
     const prox = r.prox ? ` · próxima ${esc(r.prox)}` : "";
-    return `<div class="item" data-reopen="${esc(id)}"><div style="flex:1"><div class="t">${esc(r.nombre)} <span class="tag tg-bad">Recomprado</span></div><div class="m">Cuenta ${esc(r.cuenta||id)} · ${fono} · ${esc(L.RES_RECOMPRA[r.resultado]||"Sin contactar")}${r.fecha?" · "+esc(r.fecha):""}${r.monto?" · "+money(r.monto):""}${r.saldo!=null?" · saldo "+money(r.saldo):""}${prox}</div>${r.responsable?`<div class="m">Responsable: ${esc(nameOf(r.responsable))}</div>`:""}</div></div>`;
+    const dir = String(r.direccion||"").trim();
+    const mapa = dir ? `<a class="linkish" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}">${esc(dir)}</a>` : "Sin dirección";
+    return `<div class="item" data-reopen="${esc(id)}"><div style="flex:1"><div class="t">${esc(r.nombre)} <span class="tag tg-bad">Recomprado</span></div><div class="m">Cuenta ${esc(r.cuenta||id)} · ${fono} · ${esc(L.RES_RECOMPRA[r.resultado]||"Sin contactar")}</div><div class="m">📍 ${mapa}</div><div class="m">Recompra ${r.fecha?esc(r.fecha):"sin fecha"} · monto ${money(r.monto||0)} · saldo ${money(r.saldo||0)}${prox}</div>${r.responsable?`<div class="m">Responsable: ${esc(nameOf(r.responsable))}</div>`:""}</div></div>`;
   };
   return `<div class="card"><h2>Clientes recomprados</h2>
     <p class="note" style="margin-top:-6px">Quien dejó de pagar, pasó a colecciones y el monto se tomó de la reserva de Katerine. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. Rocío, con la cuenta de bots, los carga desde Financiado por el distribuidor. La campaña es ofrecer un acuerdo de pago para que recuperen su crédito. Desde aquí no se manda ningún mensaje.</p>
@@ -1085,8 +1087,10 @@ function openRecomp(id, base){
       <label class="f">Nombre<input class="i" id="rc-nom" value="${esc(r.nombre||"")}" maxlength="120"></label>
       <label class="f">Número de cuenta<input class="i" id="rc-cu" value="${esc(r.cuenta||"")}" maxlength="40"></label>
       <label class="f">Teléfono<input class="i" id="rc-tel" value="${esc(r.tel||"")}" maxlength="30"></label>
-      <label class="f">Fecha del chargeback<input class="i" id="rc-fec" type="date" value="${esc(r.fecha||"")}"></label>
-      <label class="f">Monto<input class="i" id="rc-mon" type="number" min="0" step="0.01" value="${r.monto||""}"></label>
+      <label class="f" style="grid-column:1/-1">Dirección<input class="i" id="rc-dir" value="${esc(r.direccion||"")}" maxlength="300"></label>
+      ${String(r.direccion||"").trim()?`<p class="note" style="margin:0">📍 <a class="linkish" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(String(r.direccion).trim())}">Abrir en Google Maps</a>${tel10(r.tel).length===10?` · <a class="linkish" href="tel:+1${esc(tel10(r.tel))}">Llamar</a>`:""}</p>`:""}
+      <label class="f">Fecha de recompra<input class="i" id="rc-fec" type="date" value="${esc(r.fecha||"")}"></label>
+      <label class="f">Monto recomprado<input class="i" id="rc-mon" type="number" min="0" step="0.01" value="${r.monto||""}"></label>
       <label class="f">Saldo<input class="i" id="rc-sal" type="number" min="0" step="0.01" value="${r.saldo||""}"></label>
       <label class="f">Resultado<select class="i" id="rc-res">${optsR}</select></label>
       <label class="f">Próxima fecha de contacto<input class="i" id="rc-prox" type="date" value="${esc(r.prox||"")}"></label>
@@ -1103,7 +1107,7 @@ async function guardarRecomp(id){
   const nota = qv("rc-nota").trim();
   const notas = (prev && prev.notas ? prev.notas.slice() : []);
   if (nota) notas.push({ at: Date.now(), by: S.email, texto: nota });
-  const got = L.armarRecompra({ nombre: qv("rc-nom"), cuenta: qv("rc-cu"), tel: qv("rc-tel"), fecha: qv("rc-fec"), monto: qv("rc-mon"), saldo: qv("rc-sal"), fuente: (prev && prev.fuente) || (qv("rc-ccli") ? "cuenta" : "manual"), prox: qv("rc-prox"), responsable: qv("rc-resp"), resultado: qv("rc-res"), notas, ccliId: qv("rc-ccli") });
+  const got = L.armarRecompra({ nombre: qv("rc-nom"), cuenta: qv("rc-cu"), tel: qv("rc-tel"), direccion: qv("rc-dir"), fecha: qv("rc-fec"), monto: qv("rc-mon"), saldo: qv("rc-sal"), fuente: (prev && prev.fuente) || (qv("rc-ccli") ? "cuenta" : "manual"), prox: qv("rc-prox"), responsable: qv("rc-resp"), resultado: qv("rc-res"), notas, ccliId: qv("rc-ccli") });
   if (!got.ok) return toast(got.motivo);
   const ya = (S.recomp||{})[got.id] || prev;
   const data = Object.assign({}, got.row, { by: (ya && ya.by) || S.email, createdAt: (ya && ya.createdAt) || Date.now(), updatedAt: Date.now() });
@@ -1140,7 +1144,7 @@ function bind(){
   const rea = $("#re-add"); if (rea) rea.onclick = () => openRecomp("");
   all("[data-reres]", b => b.onclick = () => { S.f.reRes = b.dataset.reres; render(); });
   all("[data-reopen]", b => b.onclick = ev => { if (ev.target.closest("a")) return; openRecomp(b.dataset.reopen); });
-  all("[data-readd]", b => b.onclick = () => { const c = S.cli[b.dataset.readd]; if (!c) return; openRecomp("", { nombre: nombreDe(c)||c.nombre||"", cuenta: c.cuenta||"", tel: c.tel||"", saldo: c.saldo||0, monto: c.vencido||c.saldo||0, ccliId: b.dataset.readd, fuente: "cuenta", resultado: "sin_contactar" }); });
+  all("[data-readd]", b => b.onclick = () => { const c = S.cli[b.dataset.readd]; if (!c) return; openRecomp("", { nombre: nombreDe(c)||c.nombre||"", cuenta: c.cuenta||"", tel: c.tel||"", direccion: c.direccion||"", saldo: c.saldo||0, monto: c.vencido||c.saldo||0, ccliId: b.dataset.readd, fuente: "cuenta", resultado: "sin_contactar" }); });
   const im = $("#imp"); if (im) im.onclick = () => openImport("clientes");
   const ip = $("#imp-portal"); if (ip) ip.onclick = openPortal;
   const ao = $("#add-ord"); if (ao) ao.onclick = () => openOrden(null);

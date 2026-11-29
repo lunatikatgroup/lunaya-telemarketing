@@ -445,6 +445,7 @@
         monto: dinero(p.monto),
         saldo: dinero(p.saldo),
         fuente: String(p.fuente || "manual").replace(/\s+/g, " ").trim().slice(0, 80) || "manual",
+        direccion: String(p.direccion || "").replace(/\s+/g, " ").trim().slice(0, 300),
         prox: diaIso(p.prox),
         responsable: String(p.responsable || "").trim().toLowerCase().slice(0, 80),
         resultado: resultado,
