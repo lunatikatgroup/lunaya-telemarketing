@@ -79,8 +79,8 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202611281835"></script>
-<script src="../transfer.js?v=202611281835"></script>
+<script src="logic.js?v=202611291323"></script>
+<script src="../transfer.js?v=202611291323"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
 if (window.top !== window.self) document.documentElement.classList.add("framed");
@@ -260,7 +260,7 @@ function enBucket(c,g){ return c.etapa!=="cerrado" && bucketOf(c)===g; }
 const countB = g => Object.values(S.cli).filter(c => enBucket(c,g) && (!S.f.mios || esMio(c))).length;
 function tabCount(k){
   if (k==="g30"||k==="g60"||k==="g90") return countB(k);
-  if (k==="rmes") return recMes(0).filter(x => !x.ya).length;
+  if (k==="rmes") return recMes(0).length;
   if (k==="recomp") return Object.values(S.recomp||{}).filter(r => L.pendienteRecompra(r)).length;
   if (k==="post") return Object.keys(S.post).length;
   if (k==="hoy"){ let n = Object.values(S.agenda||{}).filter(a => a.estado!=="hecho" && esRechazo(a)).length + revisiones().filter(r => r.atr || r.fecha===today()).length; Object.values(S.cli).forEach(c => { if (!esMio(c)) return; if (pagaHoy(c)) n++; if (c.etapa!=="cerrado" && ((c.prox && c.prox < finDia()) || (c.promesa?.fecha && !c.promesa.ok && c.promesa.fecha <= today()))) n++; }); return n; }
@@ -278,16 +278,16 @@ function render(){
   if (!canEnter()){ tabs.hidden = true; $("#title").textContent = "Sin acceso"; $("#subtitle").textContent = "";
     m.innerHTML = `<div class="card"><h2>Todavía no tienes acceso</h2><p>Pídele a Katerine que te agregue al equipo de cobranza con este correo:</p><p><b>${esc(S.email)}</b></p><button class="btn ghost small" id="out">Salir</button></div>`; $("#out").onclick = () => S.auth.signOut(); return; }
   const tops = MENU.filter(([k]) => k!=="ajustes" || isOwner());
-  if (!tops.some(t => t[0]===S.view)) S.view = "g30";
+  if (!tops.some(t => t[0]===S.view) && S.view!=="reserva") S.view = "g30";
   tabs.hidden = false;
   tabs.innerHTML = tops.map(([k,l,c]) => { const n = tabCount(k); return `<button type="button" data-go="${k}" class="${S.view===k?"on":""}" style="--c:${c}" aria-current="${S.view===k?"true":"false"}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]||""}</svg><span>${l}</span>${n==null?"":`<small>${n}</small>`}</button>`; }).join("");
   tabs.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { S.view = b.dataset.go; render(); scrollTo(0,0); });
-  const T = {g30:["0-30 días","De 1 a 30 días de atraso. Al día (0) se ve en verde, en la búsqueda."], g60:["31-60 días","Cuentas con 31 a 60 días de atraso."], g90:["61+","61 días o más. Recompra."], rmes:["Recompra del mes","Clientes que cruzan a recompra este mes: caerles encima desde el principio de mes."], recomp:["Clientes recomprados","Quien dejó de pagar y el monto salió de la reserva. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. La cuenta de bots los carga. Desde aquí no se manda ningún mensaje."], post:["Postventa","Entregas, rastreo y pago programado."], agenda:["Agenda","Llamadas, visitas y la revisión del pago automático."], pagos:["Pagos y actividad","Llamadas del equipo, promesas y pagos anotados."], hoy:["Hola, "+first(nameOf(S.email)),"Pagos automáticos de hoy y ventas nuevas."], ajustes:["Equipo","Quién cobra y quién puede ver las tarjetas."]};
+  const T = {g30:["0-30 días","De 1 a 30 días de atraso. Al día (0) se ve en verde, en la búsqueda."], g60:["31-60 días","Cuentas con 31 a 60 días de atraso."], g90:["61+","61 días o más. Recompra."], rmes:["Recompra del mes","Quien cruza el límite este mes, y quien tiene carta de charge back en este mes. La carta no los pasa a Recomprados."], recomp:["Clientes recomprados","Quien dejó de pagar y el monto salió de la reserva. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. La cuenta de bots los carga. Desde aquí no se manda ningún mensaje."], post:["Postventa","Entregas, rastreo y pago programado."], agenda:["Agenda","Llamadas, visitas y la revisión del pago automático."], pagos:["Pagos y actividad","Llamadas del equipo, promesas y pagos anotados."], hoy:["Hola, "+first(nameOf(S.email)),"Pagos automáticos de hoy y ventas nuevas."], ajustes:["Equipo","Quién cobra y quién puede ver las tarjetas."], reserva:["Reserva requerida","Qué bajaría la reserva, con la fórmula del manual y lo que espera Katerine."]};
   const tit = T[S.view] || ["Cobranza",""]; $("#title").textContent = tit[0]; $("#subtitle").textContent = tit[1];
   if (!S.loaded){ m.innerHTML = `<div class="card empty">Cargando clientes…</div>`; return; }
   if (S.loadErr){ m.innerHTML = `<div class="card"><h2>Falta un paso</h2><p class="note">Pega las reglas nuevas de Firebase (Firestore → Reglas → Publicar) y vuelve a abrir esta página. No se publican solas.</p></div>`; return; }
   const extra = S.extraErr ? `<div class="banner warn">Parte de Cobranza nueva todavía no se puede leer. Katerine tiene que pegar las reglas nuevas en Firebase.</div>` : "";
-  m.innerHTML = extra + ({g30:vBucket, g60:vBucket, g90:vBucket, post:vPost, agenda:vAgenda, pagos:vPagos, rmes:vRecMes, recomp:vRecomp, hoy:vHoy, ajustes:vAjustes})[S.view]();
+  m.innerHTML = extra + ({g30:vBucket, g60:vBucket, g90:vBucket, post:vPost, agenda:vAgenda, pagos:vPagos, rmes:vRecMes, recomp:vRecomp, hoy:vHoy, ajustes:vAjustes, reserva:vReserva})[S.view]();
   bind(); completarDesdeVenta();
   if (S.open && S.cli[S.open] && !document.querySelector(".modal input:focus, .modal textarea:focus, .modal select:focus")) { /* la ficha se reabre al guardar, no en cada snapshot */ }
 }
@@ -314,6 +314,7 @@ function cItem(id, c, extra){
   const fono = tel10(c.tel).length===10 ? `<button type="button" class="linkish" data-phone="${esc(id)}">${esc(telFmt(c.tel))}</button>` : "";
   const vend = vendTxt(c);
   return `<div class="item ${linea(c)}" data-c="${esc(id)}"><div style="flex:1;min-width:0"><div class="t">${esc(nombreDe(c)||"Sin nombre")}</div>${fono?`<div style="margin-top:2px">${fono}</div>`:""}<div class="m">${sub}</div>${vend?`<div class="m">${esc(vend)}</div>`:""}<div class="m">${calls} llamada${calls===1?"":"s"} · último contacto ${ult?fmtWhen(ult):"nunca"}</div><div style="margin-top:4px">${tags} ${link}</div>
+    ${refsHtml(c)}
     ${L.esSkip(c)?`<div class="banner bad" style="margin-top:8px">${esc(SKIP_TXT)}${c.skipNota?" "+esc(c.skipNota):""}</div>`:""}
     ${extra||""}</div></div>`;
 }
@@ -330,33 +331,47 @@ function vBucket(){
     <div class="card"><h2>${GRUPOS[g]} <span class="note">${Lst.length}</span></h2>${Lst.length?`<div class="list">${Lst.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">No hay cuentas en este grupo con ese filtro.</div>`}</div>
     ${otros.length?`<div class="card"><h2>También coincide <span class="note">${otros.length}</span></h2><div class="list">${otros.map(([id,c]) => cItem(id,c)).join("")}</div></div>`:""}`;
 }
-/* ===== Recompra del mes: quién cruza el límite (61, 90 o 120 días) dentro de este mes o el próximo =====
-   Los días de atraso se cuentan desde la última vez que se cargó la lista del portal (o se editó el atraso). */
+/* ===== Recompra del mes =====
+   Entra quien cruza el límite (61, 90 o 120 días) en ese mes, aunque ya lo haya cruzado,
+   y quien tiene carta de charge back en ese mes. La carta no los pasa a Recomprados.
+   El mosaico cuenta a todos los de la lista de ese mes, Por salvar y Ya cruzaron juntos. */
 const umbral = () => { try { return +localStorage.getItem("cob-umbral") || 61; } catch { return 61; } };
-const diasDesde = ms => ms ? Math.max(0, Math.floor((Date.now() - ms) / 864e5)) : 0;
-const atrasoHoy = c => (+c.atraso||0) > 0 ? (+c.atraso||0) + diasDesde(c.atrasoAt || c.updatedAt) : 0;
-function recMes(off){ const T = umbral(); const ym0 = addMonths(today().slice(0,8)+"01", off).slice(0,7); const out = [];
-  Object.entries(S.cli).forEach(([id,c]) => { if (c.etapa==="cerrado" || c.etapa==="postventa") return; const a0 = +c.atraso||0; if (a0 <= 0) return;
-    const hoyD = atrasoHoy(c); const fecha = addDays(today(), T - hoyD); if (fecha.slice(0,7) !== ym0) return;
-    out.push({id, c, fecha, dias:hoyD, falta:T - hoyD, ya: hoyD >= T}); });
-  return out.sort((a,b) => a.fecha.localeCompare(b.fecha)); }
+function recMes(off){
+  const hoy = today();
+  const ym0 = addMonths(hoy.slice(0,8)+"01", off).slice(0,7);
+  return L.recompraDelMes(Object.entries(S.cli).map(([id,c]) => ({id, c})), { hoy, umbral: umbral(), ym: ym0, ahora: Date.now() });
+}
+function telLink(tel){
+  const d = tel10(tel);
+  return d.length===10 ? `<a class="linkish" href="tel:+1${esc(d)}">${esc(telFmt(tel))}</a>` : (tel ? esc(telFmt(tel)) : "");
+}
+function refsHtml(c){
+  const refs = L.armarReferencias(c && c.referencias);
+  if (!refs.length) return `<div class="m" style="margin-top:6px"><b>Referencias para llamar:</b> ninguna cargada</div>`;
+  return `<div class="banner blue" style="margin-top:8px"><b>Referencias para llamar</b>${refs.map(r => `<div style="margin-top:4px"><b>${esc(r.nombre)}</b> · ${telLink(r.tel)}</div>`).join("")}</div>`;
+}
 function vRecMes(){ const off = S.rmOff||0; const T = umbral(); const L0 = recMes(off).filter(x => pasaFiltro(x.id, x.c));
   const mesTxt = fmtMes(addMonths(today().slice(0,8)+"01", off));
   const upd = L0.filter(x => L.esUpdate(x.c)), sk = L0.filter(x => L.esSkip(x.c)), pend = L0.filter(x => !x.ya);
+  const tot = L.sumaRecompra(L0);
   const fila = x => { const c = x.c; const pr = c.promesa?.fecha && !c.promesa.ok; const ult = ultimoDe(x.id, c);
     const est = [L.esUpdate(c) ? `<span class="tag tg-blue">Califica update${c.updateMonto?" · "+money(c.updateMonto):""}${L.updateAprobado(c)?" · aprobado":""}</span>` : `<span class="tag tg-mute">Sin update</span>`,
       L.esSkip(c) ? `<span class="tag tg-bad">SKIP${c.skipLlamo?" · ya llamó":""}</span>` : "", pr ? `<span class="tag tg-yellow">Promesa ${esc(String(c.promesa.fecha).slice(5))}${c.promesa.monto?" · "+money(c.promesa.monto):""}</span>` : ""].join(" ");
-    const cuando = x.ya ? `<b style="color:#b91c1c">Ya pasó el ${fmtCorta(x.fecha)}</b>` : `<b style="color:${x.falta<=7?"#b91c1c":x.falta<=15?"#b45309":"#166534"}">${fmtCorta(x.fecha)}</b> · faltan ${x.falta} día(s)`;
-    return `<div class="item normal" style="cursor:default;display:block;border-left:6px solid ${x.ya?"#7f1d1d":x.falta<=7?"#b91c1c":x.falta<=15?"#d97706":"#16a34a"}"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><div class="t"><button type="button" class="linkish" data-open="${esc(x.id)}">${esc(nombreDe(c)||"Cliente")}</button>${c.cuenta?` <span class="note">Cta ${esc(c.cuenta)}</span>`:""}</div>
-      <div class="m">${cuando} · hoy ~${x.dias} días · vencido ${money(vencidoDe(c))}${mensualDe(c)?" · mensual "+money(mensualDe(c)):""}</div>
+    const cuando = x.carta ? `<b style="color:#b91c1c">Carta de charge back ${fmtCorta(x.carta)}</b>` : (x.ya ? `<b style="color:#b91c1c">Ya pasó el ${fmtCorta(x.fecha)}</b>` : `<b style="color:${x.falta<=7?"#b91c1c":x.falta<=15?"#b45309":"#166534"}">${fmtCorta(x.fecha)}</b> · faltan ${x.falta} día(s)`);
+    const fono = telLink(c.tel);
+    return `<div class="item normal" data-c="${esc(x.id)}" style="display:block;border-left:6px solid ${x.ya?"#7f1d1d":x.falta<=7?"#b91c1c":x.falta<=15?"#d97706":"#16a34a"}"><div style="flex:1;min-width:0"><div class="t">${esc(nombreDe(c)||"Cliente")}${c.cuenta?` <span class="note">Cta ${esc(c.cuenta)}</span>`:""}</div>
+      ${fono?`<div style="margin-top:2px">${fono}</div>`:""}
+      <div class="m">${cuando} · hoy ~${x.dias} días · vencido ${money(vencidoDe(c))} · saldo ${money(+c.saldo||0)}${mensualDe(c)?" · mensual "+money(mensualDe(c)):""}</div>
       <div style="margin-top:4px">${est}</div>
-      <div class="m" style="margin-top:4px">${encargada(c)?"La lleva "+esc(first(nameOf(encargada(c))))+" · ":""}${ult?"Último contacto "+esc(fmtCorta(new Date(ult).toISOString().slice(0,10))):"<b>Sin contacto todavía</b>"}</div></div>
-      <button class="btn small" data-open="${esc(x.id)}">Abrir</button></div></div>`; };
+      <div class="m" style="margin-top:4px">${encargada(c)?"La lleva "+esc(first(nameOf(encargada(c))))+" · ":""}${ult?"Último contacto "+esc(fmtCorta(new Date(ult).toISOString().slice(0,10))):"<b>Sin contacto todavía</b>"}</div>
+      ${refsHtml(c)}</div></div>`; };
   return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="chips"><button class="chip ${off===0?"on":""}" data-rmo="0">Este mes</button><button class="chip ${off===1?"on":""}" data-rmo="1">Próximo mes</button></div>
       <label class="note" style="display:flex;gap:6px;align-items:center">Pasa a recompra a los <select class="i" id="rm-u" style="width:auto;padding:4px 8px">${[61,90,120].map(n => `<option ${n===T?"selected":""}>${n}</option>`).join("")}</select> días</label></div>
-    <p class="note">Clientes que llegan a ${T} días de atraso en <b>${esc(mesTxt)}</b>, ordenados por fecha. Los días se calculan desde la última lista del portal: carga la lista nueva al principio de mes para que las fechas salgan exactas.</p>
-    <div class="tiles" style="margin-top:8px"><div class="tile"><b>${L0.length}</b><span>Clientes</span></div><div class="tile"><b>${money(L0.reduce((t,x) => t+vencidoDe(x.c), 0))}</b><span>Vencido</span></div><div class="tile"><b>${upd.length}</b><span>Califican update</span></div><div class="tile"><b>${sk.length}</b><span>En skip</span></div></div></div>
-    <div class="card"><h2>🔥 Por salvar <span class="note">${pend.length}</span></h2>${pend.length?`<div class="list">${pend.map(fila).join("")}</div>`:`<div class="empty">Nadie más cruza en ${esc(mesTxt)}.</div>`}</div>
+    <p class="note">En <b>${esc(mesTxt)}</b> entran dos grupos, sin sacarlos de su cartera: quien llega a ${T} días en este mes (también si ya cruzó) y quien tiene carta de charge back con fecha en este mes. La carta no los pasa a Recomprados. Siguen en el grupo que marque el atraso, por ejemplo 31+ o 61+. A Recomprados se pasan el día 1, y solo si ese día Hy Cite ya dice Financiado por el distribuidor.</p>
+    <p class="note">El mosaico cuenta a <b>todos</b> los de esta lista: Por salvar y Ya cruzaron. Si Por salvar dice 0 y aquí hay clientes, están en Ya cruzaron. El saldo es lo que iría a recompra.</p>
+    <div class="tiles" style="margin-top:8px"><div class="tile"><b>${tot.n}</b><span>Clientes</span></div><div class="tile"><b>${money(tot.vencido)}</b><span>Vencido</span></div><div class="tile"><b>${money(tot.saldo)}</b><span>Saldo a recompra</span></div><div class="tile"><b>${upd.length}</b><span>Califican update</span></div><div class="tile"><b>${sk.length}</b><span>En skip</span></div></div>
+    <button type="button" class="btn ghost" data-goreserva style="margin-top:10px">Ver cómo bajar la reserva requerida</button></div>
+    <div class="card"><h2>🔥 Por salvar <span class="note">${pend.length}</span></h2>${pend.length?`<div class="list">${pend.map(fila).join("")}</div>`:`<div class="empty">${L0.length?`Nadie pendiente por salvar en ${esc(mesTxt)}. Los demás están en Ya cruzaron, y el mosaico los cuenta.`:`Nadie en ${esc(mesTxt)}.`}</div>`}</div>
     ${L0.length>pend.length?`<div class="card"><h2>Ya cruzaron este mes <span class="note">${L0.length-pend.length}</span></h2><div class="list">${L0.filter(x => x.ya).map(fila).join("")}</div></div>`:""}`; }
 const fmtCorta = d => { try { return new Date(d+"T12:00:00").toLocaleDateString("es-US",{weekday:"short", day:"numeric", month:"short"}); } catch { return d; } };
 const fmtMes = d => { try { return new Date(d.slice(0,7)+"-15T12:00:00").toLocaleDateString("es-US",{month:"long", year:"numeric"}); } catch { return d; } };
@@ -378,7 +393,8 @@ function vHoy(){
   let h = `<div class="card"><div class="tiles"><div class="tile"><b>${pagos.length}</b><span>Pagos automáticos hoy</span></div><div class="tile"><b>${llamar.length}</b><span>Para llamar hoy</span></div><div class="tile"><b>${mine.filter(([,c]) => c.etapa==="postventa").length}</b><span>En postventa vieja</span></div></div></div>`;
   h += `<div class="card"><h2>Pagos automáticos de hoy</h2><p class="note" style="margin-top:-6px">Revisa en el portal si el pago pasó.</p>${pagos.length?`<div class="list">${pagos.map(([id,c]) => cItem(id,c,`<div class="row" style="margin-top:8px"><button class="btn small" data-rv="${esc(id)}|paso">Pasó</button><button class="btn small danger" data-rv="${esc(id)}|no">No pasó</button></div>`)).join("")}</div>`:`<div class="empty">Nadie tiene pago automático hoy, o ya se revisaron.</div>`}</div>`;
   h += `<div class="card"><h2>Llamar hoy</h2>${llamar.length?`<div class="list">${llamar.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">No hay llamadas pendientes para hoy.</div>`}</div>`;
-  { const rm = recMes(0).filter(x => !x.ya); if (rm.length) h = `<button type="button" class="card" data-gorm="1" style="display:block;width:100%;text-align:left;border:2px solid #b91c1c;background:#fef2f2;cursor:pointer"><b style="color:#b91c1c">🔥 ${rm.length} cliente(s) pasan a recompra este mes</b><div class="note">${money(rm.reduce((t,x) => t+vencidoDe(x.c), 0))} vencido. Toca para verlos y salvarlos a tiempo.</div></button>` + h; }
+  h = `<button type="button" class="card" data-goreserva style="display:block;width:100%;text-align:left;cursor:pointer"><b>Reserva requerida</b><div class="note">Fórmula del manual y los pasos para bajarla. La cifra del 29 nov 2026 queda marcada como ejemplo de ese reporte.</div></button>` + h;
+  { const rm = recMes(0); const tot = L.sumaRecompra(rm); if (rm.length) h = `<button type="button" class="card" data-gorm="1" style="display:block;width:100%;text-align:left;border:2px solid #b91c1c;background:#fef2f2;cursor:pointer"><b style="color:#b91c1c">🔥 ${rm.length} cliente(s) en la recompra de este mes</b><div class="note">${money(tot.vencido)} vencido · ${money(tot.saldo)} de saldo, que es lo que iría a recompra. El número incluye a quienes ya cruzaron y a quienes tienen carta de charge back este mes.</div></button>` + h; }
   h = rechazosCard() + h;
   if (isOwner()) h += ventasCard(nv);
   return h;
@@ -490,6 +506,21 @@ function vAjustes(){
     </div>`;
 }
 
+function refRow(nombre, tel){
+  return `<div class="row ref-row" style="margin-top:6px"><input class="i" data-refn value="${esc(nombre||"")}" placeholder="Nombre" maxlength="80"><input class="i" data-reft value="${esc(tel||"")}" placeholder="Teléfono" inputmode="tel" maxlength="20"></div>`;
+}
+function refsEditor(c){
+  const refs = L.armarReferencias(c && c.referencias);
+  const links = refs.map(r => `<div style="margin-top:4px"><b>${esc(r.nombre)}</b> · ${telLink(r.tel)}</div>`).join("");
+  return `<div class="banner blue"><div class="t">Referencias para llamar</div>
+    <p class="note" style="margin:4px 0 0">Nombre y teléfono que el colector escribió en Hy Cite, en Servicio al cliente. Se toca el número para llamar. No se inventan: si no están cargadas, aquí queda vacío.</p>
+    ${links}
+    <div id="ref-rows">${refs.map(r => refRow(r.nombre, telFmt(r.tel))).join("")}</div>
+    <button type="button" class="btn small ghost" id="ref-add" style="margin-top:8px">＋ Agregar referencia</button></div>`;
+}
+function refsDesdeForm(){
+  return L.armarReferencias(Array.from(document.querySelectorAll("#modal .ref-row")).map(row => ({ nombre: (row.querySelector("[data-refn]")||{}).value || "", tel: (row.querySelector("[data-reft]")||{}).value || "" })));
+}
 function openCli(id){
   const c = S.cli[id]; if (!c) return; S.open = id; const t = tono(id,c); const skip = L.esSkip(c);
   const acts = (S.acts[id]||[]).slice().sort((a,b) => (b.at||0)-(a.at||0));
@@ -504,6 +535,7 @@ function openCli(id){
     ${L.esUpdate(c)?`<div class="banner blue">UPDATE. Va ${c.pagosAtras||"varios"} pagos atrás. Hy Cite puede ofrecerle pagar ${money(c.updateMonto)} para ponerse al día. El cliente tiene que aprobarlo por llamada o correo. ${L.updateAprobado(c)?"Aprobado"+ (c.updateFecha?" el "+esc(c.updateFecha):"")+".":"Todavía no lo aprueba."} ${c.updateNotas?esc(c.updateNotas):""}</div>`:""}
     <div class="row">${fono}</div>
     <div>${mapsHtml(c)}</div>
+    ${refsEditor(c)}
     <label class="f">Notas<textarea class="i" id="e-notas">${esc(c.notasHy||"")}</textarea></label>
     <div class="eyebrow">Cuenta</div>
     <div class="grid2">
@@ -518,6 +550,9 @@ function openCli(id){
       <label class="f">Saldo<input class="i" type="number" min="0" step="0.01" id="e-saldo" value="${c.saldo??""}"></label>
       <label class="f">Monto vencido<input class="i" type="number" min="0" step="0.01" id="e-vencido" value="${c.vencido??(c.saldo||"")}"></label>
       <label class="f">Pago mensual<input class="i" type="number" min="0" step="0.01" id="e-mensual" value="${mensualDe(c)||""}"></label>
+      <label class="f" style="grid-column:1/-1">Fecha de la carta de charge back<input class="i" type="date" id="e-carta" value="${esc(L.fechaChargeBackDe(c)||"")}"><span class="note">La mete en Recompra del mes de esa fecha. No la pasa a Recomprados: sigue en la cartera del atraso. A Recomprados se pasa el día 1, y solo si ese día Hy Cite ya dice Financiado por el distribuidor.${String(c.cuenta||"").replace(/\D/g,"")==="29062995" && !String(c.fechaChargeBack||c.chargeBack||c.charge_back||"").trim()?" En la cuenta 29062995, mientras no haya fecha guardada, se usa el 29 nov 2026.":""}</span></label>
+      <label class="f">Nivel Hy Cite<input class="i" type="number" min="1" max="9" id="e-nivel" value="${c.nivel||""}" placeholder="1 a 9"></label>
+      <label class="f">Pagos contados<input class="i" type="number" min="0" id="e-pagos" value="${c.pagos??""}"></label>
       <label class="f">Días de atraso<input class="i" type="number" min="0" id="e-atraso" value="${c.atraso||0}"></label>
       <label class="f">Pagos atrás<input class="i" type="number" min="0" id="e-npagos" value="${c.pagosAtras||0}"></label>
       <label class="f">Próximo vencimiento<input class="i" type="date" id="e-prox" value="${esc(c.proxVence||"")}"></label>
@@ -572,6 +607,7 @@ function tarjetaHtml(id,c,cards){
 function bindCli(id){
   const c = S.cli[id]||{}; const ref = S.db.doc("ccli/"+id);
   document.querySelectorAll(".modal label.chip input").forEach(i => i.onchange = () => i.parentElement.classList.toggle("on", i.checked));
+  const addRef = document.getElementById("ref-add"); if (addRef) addRef.onclick = () => { const box = document.getElementById("ref-rows"); if (box) box.insertAdjacentHTML("beforeend", refRow("", "")); };
   let tipo = "llamada", resultado = "";
   document.querySelectorAll("[data-tipo]").forEach(b => b.onclick = () => { tipo = b.dataset.tipo; document.querySelectorAll("[data-tipo]").forEach(z => z.classList.toggle("on", z===b)); });
   document.querySelectorAll("[data-out]").forEach(b => b.onclick = () => { resultado = b.dataset.out; document.querySelectorAll("[data-out]").forEach(z => z.classList.toggle("on", z===b)); });
@@ -582,6 +618,9 @@ function bindCli(id){
     const llamo = !!document.getElementById("e-skipl").checked;
     const up = touch({nombre:qv("e-nombre").trim().slice(0,120), cuenta:qv("e-cuenta").trim().slice(0,40), tel:qv("e-tel").trim().slice(0,40), email:qv("e-email").trim().slice(0,120), direccion:qv("e-dir").trim().slice(0,300), ciudad:qv("e-ciudad").trim().slice(0,80), producto:qv("e-prod").trim().slice(0,160), pedido:qv("e-pedido").trim().slice(0,40),
       saldo:+qv("e-saldo")||0, vencido:+qv("e-vencido")||0, mensual:+qv("e-mensual")||0, atraso, pagosAtras:Math.max(0,+qv("e-npagos")||0), proxVence:qv("e-prox"), notasHy:qv("e-notas").slice(0,4000),
+      fechaChargeBack:qv("e-carta"), referencias:refsDesdeForm(),
+      nivel: (() => { const n = Math.round(+qv("e-nivel")); return qv("e-nivel").trim() && n>=1 && n<=9 ? n : firebase.firestore.FieldValue.delete(); })(),
+      pagos: qv("e-pagos").trim()==="" ? firebase.firestore.FieldValue.delete() : Math.max(0, Math.round(+qv("e-pagos")||0)),
       skip, skipNota:qv("e-skipn").slice(0,500), skipLlamo:llamo, skipLlamoFecha:llamo?(qv("e-skiplf")||today()):"", updateOn:!!document.getElementById("e-upd").checked, updateMonto:+qv("e-updm")||0, updateNotas:qv("e-updn").slice(0,500), updateAprobado:qv("e-upda")==="si", updateFecha:qv("e-updf"),
       carolina:!!document.getElementById("e-car").checked, carolinaFecha:qv("e-carf"), carolinaNota:qv("e-carn").slice(0,500), carolinaAt: document.getElementById("e-car").checked ? (c.carolinaAt||Date.now()) : 0,
       beneficio:!!document.getElementById("e-be").checked, soloKat:!!document.getElementById("e-sk").checked, asignada:qv("e-as")});
@@ -1041,15 +1080,52 @@ async function resolverRev(autopagoId, fecha, resultado){ const a = S.autos[auto
     } else { if (a.clientId) await logAct(a.clientId, {tipo:"nota", resultado:"pago", mensaje:"Revisión del pago automático: procesado"}); toast("Marcado como procesado"); }
   } catch(e){ err(e); }
 }
+function vReserva(){
+  const ev = L.evaluarReserva(Object.values(S.cli||{}));
+  const ej = ev.ejemplo;
+  const pct = Object.entries(ev.pct).map(([n,p]) => `<tr><td>Nivel ${n}</td><td class="n">${Math.round(p*100)}%</td></tr>`).join("");
+  const venta = ev.venta.length ? `<div class="list">${ev.venta.map(v => {
+    const frena = [v.pasado ? "Está atrasada: así no califica para compra adicional." : "", v.enUpdate ? "Está en update: así no califica para compra adicional." : ""].filter(Boolean).join(" ");
+    const pagos = v.pagos==null ? "Aquí no está el número de pagos." : `Tiene ${v.pagos} pagos cargados.`;
+    return `<div class="item normal" style="cursor:default"><div><div class="t">${esc(v.nombre||"Cliente")} <span class="note">Cta ${esc(v.cuenta||"—")} · nivel ${v.nivel}</span></div><div class="m">Saldo ${money(v.saldo)}. Al ${Math.round(v.pctHoy*100)}% eso da ${money(v.requeridoHoy)}. Si todo el saldo pasara a nivel 3, como espera Katerine, daría ${money(v.requeridoSiTodoElSaldoPasaA3)}: ${money(v.bajaSiTodoElSaldoPasaA3)} menos. ${pagos} El manual no confirma que el saldo anterior baje de nivel.</div>${frena?`<div class="m">${esc(frena)}</div>`:""}</div></div>`;
+  }).join("")}</div>` : `<p class="note">En Cobranza no hay cuentas con nivel 8 o 9. Cuando el nivel esté en la cuenta, salen aquí.</p>`;
+  const ups = ev.updates.length ? `<div class="list">${ev.updates.map(u => {
+    const nom = `${esc(u.nombre||"Cliente")} <span class="note">Cta ${esc(u.cuenta||"—")}</span>`;
+    if (u.banda==="61+" && u.faltaNivel) return `<div class="item normal" style="cursor:default"><div><div class="t">${nom}</div><div class="m">Está en 61+. Su saldo ${money(u.saldo)} cuenta al 100% (${money(u.requeridoHoy)}). Falta el nivel para calcular a qué porcentaje vuelve si acepta el update.</div></div></div>`;
+    if (u.banda==="61+") return `<div class="item normal" style="cursor:default"><div><div class="t">${nom} · nivel ${u.nivel}</div><div class="m">Está en 61+. Hoy ${money(u.requeridoHoy)} al 100%. Si acepta el update y queda bajo 61 días, vuelve al ${Math.round(ev.pct[u.nivel]*100)}% de su nivel: ${money(u.requeridoDespues)}. En esta cuenta la fórmula baja ${money(u.baja)}. El nivel se queda igual.</div></div></div>`;
+    return `<div class="item normal" style="cursor:default"><div><div class="t">${nom}${u.nivel?` · nivel ${u.nivel}`:""}</div><div class="m">Está en 31-60. Ya cuenta al porcentaje de su nivel${u.faltaNivel?". Aquí falta el nivel.":u.requeridoHoy!=null?` (${money(u.requeridoHoy)}).`:""} El update la saca de 31+. El 100% de los 61+ no le toca.</div></div></div>`;
+  }).join("")}</div>` : `<p class="note">Nadie marcado como update con 31 días o más. Cuando se marque, aquí se ve el efecto en la fórmula.</p>`;
+  const vivo = ev.cuentas ? `<p>Con las cuentas de Cobranza la suma parcial da <b>${money(ev.requerido)}</b>, sobre ${money(ev.saldoContado)} de saldo que tiene nivel o que está en 61+. De eso, 61+ suma ${money(ev.req61)}. ${ev.sinNivel?`Quedan ${ev.sinNivel} cuentas sin nivel, con ${money(ev.saldoSinNivel)} de saldo, fuera de la suma.`:"Las cuentas abiertas tienen nivel, o están en 61+."}</p><p class="note">En una cuenta con 61 días o más, esta suma usa todo el saldo al 100%. El manual aparta solo la parte del saldo que ya cumplió 61 días. La suma puede quedar más alta que Hy Cite. No es el Required del reporte.</p>` : `<p>Cobranza todavía no tiene cuentas para armar la suma.</p>`;
+  return `<div class="card"><button type="button" class="btn ghost small" data-back="rmes">← Recompra del mes</button>
+    <h2 style="margin-top:10px">Reserva requerida</h2>
+    <p>La reserva requerida es el saldo de cada nivel por el mínimo de ese nivel. El saldo con 61 días o más sale del nivel y cuenta al 100%. El de 31 a 60 días se queda en el porcentaje de su nivel. El cargo de reserva que se retiene en una orden nueva no es reserva requerida.</p>
+    <p class="note">Financial Services Manual, edición 5, noviembre 2026, página 64, y el memo del 3 de septiembre de 2026.</p>
+    <div class="tbl"><table><tr><th>Nivel</th><th class="n">Mínimo</th></tr>${pct}<tr><td>61 días o más</td><td class="n">100%</td></tr></table></div></div>
+    <div class="card"><h2>Reporte del 29 nov 2026</h2>
+    <div class="banner warn"><b>Ejemplo de ese reporte. No es la cifra viva de la app.</b><div style="margin-top:6px">${esc(ej.fuente)}. Date Reported 29 nov 2026. Periodo ${esc(ej.periodo)}. Reserve ${money(ej.reserve)}. Required ${money(ej.required)}. Falta ${money(ej.short)}. De la requerida, 61+ son ${money(ej.requerido61)}.</div></div>
+    <p class="note">Esas cifras no están cargadas en Cobranza. La suma de abajo sale de las cuentas de aquí, y solo donde hay nivel o 61 días o más.</p>
+    ${vivo}</div>
+    <div class="card"><h2>A. Venta adicional a nivel 8 o 9</h2>
+    <p><b>Lo que espera Katerine.</b> Si un cliente de nivel 8 o 9 tiene más de 6 o 7 pagos, la cuenta baja a nivel 3. La reserva requerida baja porque el saldo pasa de 32% o 42% a 18%.</p>
+    <p><b>Lo que dice el manual, página 22.</b> Si pasaron más de 6 meses desde la aprobación original, la compra adicional se procesa en nivel 3. Si pasaron menos de 6 meses y cumple los requisitos de compra adicional, la orden se queda en el nivel de riesgo original. El manual habla de la orden nueva. No dice 6 o 7 pagos, no separa el nivel 9, y no dice que el saldo anterior baje a nivel 3.</p>
+    <p>No califica para compra adicional quien está en update o re-write, quien tuvo más de 2 pagos tarde en los últimos 12 meses, o quien está atrasado ahora. Un chargeback o una cuenta transferida se paga por completo antes.</p>
+    <p class="note">La app no tiene los meses desde la aprobación, ni los pagos tarde de 12 meses, ni el monto de la orden nueva. Cada cifra de abajo es lo que bajaría si todo el saldo pasara a nivel 3.</p>
+    ${venta}</div>
+    <div class="card"><h2>B. Update</h2>
+    <p><b>Definición de Katerine.</b> El update no baja el nivel de riesgo. Pone al cliente al día. Ejemplo: debe 3 cuotas, paga 1, y la compañía perdona las otras 2. Deja de salir en 31 días o más, y por eso baja la reserva requerida.</p>
+    <p>Si la cuenta estaba en 61+, ese saldo deja el 100% y vuelve al mínimo de su nivel. Si estaba solo en 31-60, ya estaba en el porcentaje de su nivel.</p>
+    <p>El cliente tiene que aceptar el update por teléfono o por correo. La compañía ofrece un monto fijo, a menudo una o dos cuotas, a quien debe unas 3 a 5 cuotas.</p>
+    <p>Un pago normal que deja la cuenta bajo 61 días también la regresa al porcentaje de su nivel. Una venta nueva suma saldo y un cargo de reserva. Ese cargo no es la reserva requerida, y la venta sola no la baja.</p>
+    ${ups}</div>`;
+}
 function detectadosRecompra(){
   const yaId = new Set(), yaCu = new Set();
   Object.values(S.recomp||{}).forEach(r => { if (r.ccliId) yaId.add(r.ccliId); const d = String(r.cuenta||"").replace(/\D/g,""); if (d) yaCu.add(d); });
   return Object.entries(S.cli||{}).map(([id,c]) => {
-    const est = L.detectarEnCuenta(c);
-    if (!est) return null;
+    if (!L.textoListoRecomprado(c)) return null;
     const cuenta = String(c.cuenta||"").replace(/\D/g,"");
     if (yaId.has(id) || (cuenta && yaCu.has(cuenta))) return null;
-    return { id, c, est };
+    return { id, c };
   }).filter(Boolean);
 }
 function vRecomp(){
@@ -1066,10 +1142,10 @@ function vRecomp(){
     return `<div class="item" data-reopen="${esc(id)}"><div style="flex:1"><div class="t">${esc(r.nombre)} <span class="tag tg-bad">Recomprado</span></div><div class="m">Cuenta ${esc(r.cuenta||id)} · ${fono} · ${esc(L.RES_RECOMPRA[r.resultado]||"Sin contactar")}${r.fecha?" · "+esc(r.fecha):""}${r.monto?" · "+money(r.monto):""}${r.saldo!=null?" · saldo "+money(r.saldo):""}${prox}</div>${r.responsable?`<div class="m">Responsable: ${esc(nameOf(r.responsable))}</div>`:""}</div></div>`;
   };
   return `<div class="card"><h2>Clientes recomprados</h2>
-    <p class="note" style="margin-top:-6px">Quien dejó de pagar, pasó a colecciones y el monto se tomó de la reserva de Katerine. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. Rocío, con la cuenta de bots, los carga desde Financiado por el distribuidor. La campaña es ofrecer un acuerdo de pago para que recuperen su crédito. Desde aquí no se manda ningún mensaje.</p>
+    <p class="note" style="margin-top:-6px">Quien dejó de pagar, pasó a colecciones y el monto se tomó de la reserva de Katerine. Recomprado, chargeback, cargo de vuelta y purgado son lo mismo. Rocío, con la cuenta de bots, los carga desde Financiado por el distribuidor. Una carta de charge back no entra aquí: sigue en Recompra del mes y en la cartera que diga Hy Cite. Se pasa a esta lista el día 1, y solo si ese día el sistema ya dice Financiado por el distribuidor. Si paga antes, se queda en la cartera que muestre el sistema, por ejemplo 31+. Desde aquí no se manda ningún mensaje.</p>
     <div class="tiles"><div class="tile"><b>${pend}</b><span>Sin contactar</span></div><div class="tile"><b>${all.length}</b><span>En la lista</span></div></div>
     <button class="btn ghost" id="re-add" style="margin-top:10px">＋ Agregar a mano</button></div>
-    ${det.length?`<div class="card"><h2>Encontrados en las notas <span class="note">${det.length}</span></h2><p class="note" style="margin-top:-6px">En las notas de una cuenta ya aparece recomprado, chargeback, cargo de vuelta o purgado. No se copian solos.</p><div class="list">${det.map(x => `<div class="item" style="cursor:default"><div style="flex:1"><div class="t">${esc(nombreDe(x.c)||x.c.nombre||"Cliente")}</div><div class="m">Cuenta ${esc(x.c.cuenta||"—")}</div></div><button class="btn small" data-readd="${esc(x.id)}">Agregar</button></div>`).join("")}</div></div>`:""}
+    ${det.length?`<div class="card"><h2>Encontrados en las notas <span class="note">${det.length}</span></h2><p class="note" style="margin-top:-6px">En las notas ya aparece recomprado, cargo de vuelta o purgado. No se copian solos. Quien solo tiene carta de charge back no sale aquí.</p><div class="list">${det.map(x => `<div class="item" style="cursor:default"><div style="flex:1"><div class="t">${esc(nombreDe(x.c)||x.c.nombre||"Cliente")}</div><div class="m">Cuenta ${esc(x.c.cuenta||"—")}</div></div><button class="btn small" data-readd="${esc(x.id)}">Agregar</button></div>`).join("")}</div></div>`:""}
     <div class="card"><div class="chips"><button type="button" class="chip ${res==="todos"?"on":""}" data-reres="todos">Todos los resultados</button>${Object.entries(L.RES_RECOMPRA).map(([k,l]) => `<button type="button" class="chip ${res===k?"on":""}" data-reres="${k}">${l}</button>`).join("")}</div></div>
     <div class="card"><h2>Lista <span class="note">${rows.length}</span></h2>${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${all.length?"Nadie en este filtro.":"Todavía no hay clientes recomprados. Los carga la cuenta de bots."}</div>`}</div>`;
 }
@@ -1114,7 +1190,9 @@ async function guardarRecomp(id){
 }
 function bind(){
   const all = (q,f) => document.querySelectorAll(q).forEach(f);
-  all("[data-c]", b => b.onclick = ev => { if (ev.target.closest("button, .linkish")) return; openCli(b.dataset.c); });
+  all("[data-c]", b => b.onclick = ev => { if (ev.target.closest("button, a, .linkish")) return; openCli(b.dataset.c); });
+  all("[data-goreserva]", b => b.onclick = () => { S.view = "reserva"; render(); scrollTo(0,0); });
+  all("[data-back]", b => b.onclick = () => { S.view = b.dataset.back || "rmes"; render(); scrollTo(0,0); });
   all("[data-phone]", b => b.onclick = ev => { ev.stopPropagation(); openMenu(b.dataset.phone); });
   all("[data-open]", b => b.onclick = ev => { ev.stopPropagation(); openCli(b.dataset.open); });
   all("[data-agw]", b => b.onclick = () => { S.agWhen = b.dataset.agw; render(); });
