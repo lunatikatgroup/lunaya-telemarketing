@@ -772,7 +772,7 @@ const leadInt = l => { const L = l.intentos||[]; if (!L.length) return l.status!
 /* Zona aproximada por el código de área del teléfono (es donde sacaron el número, no siempre donde viven) */
 const ZONA_TEL = {"619":"San Diego centro/sur (Chula Vista, National City, El Cajon)","858":"San Diego norte (Mira Mesa, Poway, La Jolla)","760":"Norte del condado / Imperial (Escondido, Oceanside, Vista)","442":"Norte del condado / Imperial","951":"Riverside","909":"San Bernardino","949":"Orange County","714":"Orange County","657":"Orange County","213":"Los Ángeles","323":"Los Ángeles","310":"Los Ángeles","818":"Los Ángeles","626":"Los Ángeles","562":"Los Ángeles","747":"Los Ángeles","661":"Los Ángeles (norte)"};
 var zonaTel = t => { const d = String(t||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,""); if (d.length !== 10) return ""; return ZONA_TEL[d.slice(0,3)] || "Fuera del sur de California ("+d.slice(0,3)+")"; };
-const leadItem = ([id,l]) => `<button class="item" data-lead="${id}" style="border-left:5px solid ${leadColor(l)}"><div><div class="t">${esc(l.name)}</div><div class="m">${telFmt(l.tel)}${zonaTel(l.tel)?` · 📍 ${esc(zonaTel(l.tel))}`:""} · ${l.kind==="hoja" ? "📋 De la hoja" : "🎁 "+esc(l.prize)}${l.quiz?" · "+esc(l.quiz):""}</div>${otrasVeces(id).length?`<div class="m" style="color:var(--warn);font-weight:700">🔁 Ya estaba en ${otrasVeces(id).length} programa(s)</div>`:""}${l.kind==="ref" ? "" : leadInt(l)}<div class="m">${S.juegos?.[l.code]?.anuncio?"📣 Viene de":"Amiga de"} ${esc(l.ref||"—")} · aplicó ${fmt(l.at,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${l.socioId!==S.uid?" · para "+esc(memberName(l.socioId)):""}</div></div><span class="tag ${l.status==="nuevo"?"tg-warn":l.status==="cita"?"tg-good":"tg-mute"}">${JG_ST[l.status]||l.status}</span></button>`;
+const leadItem = ([id,l]) => `<button class="item" data-lead="${id}" style="border-left:5px solid ${leadColor(l)}"><div><div class="t">${esc(l.name)} ${typeof etiquetaCita==="function"?etiquetaCita("", l.tel, "", l.name):""}</div><div class="m">${telFmt(l.tel)}${zonaTel(l.tel)?` · 📍 ${esc(zonaTel(l.tel))}`:""} · ${l.kind==="hoja" ? "📋 De la hoja" : "🎁 "+esc(l.prize)}${l.quiz?" · "+esc(l.quiz):""}</div>${otrasVeces(id).length?`<div class="m" style="color:var(--warn);font-weight:700">🔁 Ya estaba en ${otrasVeces(id).length} programa(s)</div>`:""}${l.kind==="ref" ? "" : leadInt(l)}<div class="m">${S.juegos?.[l.code]?.anuncio?"📣 Viene de":"Amiga de"} ${esc(l.ref||"—")} · aplicó ${fmt(l.at,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${l.socioId!==S.uid?" · para "+esc(memberName(l.socioId)):""}</div></div><span class="tag ${l.status==="nuevo"?"tg-warn":l.status==="cita"?"tg-good":"tg-mute"}">${JG_ST[l.status]||l.status}</span></button>`;
 function raizDe(code){ let c = code, k = 0; while (S.juegos?.[c]?.padre && S.juegos[S.juegos[c].padre] && k++ < 10) c = S.juegos[c].padre; return c; }
 function gruposLeads(leads){ const g = {};
   leads.forEach(([id,l]) => { const r = raizDe(l.code); const j = S.juegos?.[r] || {}; const x = g[r] ||= {code:r, ref: j.ref || l.ref || "Sin cliente", prog: progName(j.pid || l.pid), socio: j.socioId || l.socioId, items:[], nuevos:0, last:0};
@@ -1319,7 +1319,7 @@ function openLead(id){
       if (await upd(o)){ (S.leads[id].intentos ||= []).push(it); if (o.status) S.leads[id].status = o.status; toast(r==="ok" ? "Anotado: contestó. Ahora agéndale la cita 📅" : "Anotado ✓"); openLead(id); } });
     q("ld-save").onclick = async () => { const st = q("ld-st").value; const o = {status:st, notes:q("ld-n").value.trim().slice(0,1000)}; if (!(l.intentos||[]).length && st!=="nuevo") o.intentos = firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:"ok"}); if (await upd(o)){ closeModal(); toast("Guardado"); } };
     q("ld-cita").onclick = () => { const para = (q("ld-para") && q("ld-para").value) || l.socioId; const own = para===S.uid; if (!own){ if (!S.members[para]){ toast("Ese socio ya no está en el equipo"); return; } S.world = para; }
-      const pre = {name:l.name, phone:telFmt(t), refBy:l.ref||"", code:l.code, notes:`${l.kind==="hoja" ? "Referido" : (esSorteoLead(l) ? "Anuncio Meta: "+ganoTxt(l) : "Ganó "+l.prize+" en "+TI(S.programs[l.pid]?.tipo).una)+(l.quiz?" · "+l.quiz:"")} · amiga de ${l.ref||""}${l.notes?" · "+l.notes:""}`, leadMeta: !!(S.juegos?.[l.code]?.anuncio) || esSorteoLead(l) || /meta|anuncio/i.test(l.ref||""), onSaved: aid => S.db.doc("leads/"+id).update({status:"cita", apptId:aid, statusAt:Date.now()}).catch(()=>{})};
+      const pre = {name:l.name, phone:telFmt(t), avisarCita:true, refBy:l.ref||"", code:l.code, notes:`${l.kind==="hoja" ? "Referido" : (esSorteoLead(l) ? "Anuncio Meta: "+ganoTxt(l) : "Ganó "+l.prize+" en "+TI(S.programs[l.pid]?.tipo).una)+(l.quiz?" · "+l.quiz:"")} · amiga de ${l.ref||""}${l.notes?" · "+l.notes:""}`, leadMeta: !!(S.juegos?.[l.code]?.anuncio) || esSorteoLead(l) || /meta|anuncio/i.test(l.ref||""), onSaved: aid => S.db.doc("leads/"+id).update({status:"cita", apptId:aid, statusAt:Date.now()}).catch(()=>{})};
       closeModal(); openCitaForm(own ? "" : "Ruleta", own, pre); };
   });
 }
@@ -1525,14 +1525,19 @@ function avisoCabe(n){
   if (+n < 1000) return { texto:"Esperar – crédito menor a $1,000", listo:false };
   return { texto:"Listo para llamar", listo:true };
 }
-function citaDeCliente(cuenta, tel, tel2){
+function notaCitaVisible(a){
+  const log = Array.isArray(a.notasLog) ? a.notasLog : [];
+  const ultima = log.length ? String(log[log.length-1].t||"").trim() : "";
+  return (ultima || String(a.resNote||"").trim()).slice(0,300);
+}
+function citaDeCliente(cuenta, tel, tel2, nombre){
   const PL = window.PortalListas;
   if (!PL || !PL.citaPrevia) return null;
-  const citas = Object.entries(S.appts||{}).filter(([,a]) => a && a._priv).map(([id,a]) => ({id, cuenta:a.cuenta||"", tel:a.phone||"", notes:a.notes||"", when:a.when||0, teleId:a.agendo||a.teleId||"", status:a.status||""}));
-  return PL.citaPrevia(citas, {cuenta, tel, tel2});
+  const citas = Object.entries(S.appts||{}).filter(([,a]) => a && a._priv).map(([id,a]) => ({id, cuenta:a.cuenta||"", tel:a.phone||"", notes:a.notes||"", nombre:a.client||"", when:a.when||0, teleId:a.agendo||a.teleId||"", status:a.status||"", sale:!!a.sale, saleStatus:a.saleStatus||"", nota:notaCitaVisible(a)}));
+  return PL.citaPrevia(citas, {cuenta, tel, tel2, nombre});
 }
-function etiquetaCita(cuenta, tel, tel2){
-  const c = citaDeCliente(cuenta, tel, tel2);
+function etiquetaCita(cuenta, tel, tel2, nombre){
+  const c = citaDeCliente(cuenta, tel, tel2, nombre);
   if (!c || !c.when) return "";
   return `<span class="tag" style="background:#fef3c7;color:#92400e;border:1px solid #d97706">Cita: ${esc(fmt(c.when,{day:"numeric",month:"short"}))}</span>`;
 }

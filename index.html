@@ -204,21 +204,21 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611281703"></script>
-<script src="anuncios.js?v=202611281703"></script>
-<script src="tabla.js?v=202611281703"></script>
-<script src="historia.js?v=202611281703"></script>
-<script src="credito.js?v=202611281703"></script>
-<script src="portal-listas.js?v=202611281703"></script>
-<script src="juego.js?v=202611281703"></script>
-<script src="depositos.js?v=202611281703"></script>
-<script src="canceladas.js?v=202611281703"></script>
-<script src="transfer.js?v=202611281703"></script>
-<script src="inventario.js?v=202611281703"></script>
+<script src="demo.js?v=202611281710"></script>
+<script src="anuncios.js?v=202611281710"></script>
+<script src="tabla.js?v=202611281710"></script>
+<script src="historia.js?v=202611281710"></script>
+<script src="credito.js?v=202611281710"></script>
+<script src="portal-listas.js?v=202611281710"></script>
+<script src="juego.js?v=202611281710"></script>
+<script src="depositos.js?v=202611281710"></script>
+<script src="canceladas.js?v=202611281710"></script>
+<script src="transfer.js?v=202611281710"></script>
+<script src="inventario.js?v=202611281710"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611281703";
+const APP_VER = "202611281710";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -2059,12 +2059,14 @@ function openCitaForm(src, own, pre){
       document.querySelector("#modal h3").textContent = serv ? "Nueva visita de servicio" : (own ? "Nueva cita propia" : "Nueva cita para "+memberName(S.world)); $("#c-save").textContent = serv ? "Guardar servicio" : "Guardar cita"; };
     $("#c-tv").onchange = tvSync;
     let aceptoRepetida = false;
-    const pintarRepetida = () => { if (!pre || !pre.desdeLista || typeof citaDeCliente!=="function") return; const box = document.getElementById("c-dup"); if (!box) return;
-      const prev = citaDeCliente(pre.cuenta, $("#c-phone").value, pre.tel2||""); if (!prev){ box.innerHTML = ""; return; }
+    const avisarCita = () => !!(pre && (pre.desdeLista || pre.avisarCita));
+    const pintarRepetida = () => { if (!avisarCita() || typeof citaDeCliente!=="function") return; const box = document.getElementById("c-dup"); if (!box) return;
+      const prev = citaDeCliente(pre.cuenta, $("#c-phone").value, pre.tel2||"", $("#c-name").value); if (!prev){ box.innerHTML = ""; return; }
       const fecha = prev.when ? fmt(prev.when,{weekday:"long",day:"numeric",month:"long",year:"numeric"}) : "sin fecha";
       const quien = memberName(prev.teleId) || "alguien del equipo";
       const est = APPT_ST[prev.status] || prev.status || "sin estado";
-      box.innerHTML = `<div class="banner bad"><b>Este cliente ya tuvo cita el ${esc(fecha)}.</b><div class="note" style="color:inherit">La sacó ${esc(quien)}. Estado: ${esc(est)}.</div><div class="row" style="margin-top:8px"><button class="btn small" type="button" id="c-dup-ok">Continuar</button><button class="btn small ghost" type="button" id="c-dup-no">Cancelar</button></div></div>`;
+      const paso = window.PortalListas && PortalListas.textoResultado ? PortalListas.textoResultado(prev) : (prev.nota||"");
+      box.innerHTML = `<div class="banner bad"><b>Este cliente ya tuvo cita el ${esc(fecha)}.</b><div class="note" style="color:inherit">La sacó ${esc(quien)}. Estado: ${esc(est)}.${paso?` Qué pasó: ${esc(paso)}`:""}</div><div class="row" style="margin-top:8px"><button class="btn small" type="button" id="c-dup-ok">Continuar</button><button class="btn small ghost" type="button" id="c-dup-no">Cancelar</button></div></div>`;
       document.getElementById("c-dup-ok").onclick = () => { aceptoRepetida = true; box.innerHTML = `<div class="banner warn">Vas a agendar otra cita aunque ya tenía una.</div>`; };
       document.getElementById("c-dup-no").onclick = () => closeModal();
     };
@@ -2072,10 +2074,11 @@ function openCitaForm(src, own, pre){
     const cp = $("#c-prog"); if (cp){ cp.onchange = () => { const j = S.juegos?.[cp.value]; if (j && !$("#c-refby").value.trim()) $("#c-refby").value = j.ref || ""; };
       $("#c-refby").onchange = () => { if (cp.value) return; const v = $("#c-refby").value.trim().toLowerCase(); const m = progsCli(socio).find(([,j]) => String(j.ref||"").trim().toLowerCase()===v); if (m) cp.value = m[0]; }; }
     $("#c-phone").onchange = $("#c-phone").onblur = async () => { const h = await getHistAny(own ? S.uid : S.world, $("#c-phone").value); $("#c-hist").innerHTML = histHtml(h); if (h && h.name && !$("#c-name").value.trim()) $("#c-name").value = h.name; aceptoRepetida = false; pintarRepetida(); };
+    $("#c-name").onblur = () => { aceptoRepetida = false; pintarRepetida(); };
     $("#c-save").onclick = async () => {
       const name = $("#c-name").value.trim(), d = $("#c-date").value, t = timeVal("c-time");
       if (!name || !d || !t){ toast("Falta el nombre, la fecha o la hora"); return; }
-      if (pre && pre.desdeLista && !aceptoRepetida && typeof citaDeCliente==="function" && citaDeCliente(pre.cuenta, $("#c-phone").value, pre.tel2||"")){ pintarRepetida(); toast("Este cliente ya tuvo cita. Continúa o cancela."); return; }
+      if (avisarCita() && !aceptoRepetida && typeof citaDeCliente==="function" && citaDeCliente(pre.cuenta, $("#c-phone").value, pre.tel2||"", $("#c-name").value)){ pintarRepetida(); toast("Este cliente ya tuvo cita. Continúa o cancela."); return; }
       const pcode = $("#c-prog") && !($("#c-tv") && $("#c-tv").value==="servicio") ? $("#c-prog").value : ""; const ptel = String($("#c-phone").value).replace(/\D/g,"").slice(-10);
       if (pcode && !/^[2-9]\d{9}$/.test(ptel)){ toast("Para sumarle al 4 en 14 pon el teléfono completo (10 dígitos)"); return; }
       const at = Date.now(); $("#c-save").disabled = true;

@@ -152,6 +152,12 @@ test("la cita previa sale por la cuenta y, si no hay, por el teléfono", () => {
   const enNotas = P.citaPrevia([{ id: "d", notes: "Nivel de crédito. Cuenta 2002.", tel: "", when: 80, teleId: "carly", status: "agendada" }], { cuenta: "2002", tel: "" });
   assert.equal(enNotas.id, "d");
   assert.equal(P.citaPrevia([nueva], { cuenta: "9999", tel: "6195550000" }), null);
+  const porNombre = P.citaPrevia([{ id: "e", nombre: "María López", tel: "6195550001", when: 90, teleId: "carly", status: "no_se_hizo", nota: "No estaba" }], { cuenta: "", tel: "6195552222", nombre: "Maria Lopez" });
+  assert.equal(porNombre.id, "e");
+  assert.equal(P.textoResultado(porNombre), "No se hizo. No estaba");
+  assert.equal(P.textoResultado({ sale: true, saleStatus: "aprobada", status: "hecha", nota: "" }), "Vendida");
+  assert.equal(P.textoResultado({ sale: true, saleStatus: "cancelada", status: "hecha" }), "Venta cancelada");
+  assert.equal(P.citaPrevia([{ id: "f", nombre: "Ana", tel: "", when: 1, status: "agendada" }], { cuenta: "", tel: "", nombre: "Ana" }), null);
 });
 
 test("la dirección abre Google Maps", () => {

@@ -387,25 +387,45 @@
     const m = String(notes || "").match(/cuenta\s*[:#]?\s*(\d{4,12})/i);
     return m ? m[1] : "";
   }
-  /* Primero el número de cuenta. Si ninguna cita lo tiene, el teléfono. */
+  /* Cuenta, si hay. Si no, teléfono. Si tampoco hay cuenta, el nombre completo. */
   function citaPrevia(citas, cliente) {
     const cuenta = cuentaClave(cliente && cliente.cuenta);
     const tels = [diezTel(cliente && cliente.tel), diezTel(cliente && cliente.tel2)].filter(function (t, i, arr) { return t && arr.indexOf(t) === i; });
+    const nombre = normNombre(cliente && cliente.nombre);
     const rows = (citas || []).map(function (c) {
       return {
         id: c && c.id || "",
         cuenta: cuentaClave(c && c.cuenta) || cuentaEnNotas(c && c.notes),
         tel: diezTel(c && (c.tel || c.phone)),
+        nombre: normNombre(c && (c.nombre || c.client)),
         when: c && Number.isFinite(+c.when) ? +c.when : 0,
         teleId: c && (c.teleId || "") || "",
-        status: c && (c.status || "") || ""
+        status: c && (c.status || "") || "",
+        sale: !!(c && c.sale),
+        saleStatus: c && (c.saleStatus || "") || "",
+        nota: String(c && c.nota || "").replace(/\s+/g, " ").trim().slice(0, 300)
       };
     });
     let hits = cuenta ? rows.filter(function (c) { return c.cuenta === cuenta; }) : [];
     if (!hits.length) hits = rows.filter(function (c) { return c.tel && tels.indexOf(c.tel) >= 0; });
+    if (!hits.length && !cuenta && nombre.length >= 6) hits = rows.filter(function (c) { return c.nombre === nombre; });
     if (!hits.length) return null;
     hits.sort(function (a, b) { return b.when - a.when; });
     return hits[0];
+  }
+  function textoResultado(c) {
+    if (!c) return "";
+    let base = "";
+    if (c.sale && c.saleStatus === "cancelada") base = "Venta cancelada";
+    else if (c.sale && c.saleStatus === "aprobada") base = "Vendida";
+    else if (c.sale) base = "Vendida";
+    else if (c.status === "no_se_hizo") base = "No se hizo";
+    else if (c.status === "cancelada") base = "Cancelada";
+    else if (c.status === "hecha") base = "Demostración hecha, sin venta";
+    else if (c.status === "agendada") base = "Agendada";
+    const nota = String(c.nota || "").replace(/\s+/g, " ").trim();
+    if (nota && base && nota.toLowerCase() !== base.toLowerCase()) return base + ". " + nota;
+    return nota || base;
   }
   function tonoEstado(codigo) {
     if (codigo === "CA") return "ca";
@@ -413,5 +433,5 @@
     if (codigo) return "otro";
     return "";
   }
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport, citaPrevia: citaPrevia };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport, citaPrevia: citaPrevia, textoResultado: textoResultado };
 });
