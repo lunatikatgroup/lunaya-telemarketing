@@ -1000,5 +1000,38 @@ service cloud.firestore {
       allow create, update: if veInventario() && ficha();
       allow delete: if veInventario() && resource.data.estado == 'borrador';
     }
+
+    // Préstamos de mercancía. Al crearlo Lunaya anota también una salida.
+    // Devuelto anota una entrada. No regresó solo cierra el préstamo.
+    match /inventarioPrestamo/{id} {
+      function nuevo() {
+        return request.resource.data.keys().hasOnly(['codigo', 'nombre', 'cantidad', 'quien', 'fecha', 'nota', 'estado', 'creado', 'actualizado', 'by', 'byName', 'cerradoAt', 'cerradoPor'])
+          && codigoInvOk(request.resource.data.codigo)
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120
+          && request.resource.data.cantidad is number && request.resource.data.cantidad > 0 && request.resource.data.cantidad <= 1000000
+          && request.resource.data.quien is string && request.resource.data.quien.size() > 0 && request.resource.data.quien.size() <= 80
+          && request.resource.data.fecha is string && request.resource.data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.nota is string && request.resource.data.nota.size() <= 300
+          && request.resource.data.estado == 'pendiente'
+          && request.resource.data.creado is number
+          && request.resource.data.actualizado is number
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 80
+          && request.resource.data.cerradoAt == 0
+          && request.resource.data.cerradoPor == '';
+      }
+      function cierre() {
+        return resource.data.estado == 'pendiente'
+          && request.resource.data.estado in ['devuelto', 'no_regreso']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizado', 'cerradoAt', 'cerradoPor'])
+          && request.resource.data.actualizado is number
+          && request.resource.data.cerradoAt is number
+          && request.resource.data.cerradoPor == request.auth.uid;
+      }
+      allow read: if veInventario();
+      allow create: if veInventario() && nuevo();
+      allow update: if veInventario() && cierre();
+      allow delete: if false;
+    }
   }
 }

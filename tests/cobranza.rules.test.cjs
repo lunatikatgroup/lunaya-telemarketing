@@ -411,6 +411,31 @@ test("el inventario lo comparten Katerine, Andrés y el bot", async () => {
   await assertFails(setDoc(doc(db(aris), "inventario/FP3K"), prodInv("aris")));
 });
 
+function prestamo(by, extra) {
+  return Object.assign({
+    codigo: "FP3K", nombre: "Filtro Plus", cantidad: 1, quien: "Ana", fecha: "2026-11-01", nota: "",
+    estado: "pendiente", creado: 1, actualizado: 1, by: by, byName: "Katerine", cerradoAt: 0, cerradoPor: ""
+  }, extra);
+}
+
+test("un préstamo lo cierran Katerine o Andrés y no lo ve una telemarketer", async () => {
+  const andres = env.authenticatedContext("andres", { email: "andres@example.com" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "members/andres"), { role: "socio", leadsPropios: true, name: "Andrés Mantilla" });
+  });
+  await assertSucceeds(setDoc(doc(db(owner), "inventarioPrestamo/p1"), prestamo("kat")));
+  await assertSucceeds(getDoc(doc(db(andres), "inventarioPrestamo/p1")));
+  await assertSucceeds(getDoc(doc(db(bot), "inventarioPrestamo/p1")));
+  await assertFails(getDoc(doc(db(aris), "inventarioPrestamo/p1")));
+  await assertFails(setDoc(doc(db(owner), "inventarioPrestamo/p2"), prestamo("kat", { estado: "devuelto" })));
+  await assertSucceeds(updateDoc(doc(db(andres), "inventarioPrestamo/p1"), { estado: "devuelto", actualizado: 2, cerradoAt: 2, cerradoPor: "andres" }));
+  await assertFails(updateDoc(doc(db(owner), "inventarioPrestamo/p1"), { estado: "no_regreso", actualizado: 3, cerradoAt: 3, cerradoPor: "kat" }));
+  await assertFails(updateDoc(doc(db(owner), "inventarioPrestamo/p1"), { quien: "Otra", actualizado: 3, cerradoAt: 3, cerradoPor: "kat", estado: "devuelto" }));
+  await assertFails(deleteDoc(doc(db(owner), "inventarioPrestamo/p1")));
+  await assertSucceeds(setDoc(doc(db(bot), "inventarioPrestamo/p3"), prestamo("bot1", { byName: "Iker" })));
+  await assertSucceeds(updateDoc(doc(db(bot), "inventarioPrestamo/p3"), { estado: "no_regreso", actualizado: 4, cerradoAt: 4, cerradoPor: "bot1" }));
+});
+
 test("el bot crea postventa y no la borra", async () => {
   const ref = await assertSucceeds(addDoc(collection(db(bot), "cpost"), orden("bot@example.com")));
   await assertFails(deleteDoc(ref));
