@@ -130,3 +130,19 @@ test("Arisbel y Milady se marcan si hay una sola de cada una", () => {
   assert.deepEqual(dos.uids, ["m1"]);
   assert.equal(dos.notes.some(n => n.includes("más de una")), true);
 });
+
+test("chargeback y cargo de vuelta son recomprado; purgado va aparte", () => {
+  assert.equal(C.estadoRecompraDe("Chargeback 12/1"), "recomprado");
+  assert.equal(C.estadoRecompraDe("cargo de vuelta de la reserva"), "recomprado");
+  assert.equal(C.estadoRecompraDe("cliente recomprado"), "recomprado");
+  assert.equal(C.estadoRecompraDe("cuenta purgada"), "purgado");
+  assert.equal(C.estadoRecompraDe("pasa a recompra este mes"), "");
+  assert.equal(C.detectarEnCuenta({ notasHy: "Charge back tomado de la reserva" }), "recomprado");
+  const ok = C.armarRecompra({ nombre: "Ana", estado: "recomprado", monto: 120.5, resultado: "acuerdo" });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.row.estado, "recomprado");
+  assert.equal(ok.row.resultado, "acuerdo");
+  assert.equal(C.armarRecompra({ nombre: "Ana", estado: "chargeback" }).ok, false);
+  assert.equal(C.pendienteRecompra({ resultado: "sin_contactar" }), true);
+  assert.equal(C.pendienteRecompra({ resultado: "pagando" }), false);
+});
