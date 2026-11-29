@@ -181,13 +181,13 @@ function viewCanceladas(){
   const telFmt = t => t && String(t).length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"sin teléfono");
   const dist = distCancelDe();
   const importaKat = !dist && (S.isOwner || esBot() || S.me?.role==="admin");
-  const item = ([id,x]) => `<button class="item" data-vc="${esc(id)}" style="display:block"><div class="t">${esc(x.cliente)} <span class="tag ${(x.estado_seguimiento&&x.estado_seguimiento!=="pendiente")?"tg-good":"tg-warn"}">${esc(VC_ST[x.estado_seguimiento]||"Pendiente")}</span></div><div class="m">Orden ${esc(x.orden)} · ${esc(telFmt(x.telefono))} · cancelada ${esc(x.fecha_cancelacion||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${esc([x.productos, x.direccion, x.razon].filter(Boolean).join(" · "))}</div>${x.notas?`<div class="m">${esc(x.notas)}</div>`:""}</button>`;
+  const item = ([id,x]) => `<button class="item" data-vc="${esc(id)}" style="display:block"><div class="t">${esc(x.cliente)} ${typeof marcaEstado==="function"?marcaEstado(x.direccion, x.telefono):""} <span class="tag ${(x.estado_seguimiento&&x.estado_seguimiento!=="pendiente")?"tg-good":"tg-warn"}">${esc(VC_ST[x.estado_seguimiento]||"Pendiente")}</span></div><div class="m">Orden ${esc(x.orden)} · ${esc(telFmt(x.telefono))} · cancelada ${esc(x.fecha_cancelacion||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${esc([x.productos, x.direccion, x.razon].filter(Boolean).join(" · "))}</div>${x.notas?`<div class="m">${esc(x.notas)}</div>`:""}</button>`;
   const lunaya = citasCanceladasKat().filter(([,a]) => {
     if (!q) return true;
     const nombre = typeof cName==="function" ? cName(a) : "";
     return [nombre, a.client, a.city, typeof memberName==="function" ? memberName(a.socioId) : ""].join(" ").toLowerCase().includes(q);
   });
-  const bloqueLunaya = dist ? "" : `<div class="card"><h2>Canceladas en Lunaya <span class="note">${lunaya.length}</span></h2><p class="note" style="margin-top:-6px">Ventas de Katerine y de sus emprendedores directos que aquí se marcaron canceladas. No incluyen la distribución de Andrés.</p>${lunaya.length?`<div class="list">${lunaya.map(([id,a]) => `<button class="item" data-appt="${esc(id)}" style="display:block"><div class="t">${esc(typeof cName==="function"?cName(a):"Cliente")} <span class="tag tg-bad">Cancelada</span></div><div class="m">${fmt(a.when||0,{day:"numeric",month:"short"})}${a.amount?" · "+money(+a.amount||0):""} · vendió ${esc(memberName(a.socioId))}</div></button>`).join("")}</div>`:`<div class="empty">Todavía no hay ventas marcadas como canceladas de Katerine ni de sus emprendedores directos.</div>`}</div>`;
+  const bloqueLunaya = dist ? "" : `<div class="card"><h2>Canceladas en Lunaya <span class="note">${lunaya.length}</span></h2><p class="note" style="margin-top:-6px">Ventas de Katerine y de sus emprendedores directos que aquí se marcaron canceladas. No incluyen la distribución de Andrés.</p>${lunaya.length?`<div class="list">${lunaya.map(([id,a]) => `<button class="item" data-appt="${esc(id)}" style="display:block"><div class="t">${esc(typeof cName==="function"?cName(a):"Cliente")} ${typeof marcaEstado==="function"?marcaEstado(a.address||a.city, a.phone):""} <span class="tag tg-bad">Cancelada</span></div><div class="m">${fmt(a.when||0,{day:"numeric",month:"short"})}${a.amount?" · "+money(+a.amount||0):""} · vendió ${esc(memberName(a.socioId))}</div></button>`).join("")}</div>`:`<div class="empty">Todavía no hay ventas marcadas como canceladas de Katerine ni de sus emprendedores directos.</div>`}</div>`;
   const volver = S.view!=="cancel" ? `<button class="btn ghost small" id="la-back">← Áreas</button>` : "";
   const subir = dist ? `<label class="btn small">Subir CSV, Excel o JSON<input id="vc-file" type="file" accept=".csv,.xlsx,.xls,.json,text/csv,application/json" hidden></label><button class="btn small ghost" id="vc-imp">Pegar tabla</button>` : (importaKat ? `<button class="btn small" id="vc-imp">Importar CSV o JSON</button>` : "");
   const nota = dist
@@ -266,7 +266,7 @@ function abrirImportCancel(file){
 function openCancelada(id){
   const x = (S.canceladas||{})[id]; if (!x) return;
   const tel = x.telefono || "";
-  openModal(`<h3>${esc(x.cliente)}</h3>
+  openModal(`<h3>${esc(x.cliente)} ${typeof marcaEstado==="function"?marcaEstado(x.direccion, x.telefono):""}</h3>
     <p class="note" style="margin:0">Orden ${esc(x.orden)} · cancelada ${esc(x.fecha_cancelacion||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</p>
     ${x.productos?`<p class="note" style="margin:0">${esc(x.productos)}</p>`:""}
     ${x.direccion?`<p class="note" style="margin:0">${esc(x.direccion)}</p>`:""}

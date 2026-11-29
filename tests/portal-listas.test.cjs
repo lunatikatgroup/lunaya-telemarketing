@@ -74,6 +74,24 @@ test("el cartucho abre el mes actual, no el mantenimiento más lejano", () => {
   assert.equal(P.mesParaVer([], "2026-11", ""), "2026-11");
 });
 
+test("el estado sale con nombre completo, de la dirección o del teléfono", () => {
+  assert.equal(P.nombreEstado("CA"), "California");
+  assert.equal(P.nombreEstado("NY"), "Nueva York");
+  assert.equal(P.nombreEstado("FL"), "Florida");
+  assert.equal(P.lugarDe("1 Palm, Miami, FL 33101").codigo, "FL");
+  assert.equal(P.lugarDe("20 Lake, Orlando, Florida 32801").codigo, "FL");
+  const deDir = P.estadoCliente({ direccion: "1 Palm, Miami, FL 33101", tel: "6195550101" });
+  assert.equal(deDir.codigo, "FL");
+  assert.equal(deDir.nombre, "Florida");
+  const deTel = P.estadoCliente({ direccion: "", tel: "3055550101" });
+  assert.equal(deTel.codigo, "FL");
+  assert.equal(deTel.nombre, "Florida");
+  const deNY = P.estadoCliente({ tel: "7185550101" });
+  assert.equal(deNY.nombre, "Nueva York");
+  assert.equal(P.estadoCliente({}).codigo, "");
+  assert.equal(P.estadoCliente({}).nombre, "");
+});
+
 test("la dirección dice si es California o Nueva York", () => {
   assert.equal(P.lugarDe("123 Main, San Diego, CA 92101").codigo, "CA");
   assert.equal(P.lugarDe("123 Main, San Diego, CA 92101").ciudad, "San Diego");

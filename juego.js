@@ -1401,7 +1401,7 @@ function viewCredito(){
   const telFmtP = t => t && String(t).length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"sin teléfono");
   const item = ([id,x]) => { const ult = (x.intentos||[]).slice(-1)[0]; const ap = x.apptId && S.appts?.[x.apptId]; const av = aviso(x);
     const fondo = av.listo ? "background:#dcfce7;border-left:6px solid #15803d" : "background:#fff7ed;border-left:6px solid #c2410c";
-    return `<button class="item" data-hc="${esc(id)}" style="display:block;${fondo}"><div class="t">${esc(x.nombre)} <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span> ${av.listo?"":`<span class="tag tg-bad">no llamar todavía</span>`} <span class="tag ${x.califica?"tg-good":"tg-warn"}">${x.califica?"Califica":"No califica"}</span> ${etiquetaCita(x.cuenta, x.tel, "")}</div><div class="m">Número de cuenta ${esc(x.cuenta)} · Debe ${debeDe(x)==null?"—":money(debeDe(x))} · Crédito disponible ${x.creditoDisponible==null||x.creditoDisponible===""?"sin dato":money(x.creditoDisponible)} · Cuota ${x.cuota==null||x.cuota===""?"—":money(x.cuota)}</div><div class="m">Nivel ${x.nivel} · ${x.pagos} pagos · ${esc(telFmtP(x.tel))}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${(x.intentos||[]).length?`${(x.intentos||[]).length} intento(s) · último ${esc(INT_R[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}`:"Nadie lo ha llamado"}${ap?" · cita: "+esc(APPT_ST[ap.status]||ap.status)+(ap.sale?" · vendió":""):""}${x.motivo&&!x.califica?" · "+esc(x.motivo):""}</div></button>`; };
+    return `<button class="item" data-hc="${esc(id)}" style="display:block;${fondo}"><div class="t">${esc(x.nombre)} ${marcaEstado(x.direccion, x.tel, "", "")} <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span> ${av.listo?"":`<span class="tag tg-bad">no llamar todavía</span>`} <span class="tag ${x.califica?"tg-good":"tg-warn"}">${x.califica?"Califica":"No califica"}</span> ${etiquetaCita(x.cuenta, x.tel, "")}</div><div class="m">Número de cuenta ${esc(x.cuenta)} · Debe ${debeDe(x)==null?"—":money(debeDe(x))} · Crédito disponible ${x.creditoDisponible==null||x.creditoDisponible===""?"sin dato":money(x.creditoDisponible)} · Cuota ${x.cuota==null||x.cuota===""?"—":money(x.cuota)}</div><div class="m">Nivel ${x.nivel} · ${x.pagos} pagos · ${esc(telFmtP(x.tel))}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${(x.intentos||[]).length?`${(x.intentos||[]).length} intento(s) · último ${esc(INT_R[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}`:"Nadie lo ha llamado"}${ap?" · cita: "+esc(APPT_ST[ap.status]||ap.status)+(ap.sale?" · vendió":""):""}${x.motivo&&!x.califica?" · "+esc(x.motivo):""}</div></button>`; };
   const chips = [["califica","Califican"],["nuevos","Sin llamar"]].concat(importa?[["no","No califican"],["todos","Todos"]]:[]);
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<button class="btn small" id="hc-imp">Importar CSV o JSON</button>`:""}</div>
     <h2>Niveles de crédito <span class="note">${rows.length}</span></h2>
@@ -1444,7 +1444,7 @@ function openCredito(id){
   const ap = x.apptId && S.appts?.[x.apptId];
   const gente = (role()==="tele" ? sociosPara({...S.me, id:S.uid}) : socios()).filter(m => m.role!=="baja");
   const av = window.Credito && Credito.llamar ? Credito.llamar(x.creditoDisponible == null || x.creditoDisponible === "" ? null : +x.creditoDisponible) : { listo:false, texto:"" };
-  openModal(`<h3>${esc(x.nombre)}</h3><p class="note" style="margin:0">Número de cuenta ${esc(x.cuenta)} · nivel ${x.nivel} · ${x.pagos} pagos${x.ultimoPago?" · último pago "+esc(x.ultimoPago):""}</p>
+  openModal(`<h3>${esc(x.nombre)} ${marcaEstado(x.direccion, x.tel)}</h3><p class="note" style="margin:0">Número de cuenta ${esc(x.cuenta)} · nivel ${x.nivel} · ${x.pagos} pagos${x.ultimoPago?" · último pago "+esc(x.ultimoPago):""}</p>
     <div class="banner ${av.listo?"good":""}">${esc(av.texto)}${av.listo?"":" · no llamar todavía"}</div>
     <div class="grid2"><label class="f">Cuánto debe<input class="i" id="hc-debe" type="number" min="0" step="0.01" value="${x.debe!=null&&x.debe!==""?x.debe:(x.saldo!=null?x.saldo:"")}"></label>
       <label class="f">Crédito disponible<input class="i" id="hc-cred" type="number" min="0" step="0.01" value="${x.creditoDisponible!=null&&x.creditoDisponible!==""?x.creditoDisponible:""}"></label>
@@ -1498,13 +1498,21 @@ function fichaDeLista(x){
   return PL.cruzar(x, PL.indiceCredito(Object.values(S.hcredito || {})));
 }
 function colorEstado(codigo){
-  if (codigo==="CA") return { borde:"#1d4ed8", fondo:"#eff6ff", etiqueta:"California" };
-  if (codigo==="NY") return { borde:"#c2410c", fondo:"#fff7ed", etiqueta:"Nueva York" };
-  if (codigo) return { borde:"#15803d", fondo:"#dcfce7", etiqueta: codigo };
+  const PL = window.PortalListas;
+  const nombre = codigo && PL && PL.nombreEstado ? PL.nombreEstado(codigo) : "";
+  if (codigo==="CA") return { borde:"#1d4ed8", fondo:"#eff6ff", etiqueta: nombre || "California" };
+  if (codigo==="NY") return { borde:"#c2410c", fondo:"#fff7ed", etiqueta: nombre || "Nueva York" };
+  if (codigo) return { borde:"#15803d", fondo:"#dcfce7", etiqueta: nombre || codigo };
   return { borde:"#9ca3af", fondo:"#f3f4f6", etiqueta:"Sin estado" };
 }
+function marcaEstado(direccion, tel, tel2, codigo){
+  const PL = window.PortalListas;
+  const r = PL && PL.estadoCliente ? PL.estadoCliente({direccion:direccion||"", tel:tel||"", tel2:tel2||"", codigo:codigo||""}) : {codigo:codigo||"", nombre:""};
+  const col = colorEstado(r.codigo);
+  return `<span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span>`;
+}
 function leyendaEstados(){
-  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #1d4ed8">California</span><span class="tag" style="background:#fff7ed;color:#c2410c;border:1px solid #c2410c">Nueva York</span><span class="tag" style="background:#dcfce7;color:#15803d;border:1px solid #15803d">Otro estado</span><span class="tag" style="background:#f3f4f6;color:#4b5563;border:1px solid #9ca3af">Sin dato</span></div>`;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="tag" style="background:#eff6ff;color:#1d4ed8;border:1px solid #1d4ed8">California</span><span class="tag" style="background:#fff7ed;color:#c2410c;border:1px solid #c2410c">Nueva York</span><span class="tag" style="background:#dcfce7;color:#15803d;border:1px solid #15803d">Otro estado</span><span class="tag" style="background:#f3f4f6;color:#4b5563;border:1px solid #9ca3af">Sin estado</span></div>`;
 }
 function mapaLink(direccion){
   const PL = window.PortalListas;
@@ -1544,7 +1552,8 @@ function etiquetaCita(cuenta, tel, tel2, nombre){
 function portalItem(id, x, prefijo){
   const PL = window.PortalListas;
   const f = fichaDeLista(x);
-  const col = colorEstado(f.codigo);
+  const est = PL && PL.estadoCliente ? PL.estadoCliente({codigo:f.codigo, direccion:f.direccion, tel:f.tel, tel2:f.tel2}) : {codigo:f.codigo||""};
+  const col = colorEstado(est.codigo);
   const av = avisoCabe(f.disponible);
   const ult = (x.intentos||[]).slice(-1)[0];
   const sig = x.sigue ? (x.sigue < today() ? "Seguimiento atrasado " : "Seguimiento ") + x.sigue : "";
@@ -1625,7 +1634,7 @@ function openPortalCliente(id){
   const ficha = fichaDeLista(x);
   const tel = ficha.tel || "";
   const mostrar = t => t && t.length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"");
-  openModal(`<h3>${esc(x.nombre)}</h3><p class="note" style="margin:0">${x.lista==="mant"?"Mantenimiento":x.lista==="cumple"?"Cumpleaños":"Filtros"} · ${esc(x.mes)} · cuenta ${esc(ficha.cuenta||x.cuenta)}${x.cumple&&PL?" · "+esc(PL.cumpleTxt(x.cumple)):""}${x.vence?" · toca el "+esc(x.vence):""}</p>
+  openModal(`<h3>${esc(x.nombre)} ${marcaEstado(ficha.direccion, ficha.tel, ficha.tel2, ficha.codigo)}</h3><p class="note" style="margin:0">${x.lista==="mant"?"Mantenimiento":x.lista==="cumple"?"Cumpleaños":"Filtros"} · ${esc(x.mes)} · cuenta ${esc(ficha.cuenta||x.cuenta)}${x.cumple&&PL?" · "+esc(PL.cumpleTxt(x.cumple)):""}${x.vence?" · toca el "+esc(x.vence):""}</p>
     <p class="note" style="margin:0">${mapaLink(ficha.direccion)}${ficha.ciudad?" · "+esc(ficha.ciudad):""}${ficha.codigo?" "+esc(ficha.codigo):""}</p>
     <p class="note" style="margin:0">Debe ${dineroLista(ficha.debe)} · Cuota ${dineroLista(ficha.cuota)} · Crédito disponible ${ficha.disponible==null?"sin dato":dineroLista(ficha.disponible)} · ${esc(avisoCabe(ficha.disponible).texto)}</p>
     ${x.producto?`<p class="note" style="margin:0">${esc(x.producto)}</p>`:""}
