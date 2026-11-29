@@ -374,11 +374,44 @@
     if (!s) return "";
     return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s);
   }
+  function diezTel(v) {
+    const d = String(v == null ? "" : v).replace(/\D/g, "");
+    if (d.length === 11 && d[0] === "1") return d.slice(1);
+    return d.length >= 10 ? d.slice(-10) : "";
+  }
+  function cuentaClave(v) {
+    const d = String(v == null ? "" : v).replace(/\D/g, "");
+    return d.length >= 4 && d.length <= 12 ? d : "";
+  }
+  function cuentaEnNotas(notes) {
+    const m = String(notes || "").match(/cuenta\s*[:#]?\s*(\d{4,12})/i);
+    return m ? m[1] : "";
+  }
+  /* Primero el número de cuenta. Si ninguna cita lo tiene, el teléfono. */
+  function citaPrevia(citas, cliente) {
+    const cuenta = cuentaClave(cliente && cliente.cuenta);
+    const tels = [diezTel(cliente && cliente.tel), diezTel(cliente && cliente.tel2)].filter(function (t, i, arr) { return t && arr.indexOf(t) === i; });
+    const rows = (citas || []).map(function (c) {
+      return {
+        id: c && c.id || "",
+        cuenta: cuentaClave(c && c.cuenta) || cuentaEnNotas(c && c.notes),
+        tel: diezTel(c && (c.tel || c.phone)),
+        when: c && Number.isFinite(+c.when) ? +c.when : 0,
+        teleId: c && (c.teleId || "") || "",
+        status: c && (c.status || "") || ""
+      };
+    });
+    let hits = cuenta ? rows.filter(function (c) { return c.cuenta === cuenta; }) : [];
+    if (!hits.length) hits = rows.filter(function (c) { return c.tel && tels.indexOf(c.tel) >= 0; });
+    if (!hits.length) return null;
+    hits.sort(function (a, b) { return b.when - a.when; });
+    return hits[0];
+  }
   function tonoEstado(codigo) {
     if (codigo === "CA") return "ca";
     if (codigo === "NY") return "ny";
     if (codigo) return "otro";
     return "";
   }
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport, citaPrevia: citaPrevia };
 });

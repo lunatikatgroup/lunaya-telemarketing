@@ -140,6 +140,20 @@ test("una carga nueva no revive a quien ya se quitó", () => {
   assert.equal(P.fusionarImport({ quitado: true, quitadoMotivo: "inventado" }, base).quitadoMotivo, "otro");
 });
 
+test("la cita previa sale por la cuenta y, si no hay, por el teléfono", () => {
+  const vieja = { id: "a", cuenta: "1001", tel: "6195550101", when: 100, teleId: "carly", status: "hecha" };
+  const nueva = { id: "b", cuenta: "", tel: "6195550199", when: 300, teleId: "kat", status: "agendada" };
+  const porCuenta = P.citaPrevia([vieja, nueva], { cuenta: "1001", tel: "6195550199" });
+  assert.equal(porCuenta.id, "a");
+  assert.equal(porCuenta.teleId, "carly");
+  assert.equal(porCuenta.status, "hecha");
+  const porTel = P.citaPrevia([nueva, { id: "c", tel: "6195550108", when: 50, teleId: "otra", status: "cancelada" }], { cuenta: "", tel: "6195550108" });
+  assert.equal(porTel.id, "c");
+  const enNotas = P.citaPrevia([{ id: "d", notes: "Nivel de crédito. Cuenta 2002.", tel: "", when: 80, teleId: "carly", status: "agendada" }], { cuenta: "2002", tel: "" });
+  assert.equal(enNotas.id, "d");
+  assert.equal(P.citaPrevia([nueva], { cuenta: "9999", tel: "6195550000" }), null);
+});
+
 test("la dirección abre Google Maps", () => {
   assert.equal(P.mapaUrl("123 Main, San Diego, CA 92101"), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("123 Main, San Diego, CA 92101"));
   assert.equal(P.mapaUrl(""), "");

@@ -1401,7 +1401,7 @@ function viewCredito(){
   const telFmtP = t => t && String(t).length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"sin teléfono");
   const item = ([id,x]) => { const ult = (x.intentos||[]).slice(-1)[0]; const ap = x.apptId && S.appts?.[x.apptId]; const av = aviso(x);
     const fondo = av.listo ? "background:#dcfce7;border-left:6px solid #15803d" : "background:#fff7ed;border-left:6px solid #c2410c";
-    return `<button class="item" data-hc="${esc(id)}" style="display:block;${fondo}"><div class="t">${esc(x.nombre)} <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span> ${av.listo?"":`<span class="tag tg-bad">no llamar todavía</span>`} <span class="tag ${x.califica?"tg-good":"tg-warn"}">${x.califica?"Califica":"No califica"}</span></div><div class="m">Número de cuenta ${esc(x.cuenta)} · Debe ${debeDe(x)==null?"—":money(debeDe(x))} · Crédito disponible ${x.creditoDisponible==null||x.creditoDisponible===""?"sin dato":money(x.creditoDisponible)} · Cuota ${x.cuota==null||x.cuota===""?"—":money(x.cuota)}</div><div class="m">Nivel ${x.nivel} · ${x.pagos} pagos · ${esc(telFmtP(x.tel))}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${(x.intentos||[]).length?`${(x.intentos||[]).length} intento(s) · último ${esc(INT_R[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}`:"Nadie lo ha llamado"}${ap?" · cita: "+esc(APPT_ST[ap.status]||ap.status)+(ap.sale?" · vendió":""):""}${x.motivo&&!x.califica?" · "+esc(x.motivo):""}</div></button>`; };
+    return `<button class="item" data-hc="${esc(id)}" style="display:block;${fondo}"><div class="t">${esc(x.nombre)} <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span> ${av.listo?"":`<span class="tag tg-bad">no llamar todavía</span>`} <span class="tag ${x.califica?"tg-good":"tg-warn"}">${x.califica?"Califica":"No califica"}</span> ${etiquetaCita(x.cuenta, x.tel, "")}</div><div class="m">Número de cuenta ${esc(x.cuenta)} · Debe ${debeDe(x)==null?"—":money(debeDe(x))} · Crédito disponible ${x.creditoDisponible==null||x.creditoDisponible===""?"sin dato":money(x.creditoDisponible)} · Cuota ${x.cuota==null||x.cuota===""?"—":money(x.cuota)}</div><div class="m">Nivel ${x.nivel} · ${x.pagos} pagos · ${esc(telFmtP(x.tel))}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${(x.intentos||[]).length?`${(x.intentos||[]).length} intento(s) · último ${esc(INT_R[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}`:"Nadie lo ha llamado"}${ap?" · cita: "+esc(APPT_ST[ap.status]||ap.status)+(ap.sale?" · vendió":""):""}${x.motivo&&!x.califica?" · "+esc(x.motivo):""}</div></button>`; };
   const chips = [["califica","Califican"],["nuevos","Sin llamar"]].concat(importa?[["no","No califican"],["todos","Todos"]]:[]);
   return `<div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button>${importa?`<button class="btn small" id="hc-imp">Importar CSV o JSON</button>`:""}</div>
     <h2>Niveles de crédito <span class="note">${rows.length}</span></h2>
@@ -1473,7 +1473,7 @@ function openCredito(id){
     document.querySelectorAll("[data-hcint]").forEach(b => b.onclick = () => guardar({r:b.dataset.hcint, intentos: firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:b.dataset.hcint}), status: b.dataset.hcint==="ok" ? "llamado" : document.getElementById("hc-st").value}));
     document.getElementById("hc-save").onclick = () => guardar();
     document.getElementById("hc-cita").onclick = () => { const para = document.getElementById("hc-para").value; if (!para) return toast("Elige para quién es la cita."); const own = para===S.uid; if (!own) { if (!S.members[para]) return toast("Esa persona ya no está en el equipo."); S.world = para; }
-      const pre = {name:x.nombre, phone: tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel, notes:"Nivel de crédito Hy Cite. Cuenta "+x.cuenta+". Nivel "+x.nivel+", "+x.pagos+" pagos.", onSaved: aid => credDoc(id).update({status:"cita", apptId:aid, socioId:para, statusAt:Date.now()}).catch(()=>{})};
+      const pre = {name:x.nombre, phone: tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel, cuenta:String(x.cuenta||"").replace(/\D/g,""), desdeLista:true, notes:"Nivel de crédito Hy Cite. Cuenta "+x.cuenta+". Nivel "+x.nivel+", "+x.pagos+" pagos.", onSaved: aid => credDoc(id).update({status:"cita", apptId:aid, socioId:para, statusAt:Date.now()}).catch(()=>{})};
       closeModal(); openCitaForm(own ? "" : "Leads", own, pre); };
   });
 }
@@ -1525,6 +1525,17 @@ function avisoCabe(n){
   if (+n < 1000) return { texto:"Esperar – crédito menor a $1,000", listo:false };
   return { texto:"Listo para llamar", listo:true };
 }
+function citaDeCliente(cuenta, tel, tel2){
+  const PL = window.PortalListas;
+  if (!PL || !PL.citaPrevia) return null;
+  const citas = Object.entries(S.appts||{}).filter(([,a]) => a && a._priv).map(([id,a]) => ({id, cuenta:a.cuenta||"", tel:a.phone||"", notes:a.notes||"", when:a.when||0, teleId:a.agendo||a.teleId||"", status:a.status||""}));
+  return PL.citaPrevia(citas, {cuenta, tel, tel2});
+}
+function etiquetaCita(cuenta, tel, tel2){
+  const c = citaDeCliente(cuenta, tel, tel2);
+  if (!c || !c.when) return "";
+  return `<span class="tag" style="background:#fef3c7;color:#92400e;border:1px solid #d97706">Cita: ${esc(fmt(c.when,{day:"numeric",month:"short"}))}</span>`;
+}
 function portalItem(id, x, prefijo){
   const PL = window.PortalListas;
   const f = fichaDeLista(x);
@@ -1534,7 +1545,7 @@ function portalItem(id, x, prefijo){
   const sig = x.sigue ? (x.sigue < today() ? "Seguimiento atrasado " : "Seguimiento ") + x.sigue : "";
   const lugar = [f.ciudad, f.codigo || f.estado].filter(Boolean).join(", ") || "Sin ciudad ni estado";
   const telPrincipal = f.tel || f.tel2;
-  return `<div class="item" data-pl="${esc(id)}" style="display:block;cursor:pointer;border-left:6px solid ${col.borde};background:${col.fondo}"><div class="t">${prefijo||""}${esc(x.nombre||"Cliente")} <span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span> <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc(PL_ST[x.status]||"Sin llamar")}</span> <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span></div><div class="m">${telLlama(telPrincipal)}${f.tel2 && f.tel2!==telPrincipal?" · otro "+telLlama(f.tel2):""}</div><div class="m">${mapaLink(f.direccion)}</div><div class="m">${esc(lugar)}</div><div class="m">Cuenta ${esc(f.cuenta||"—")} · Debe ${dineroLista(f.debe)} · Cuota ${dineroLista(f.cuota)} · Crédito disponible ${f.disponible==null?"sin dato":dineroLista(f.disponible)}</div><div class="m">${[x.producto||"", x.cumple&&PL?PL.cumpleTxt(x.cumple):"", x.vence?("toca "+x.vence):"", x.promo||""].filter(Boolean).map(esc).join(" · ")}</div><div class="m">${ult ? `${esc(PL_ST[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}` : "Nadie lo ha llamado"}${sig?" · "+esc(sig):""}</div>${puedeQuitarLista()?`<button class="btn small ghost" type="button" data-pquitar="${esc(id)}" style="margin-top:6px">Quitar</button>`:""}</div>`;
+  return `<div class="item" data-pl="${esc(id)}" style="display:block;cursor:pointer;border-left:6px solid ${col.borde};background:${col.fondo}"><div class="t">${prefijo||""}${esc(x.nombre||"Cliente")} <span class="tag" style="background:#fff;color:${col.borde};border:1px solid ${col.borde}">${esc(col.etiqueta)}</span> <span class="tag ${(x.status&&x.status!=="nuevo")?"tg-good":"tg-warn"}">${esc(PL_ST[x.status]||"Sin llamar")}</span> <span class="tag ${av.listo?"tg-good":"tg-warn"}">${esc(av.texto)}</span> ${etiquetaCita(f.cuenta, f.tel, f.tel2)}</div><div class="m">${telLlama(telPrincipal)}${f.tel2 && f.tel2!==telPrincipal?" · otro "+telLlama(f.tel2):""}</div><div class="m">${mapaLink(f.direccion)}</div><div class="m">${esc(lugar)}</div><div class="m">Cuenta ${esc(f.cuenta||"—")} · Debe ${dineroLista(f.debe)} · Cuota ${dineroLista(f.cuota)} · Crédito disponible ${f.disponible==null?"sin dato":dineroLista(f.disponible)}</div><div class="m">${[x.producto||"", x.cumple&&PL?PL.cumpleTxt(x.cumple):"", x.vence?("toca "+x.vence):"", x.promo||""].filter(Boolean).map(esc).join(" · ")}</div><div class="m">${ult ? `${esc(PL_ST[ult.r]||ult.r)} · ${fmt(ult.at,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · ${esc(memberName(ult.by))}` : "Nadie lo ha llamado"}${sig?" · "+esc(sig):""}</div>${puedeQuitarLista()?`<button class="btn small ghost" type="button" data-pquitar="${esc(id)}" style="margin-top:6px">Quitar</button>`:""}</div>`;
 }
 function viewCartucho(){
   const PL = window.PortalListas;
@@ -1620,7 +1631,8 @@ function openPortalCliente(id){
     <label class="f">Notas<textarea class="i" id="pl-n">${esc(x.notes||"")}</textarea></label>
     <label class="f">Próximo seguimiento<input class="i" type="date" id="pl-s" value="${esc(x.sigue||"")}"></label>
     <label class="f">Resultado<select class="i" id="pl-st">${Object.entries(PL_ST).map(([k,v]) => `<option value="${k}" ${(x.status||"nuevo")===k?"selected":""}>${v}</option>`).join("")}</select></label>
-    <div class="row"><button class="btn" id="pl-save">Guardar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
+    <label class="f">¿Para quién es la cita?<select class="i" id="pl-para"><option value="">Escoge</option>${(role()==="tele" ? sociosPara({...S.me, id:S.uid}) : socios()).filter(m => m.role!=="baja").map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label>
+    <div class="row"><button class="btn" id="pl-cita" type="button">📅 Agendar cita</button><button class="btn" id="pl-save">Guardar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     const guardar = async (resultado) => {
       const sigue = (document.getElementById("pl-s").value||"").slice(0,10);
       const notes = document.getElementById("pl-n").value.trim().slice(0,1000);
@@ -1634,6 +1646,13 @@ function openPortalCliente(id){
     };
     document.querySelectorAll("[data-pint]").forEach(b => b.onclick = () => guardar(b.dataset.pint));
     document.getElementById("pl-save").onclick = () => guardar();
+    const cita = document.getElementById("pl-cita"); if (cita) cita.onclick = () => {
+      const para = document.getElementById("pl-para").value; if (!para) return toast("Elige para quién es la cita.");
+      const own = para===S.uid; if (!own) { if (!S.members[para]) return toast("Esa persona ya no está en el equipo."); S.world = para; }
+      const telMostrar = tel.length===10 ? `(${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}` : tel;
+      const pre = {name:x.nombre, phone:telMostrar, tel2:ficha.tel2||"", cuenta:ficha.cuenta||String(x.cuenta||"").replace(/\D/g,""), desdeLista:true, addr:ficha.direccion||"", city:ficha.ciudad||"", notes:(x.lista==="cumple"?"Cumpleaños":x.lista==="mant"?"Mantenimiento de filtro":"Filtros")+". Cuenta "+(ficha.cuenta||x.cuenta||"")+".", onSaved: () => portalDoc(id).update({status:"cita", statusAt:Date.now(), updatedAt:Date.now()}).catch(()=>{})};
+      closeModal(); openCitaForm(own ? "" : "Leads", own, pre);
+    };
   });
 }
 async function importarPortal(file){
