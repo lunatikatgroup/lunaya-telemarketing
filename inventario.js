@@ -156,7 +156,16 @@
     const esMov = tabla.some(function (src) { return pick(src, ["tipo", "type"]) !== ""; });
     return esMov ? filasMovimiento(raw) : filasExistencia(raw);
   }
-  return { codigoDe: codigoDe, aplicar: aplicar, filas: filas, filasExistencia: filasExistencia, filasMovimiento: filasMovimiento, filasPedido: filasPedido, parseTabla: parseTabla, tipoDe: tipoDe, fecha: fecha };
+  /* Busca por nombre o código, sin acentos ni espacios. "cafetera" encuentra "Cafetera 12 tazas". */
+  function buscar(lista, q) {
+    const n = norm(q);
+    if (!n) return [];
+    return (lista || []).filter(function (p) {
+      if (!p) return false;
+      return norm(p.nombre).indexOf(n) >= 0 || norm(p.codigo).indexOf(n) >= 0;
+    }).slice(0, 12);
+  }
+  return { codigoDe: codigoDe, aplicar: aplicar, buscar: buscar, filas: filas, filasExistencia: filasExistencia, filasMovimiento: filasMovimiento, filasPedido: filasPedido, parseTabla: parseTabla, tipoDe: tipoDe, fecha: fecha };
 });
 
 function veInventario(){
@@ -168,13 +177,43 @@ function veInventario(){
 function viewInventario(){
   if (!veInventario()) return `<div class="card empty">El inventario es solo de Katerine y Andrés.</div>`;
   const sec = S.f.inv || "stock";
-  const chips = [["stock","Existencias"],["mov","Movimientos"],["ped","Pedidos a Hy Cite"]];
+  const chips = [["stock","Existencias"],["salida","Salida de producto"],["mov","Movimientos"],["ped","Pedidos a Hy Cite"]];
   const cabeza = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Inventario</h2></div>
     <p class="note">Mercancía de Katerine y Andrés. Lo anotan ellos o Iker, con la cuenta de bots. Una entrada suma, una salida resta y un ajuste deja el conteo que se escribe.</p>
     <div class="chips">${chips.map(([k,l]) => `<button class="chip ${sec===k?"on":""}" data-inv="${k}">${l}</button>`).join("")}</div></div>`;
+  if (sec === "salida") return cabeza + vistaSalida();
   if (sec === "mov") return cabeza + vistaMovimientos();
   if (sec === "ped") return cabeza + vistaPedidos();
   return cabeza + vistaExistencias();
+}
+function vistaSalida(){
+  const I = window.Inventario;
+  const q = S.f.invSalQ || "";
+  const lista = Object.entries(S.inventario || {}).map(([id,x]) => ({ codigo: x.codigo || id, nombre: x.nombre || id, cantidad: Math.max(0, Math.round(+x.cantidad || 0)) }));
+  const hits = I ? I.buscar(lista, q) : [];
+  if (S.f.invSalCod && !hits.some(p => p.codigo === S.f.invSalCod)) S.f.invSalCod = "";
+  if (!S.f.invSalCod && hits.length === 1) S.f.invSalCod = hits[0].codigo;
+  const sel = hits.find(p => p.codigo === S.f.invSalCod) || null;
+  const cant = Math.max(0, Math.round(+S.f.invSalN || 0));
+  const nota = S.f.invSalNota || "";
+  const r = sel && cant > 0 && I ? I.aplicar(sel.cantidad, "salida", cant) : null;
+  const aviso = r && !r.ok ? r.motivo : "";
+  const quedaTxt = !sel ? "" : (r && r.ok ? "Si la registras, quedan " + r.queda + "." : "Hay " + sel.cantidad + ".");
+  const opcion = p => `<button type="button" class="item" data-invsal="${esc(p.codigo)}" style="display:block;text-align:left"><div class="t">${esc(p.nombre)} ${p.codigo===S.f.invSalCod?'<span class="tag tg-good">Elegido</span>':""}</div><div class="m">${esc(p.codigo)} · hay ${p.cantidad}</div></button>`;
+  const hist = Object.entries(S.invMov || {}).filter(([,x]) => x && x.tipo === "salida").sort((a,b) => (b[1].at||0) - (a[1].at||0)).slice(0, 80);
+  const fila = ([,x]) => `<div class="item" style="cursor:default"><div><div class="t">${esc(x.nombre || x.codigo)} <b>−${x.cantidad}</b></div><div class="m">${esc(x.fecha||"")} · lo anotó ${esc(x.byName || "—")} · quedan ${x.queda}${x.razon&&x.razon!=="Salida de producto"?" · "+esc(x.razon):""}${x.cliente&&x.cliente!==x.razon?" · "+esc(x.cliente):""}</div></div></div>`;
+  return `<div class="card"><h2>Salida de producto</h2>
+    <p class="note" style="margin-top:-6px">Escribe el nombre (por ejemplo, cafetera), cuántas salieron y, si quieres, para qué cliente o vendedor. Lunaya las resta y dice cuántas quedan.</p>
+    <label class="f">Producto<input class="i" id="inv-sal-q" value="${esc(q)}" placeholder="cafetera" autocomplete="off"></label>
+    ${q && !hits.length ? `<div class="empty">No hay un producto con ese nombre. Agrégalo en Existencias.</div>` : (hits.length ? `<div class="list">${hits.map(opcion).join("")}</div>` : `<p class="note">Escribe al menos una letra del nombre.</p>`)}
+    ${sel?`<p class="note" style="margin-bottom:0"><b>${esc(sel.nombre)}</b>. ${quedaTxt}</p>`:""}
+    ${aviso?`<div class="banner bad">${esc(aviso)} No se anota y el inventario no baja de 0.</div>`:""}
+    <div class="grid2">
+      <label class="f">Cuántas salieron<input class="i" id="inv-sal-n" type="number" min="1" step="1" value="${cant||""}" placeholder="1"></label>
+      <label class="f">Nota (opcional)<input class="i" id="inv-sal-nota" maxlength="120" value="${esc(nota)}" placeholder="Cliente o vendedor"></label>
+    </div>
+    <button class="btn" id="inv-sal-ok" ${sel&&r&&r.ok?"":"disabled"}>Registrar salida</button></div>
+    <div class="card"><h2>Historial de salidas <span class="note">${hist.length}</span></h2>${hist.length?`<div class="list">${hist.map(fila).join("")}</div>`:`<div class="empty">Todavía no hay salidas.</div>`}</div>`;
 }
 function vistaExistencias(){
   const q = (S.f.invQ || "").trim().toLowerCase();
@@ -208,6 +247,11 @@ function vistaPedidos(){
 function bindInventario(){
   document.querySelectorAll("[data-inv]").forEach(b => b.onclick = () => { S.f.inv = b.dataset.inv; render(); });
   const q = document.getElementById("inv-q"); if (q) q.oninput = () => { S.f.invQ = q.value; render(); };
+  const sq = document.getElementById("inv-sal-q"); if (sq) sq.oninput = () => { S.f.invSalQ = sq.value; S.f.invSalCod = ""; render(); };
+  const sn = document.getElementById("inv-sal-n"); if (sn) sn.oninput = () => { S.f.invSalN = sn.value; render(); };
+  const snota = document.getElementById("inv-sal-nota"); if (snota) snota.oninput = () => { S.f.invSalNota = snota.value; render(); };
+  document.querySelectorAll("[data-invsal]").forEach(b => b.onclick = () => { S.f.invSalCod = b.dataset.invsal; render(); });
+  const sok = document.getElementById("inv-sal-ok"); if (sok) sok.onclick = () => registrarSalida();
   const prod = document.getElementById("inv-prod"); if (prod) prod.onclick = () => openProducto("");
   const mov = document.getElementById("inv-mov"); if (mov) mov.onclick = () => openMovimiento();
   const ped = document.getElementById("inv-ped"); if (ped) ped.onclick = () => openPedido("");
@@ -242,6 +286,23 @@ async function loteMovimientos(lista){
     if (usados) await bt.commit();
   }
   return { n: n, warnings: warnings };
+}
+async function registrarSalida(){
+  const I = window.Inventario;
+  const cod = S.f.invSalCod || "";
+  const p = (S.inventario || {})[cod];
+  const cant = Math.round(+S.f.invSalN || 0);
+  const nota = String(S.f.invSalNota || "").trim().slice(0, 120);
+  if (!p) return toast("Elige el producto de la lista.");
+  const r = I.aplicar(p.cantidad, "salida", cant);
+  if (!r.ok) return toast(r.motivo + " No se anota.");
+  try {
+    await loteMovimientos([{ fecha: typeof today === "function" ? today() : "", codigo: cod, nombre: p.nombre || cod, tipo: "salida", cantidad: cant, razon: nota || "Salida de producto", cliente: nota }]);
+    S.f.invSalN = "";
+    S.f.invSalNota = "";
+    toast("Salieron " + r.cantidad + ". Quedan " + r.queda + ".");
+    render();
+  } catch (e) { console.log(e); toast("No se pudo anotar la salida."); }
 }
 function openProducto(id){
   const x = id ? (S.inventario || {})[id] : null;

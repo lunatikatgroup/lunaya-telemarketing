@@ -32,6 +32,24 @@ test("un movimiento lee tipo, razón y cliente", () => {
   assert.equal(out.rows[0].fecha, "2026-11-28");
 });
 
+test("la salida se busca por nombre y no baja de cero", () => {
+  const lista = [
+    { codigo: "CAF12", nombre: "Cafetera 12 tazas", cantidad: 4 },
+    { codigo: "CAF1", nombre: "Cafetera personal", cantidad: 1 },
+    { codigo: "FP3K", nombre: "Filtro Plus", cantidad: 2 }
+  ];
+  const hits = I.buscar(lista, "cafetera");
+  assert.deepEqual(hits.map(p => p.codigo), ["CAF12", "CAF1"]);
+  assert.deepEqual(I.buscar(lista, "CAF12").map(p => p.codigo), ["CAF12"]);
+  assert.deepEqual(I.buscar([{ codigo: "X", nombre: "Cafetería", cantidad: 1 }], "cafe").map(p => p.codigo), ["X"]);
+  assert.equal(I.buscar(lista, "").length, 0);
+  const poca = I.aplicar(4, "salida", 6);
+  assert.equal(poca.ok, false);
+  assert.equal(poca.queda, 4);
+  assert.match(poca.motivo, /hay 4/);
+  assert.equal(I.aplicar(4, "salida", 4).queda, 0);
+});
+
 test("pegar ítems de un pedido no los toma como existencia", () => {
   const out = I.filasPedido("codigo,nombre,cantidad\n7PC,Olla,3\n");
   assert.equal(out.kind, "pedido");
