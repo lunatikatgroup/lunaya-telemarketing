@@ -123,6 +123,23 @@ test("otro estado tiene color propio y sin dato no", () => {
   assert.equal(P.tonoEstado(""), "");
 });
 
+test("una carga nueva no revive a quien ya se quitó", () => {
+  const base = { nombre: "Ana", tel: "6195550101", saldo: 0 };
+  const fresco = P.fusionarImport(null, base);
+  assert.equal(fresco.quitado, undefined);
+  assert.equal(P.fusionarImport({ quitado: false }, base).quitado, undefined);
+  const sigue = P.fusionarImport({ quitado: true, quitadoMotivo: "recomprado", quitadoPor: "bot1", quitadoAt: 5, nombre: "Viejo" }, base);
+  assert.equal(sigue.quitado, true);
+  assert.equal(sigue.quitadoMotivo, "recomprado");
+  assert.equal(sigue.quitadoPor, "bot1");
+  assert.equal(sigue.quitadoAt, 5);
+  assert.equal(sigue.nombre, "Ana");
+  assert.equal(sigue.tel, "6195550101");
+  assert.equal(P.estaQuitado(sigue), true);
+  assert.equal(P.estaQuitado({}), false);
+  assert.equal(P.fusionarImport({ quitado: true, quitadoMotivo: "inventado" }, base).quitadoMotivo, "otro");
+});
+
 test("la dirección abre Google Maps", () => {
   assert.equal(P.mapaUrl("123 Main, San Diego, CA 92101"), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("123 Main, San Diego, CA 92101"));
   assert.equal(P.mapaUrl(""), "");

@@ -232,6 +232,36 @@ test("la lista del portal la ve la telemarketer y no el público", async () => {
   await assertFails(updateDoc(doc(db(aris), "portallists/filtros_2026-11_1001"), { tel: "0000000000" }));
 });
 
+test("quitar de la lista solo lo hacen la dueña y el bot, y el Excel no lo revive", async () => {
+  const fila = {
+    lista: "cumple", mes: "2026-11", cuenta: "2001", nombre: "Ana Ejemplo", tel: "6195550101", tel2: "",
+    direccion: "123 Main", producto: "", vence: "",
+    saldo: 0, cumple: "11-06", promo: "", detalle: "", estado: "", accion: "", by: "kat", updatedAt: 1,
+    status: "nuevo", notes: "", sigue: "", statusAt: 0, intentos: []
+  };
+  const cuando = 1700000000000;
+  const marca = { quitado: true, quitadoMotivo: "recomprado", quitadoPor: "bot1", quitadoAt: cuando, updatedAt: cuando };
+  await assertSucceeds(setDoc(doc(db(owner), "portallists/cumple_2026-11_2001"), fila));
+  await assertFails(updateDoc(doc(db(aris), "portallists/cumple_2026-11_2001"), Object.assign({}, marca, { quitadoPor: "aris" })));
+  const direccion = env.authenticatedContext("dir2", { email: "dir2@example.com" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(db(ctx), "members/dir2"), { role: "admin", name: "Dirección" });
+  });
+  await assertFails(updateDoc(doc(db(direccion), "portallists/cumple_2026-11_2001"), Object.assign({}, marca, { quitadoPor: "dir2" })));
+  await assertFails(updateDoc(doc(db(bot), "portallists/cumple_2026-11_2001"), Object.assign({}, marca, { quitadoMotivo: "no-vale" })));
+  await assertSucceeds(updateDoc(doc(db(bot), "portallists/cumple_2026-11_2001"), marca));
+  await assertFails(updateDoc(doc(db(owner), "portallists/cumple_2026-11_2001"), { quitado: false, updatedAt: 2 }));
+  await assertSucceeds(setDoc(doc(db(owner), "portallists/cumple_2026-11_2001"), {
+    tel: "6195550108", by: "kat", updatedAt: 3,
+    quitado: true, quitadoMotivo: "recomprado", quitadoPor: "bot1", quitadoAt: cuando
+  }, { merge: true }));
+  await assertFails(setDoc(doc(db(bot), "portallists/cumple_2026-11_2001"), { quitado: false, by: "bot1", updatedAt: 4 }, { merge: true }));
+  await assertSucceeds(setDoc(doc(db(owner), "portallists/cumple_2026-11_2002"), Object.assign({}, fila, { cuenta: "2002" })));
+  await assertSucceeds(updateDoc(doc(db(owner), "portallists/cumple_2026-11_2002"), {
+    quitado: true, quitadoMotivo: "atrasado", quitadoPor: "kat", quitadoAt: cuando, updatedAt: cuando
+  }));
+});
+
 function deposito(by, extra) {
   return Object.assign({
     cliente: "Ana Ejemplo", cuenta: "20000001", telefono: "6195550101", monto: 250,

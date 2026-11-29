@@ -357,6 +357,18 @@
     return parseCumples(aoa || []);
   }
 
+  var MOTIVOS_QUITAR = { recomprado: 1, atrasado: 1, otro: 1 };
+  function estaQuitado(x) { return !!(x && x.quitado === true); }
+  /* Una carga nueva actualiza teléfono y dirección, pero no devuelve a la lista a quien ya se quitó. */
+  function fusionarImport(prev, base) {
+    const out = Object.assign({}, base);
+    if (!estaQuitado(prev)) return out;
+    out.quitado = true;
+    out.quitadoMotivo = MOTIVOS_QUITAR[prev.quitadoMotivo] ? prev.quitadoMotivo : "otro";
+    out.quitadoPor = text(prev.quitadoPor);
+    out.quitadoAt = Number.isFinite(+prev.quitadoAt) ? +prev.quitadoAt : 0;
+    return out;
+  }
   function mapaUrl(direccion) {
     const s = text(direccion);
     if (!s) return "";
@@ -368,5 +380,5 @@
     if (codigo) return "otro";
     return "";
   }
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport };
 });
