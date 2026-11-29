@@ -399,6 +399,62 @@
     return conApellido(cands[0] || "", src.apellido || src.apellidos || src.lastName || "");
   }
 
+  const RES_RECOMPRA = { sin_contactar: "Sin contactar", contactado: "Contactado", acuerdo: "Acuerdo de pago", pagando: "Pagando", recuperado: "Saldo cero/recuperado", no_quiere: "No quiere" };
+  /* Recomprado, chargeback, cargo de vuelta y purgado son la misma marca. */
+  function esMarcaRecompra(texto) {
+    const s = String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return /charge\s*back|cargo\s+de\s+vuelta|\brecomprad|\bpurgad/.test(s);
+  }
+  function idRecompra(cuenta) {
+    const d = String(cuenta || "").replace(/\D/g, "");
+    return d.length >= 4 && d.length <= 20 ? d : "";
+  }
+  function detectarEnCuenta(c) {
+    c = c || {};
+    const bits = [c.notasHy, c.skipNota, c.updateNotas, c.notas];
+    (c.log || []).forEach(function (x) { bits.push(x && (x.nota || x.mensaje)); });
+    return esMarcaRecompra(bits.filter(Boolean).join("\n"));
+  }
+  function diaIso(v) {
+    const s = String(v || "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+  }
+  function dinero(v) {
+    const n = Math.round((+v || 0) * 100) / 100;
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return n;
+  }
+  function armarRecompra(p) {
+    p = p || {};
+    const nombre = String(p.nombre || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!nombre) return { ok: false, motivo: "Escribe el nombre." };
+    const cuenta = idRecompra(p.cuenta);
+    if (!cuenta) return { ok: false, motivo: "El número de cuenta tiene que tener de 4 a 20 dígitos." };
+    const resultado = RES_RECOMPRA[p.resultado] ? p.resultado : "sin_contactar";
+    const notas = (Array.isArray(p.notas) ? p.notas : []).slice(0, 40).map(function (n) {
+      return { at: +n.at || 0, by: String(n.by || "").slice(0, 80), texto: String(n.texto || "").replace(/\s+/g, " ").trim().slice(0, 500) };
+    }).filter(function (n) { return n.texto && n.at; });
+    return {
+      ok: true,
+      id: cuenta,
+      row: {
+        nombre: nombre,
+        cuenta: cuenta,
+        tel: String(p.tel || "").replace(/[^\d+()\-.\s]/g, "").slice(0, 30),
+        fecha: diaIso(p.fecha),
+        monto: dinero(p.monto),
+        saldo: dinero(p.saldo),
+        fuente: String(p.fuente || "manual").replace(/\s+/g, " ").trim().slice(0, 80) || "manual",
+        prox: diaIso(p.prox),
+        responsable: String(p.responsable || "").trim().toLowerCase().slice(0, 80),
+        resultado: resultado,
+        notas: notas,
+        ccliId: String(p.ccliId || "").slice(0, 80)
+      }
+    };
+  }
+  function pendienteRecompra(r) { return !r || !r.resultado || r.resultado === "sin_contactar"; }
+
   /* El correo (en minúsculas) está en cconfig/main.staff. La dueña y el bot se deciden aparte. */
   function enStaffCobranza(email, staff) {
     if (!staff || typeof staff !== "object" || !email) return false;
@@ -433,6 +489,7 @@
   return {
     bucketOf: bucketOf, esSkip: esSkip, esUpdate: esUpdate, updateAprobado: updateAprobado, toneOf: toneOf, canPay: canPay,
     digitsCard: digitsCard, maskCard: maskCard, formatCard: formatCard, safeHttps: safeHttps, safeMail: safeMail,
-    mensajeCliente: mensajeCliente, parseTable: parseTable, sugerirTarjetas: sugerirTarjetas, enStaffCobranza: enStaffCobranza, revisionFecha: revisionFecha, nombreCompleto: nombreCompleto, nombreMasLargo: nombreMasLargo, asDate: asDate, money: money
+    mensajeCliente: mensajeCliente, parseTable: parseTable, sugerirTarjetas: sugerirTarjetas, enStaffCobranza: enStaffCobranza, revisionFecha: revisionFecha, nombreCompleto: nombreCompleto, nombreMasLargo: nombreMasLargo, asDate: asDate, money: money,
+    RES_RECOMPRA: RES_RECOMPRA, esMarcaRecompra: esMarcaRecompra, idRecompra: idRecompra, detectarEnCuenta: detectarEnCuenta, armarRecompra: armarRecompra, pendienteRecompra: pendienteRecompra
   };
 });
