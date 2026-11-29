@@ -11,6 +11,12 @@
     if (d.length === 11 && d[0] === "1") return d.slice(1);
     return d.length >= 10 ? d.slice(-10) : d.slice(0, 20);
   }
+  const MESES = { ene:1, enero:1, jan:1, january:1, feb:2, febrero:2, february:2, mar:3, marzo:3, march:3, abr:4, abril:4, apr:4, april:4, may:5, mayo:5, jun:6, junio:6, june:6, jul:7, julio:7, july:7, ago:8, agosto:8, aug:8, august:8, sep:9, sept:9, septiembre:9, september:9, oct:10, octubre:10, october:10, nov:11, noviembre:11, november:11, dic:12, diciembre:12, dec:12, december:12 };
+  function iso(y, m, d) {
+    y = +y; m = +m; d = +d;
+    if (!y || m < 1 || m > 12 || d < 1 || d > 31) return "";
+    return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
   function fecha(v) {
     if (typeof v === "number" && v > 20000 && v < 80000) {
       const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
@@ -22,9 +28,22 @@
     const s = texto(v);
     let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (m) return m[1] + "-" + m[2] + "-" + m[3];
+    m = s.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})/);
+    if (m) return iso(m[1], m[2], m[3]);
     m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-    if (!m) return "";
-    return m[3] + "-" + String(+m[1]).padStart(2, "0") + "-" + String(+m[2]).padStart(2, "0");
+    if (m) {
+      const a = +m[1], b = +m[2];
+      if (a > 12 && b <= 12) return iso(m[3], b, a);
+      return iso(m[3], a, b);
+    }
+    const n = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    m = n.match(/^(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4})$/);
+    if (m && MESES[m[2]]) return iso(m[3], MESES[m[2]], m[1]);
+    m = n.match(/^([a-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+    if (m && MESES[m[1]]) return iso(m[3], MESES[m[1]], m[2]);
+    m = n.match(/^(\d{1,2})[-\s]([a-z]+)[-\s](\d{4})$/);
+    if (m && MESES[m[2]]) return iso(m[3], MESES[m[2]], m[1]);
+    return "";
   }
   function monto(v) {
     const n = +String(v == null ? "" : v).replace(/[$,\s]/g, "");
@@ -118,7 +137,7 @@
     if (m.upline === ownerId) return true;
     return m.invitedBy === ownerId;
   }
-  return { filas: filas, visibleEn: visibleEn, ordenId: ordenId, addMonths: addMonths, fechaDe: fechaDe, esDistribucionPrincipal: esDistribucionPrincipal };
+  return { filas: filas, visibleEn: visibleEn, ordenId: ordenId, addMonths: addMonths, fechaDe: fechaDe, esMalCredito: mal, esDistribucionPrincipal: esDistribucionPrincipal };
 });
 
 const VC_ST = {pendiente:"Pendiente", contactado:"Contactado", cita:"Cita", no_interesado:"No interesado"};
@@ -155,14 +174,16 @@ function citasCanceladasKat(){
 function nCancelPend(){
   const hoy = typeof today==="function" ? today() : "";
   const C = window.Canceladas;
-  const royal = Object.values(S.canceladas||{}).filter(x => !x.mal_credito && (x.estado_seguimiento||"pendiente")==="pendiente" && C && C.visibleEn(x.fecha_cancelacion, hoy)).length;
+  const mala = x => C && C.esMalCredito ? C.esMalCredito(x.mal_credito) : !!x.mal_credito;
+  const royal = Object.values(S.canceladas||{}).filter(x => !mala(x) && (x.estado_seguimiento||"pendiente")==="pendiente" && C && C.visibleEn(x.fecha_cancelacion, hoy)).length;
   return royal + citasCanceladasKat().length;
 }
 function viewCanceladas(){
   if (!veCanceladas()) return `<div class="card empty">Esta lista es de Dirección y de las telemarketers del programa.</div>`;
   const C = window.Canceladas;
   const hoy = today();
-  const all = Object.entries(S.canceladas||{}).filter(([,x]) => !x.mal_credito);
+  const mala = x => C && C.esMalCredito ? C.esMalCredito(x.mal_credito) : !!x.mal_credito;
+  const all = Object.entries(S.canceladas||{}).filter(([,x]) => !mala(x));
   const isoDe = x => C && C.fechaDe ? C.fechaDe(x.fecha_cancelacion) : "";
   const listas = all.filter(([,x]) => C && C.visibleEn(x.fecha_cancelacion, hoy));
   const sinFecha = all.filter(([,x]) => !isoDe(x)).length;
@@ -170,18 +191,19 @@ function viewCanceladas(){
   const anio = S.f.vcAnio || "todos";
   const est = S.f.vcEst || "pendiente";
   const q = (S.f.vcQ||"").trim().toLowerCase();
-  const anos = [...new Set(listas.map(([,x]) => String(x.fecha_cancelacion||"").slice(0,4)).filter(Boolean))].sort();
+  const anos = [...new Set(listas.map(([,x]) => isoDe(x).slice(0,4)).filter(Boolean))].sort();
   let rows = listas.filter(([,x]) => {
-    if (anio!=="todos" && String(x.fecha_cancelacion||"").slice(0,4)!==anio) return false;
+    if (anio!=="todos" && isoDe(x).slice(0,4)!==anio) return false;
     if (est!=="todos" && (x.estado_seguimiento||"pendiente")!==est) return false;
     if (!q) return true;
     return [x.cliente, x.orden, x.telefono, x.direccion, x.emprendedor, x.productos, x.razon].join(" ").toLowerCase().includes(q);
   });
-  rows.sort((a,b) => String(a[1].fecha_cancelacion||"").localeCompare(String(b[1].fecha_cancelacion||"")) || String(a[1].cliente).localeCompare(String(b[1].cliente), "es"));
+  const pend = x => (x.estado_seguimiento||"pendiente")==="pendiente" ? 0 : 1;
+  rows.sort((a,b) => pend(a[1]) - pend(b[1]) || (isoDe(a[1]) || "9999").localeCompare(isoDe(b[1]) || "9999") || String(a[1].cliente).localeCompare(String(b[1].cliente), "es"));
   const telFmt = t => t && String(t).length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"sin teléfono");
   const dist = distCancelDe();
   const importaKat = !dist && (S.isOwner || esBot() || S.me?.role==="admin");
-  const item = ([id,x]) => `<button class="item" data-vc="${esc(id)}" style="display:block"><div class="t">${esc(x.cliente)} ${typeof marcaEstado==="function"?marcaEstado(x.direccion, x.telefono):""} <span class="tag ${(x.estado_seguimiento&&x.estado_seguimiento!=="pendiente")?"tg-good":"tg-warn"}">${esc(VC_ST[x.estado_seguimiento]||"Pendiente")}</span></div><div class="m">Orden ${esc(x.orden)} · ${esc(telFmt(x.telefono))} · cancelada ${esc(x.fecha_cancelacion||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${esc([x.productos, x.direccion, x.razon].filter(Boolean).join(" · "))}</div>${x.notas?`<div class="m">${esc(x.notas)}</div>`:""}</button>`;
+  const item = ([id,x]) => `<button class="item" data-vc="${esc(id)}" style="display:block"><div class="t">${esc(x.cliente)} ${typeof marcaEstado==="function"?marcaEstado(x.direccion, x.telefono):""} <span class="tag ${(x.estado_seguimiento&&x.estado_seguimiento!=="pendiente")?"tg-good":"tg-warn"}">${esc(VC_ST[x.estado_seguimiento]||"Pendiente")}</span></div><div class="m">Orden ${esc(x.orden)} · ${esc(telFmt(x.telefono))} · cancelada ${esc(isoDe(x)||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${esc([x.productos, x.direccion, x.razon].filter(Boolean).join(" · "))}</div>${x.notas?`<div class="m">${esc(x.notas)}</div>`:""}</button>`;
   const lunaya = citasCanceladasKat().filter(([,a]) => {
     if (!q) return true;
     const nombre = typeof cName==="function" ? cName(a) : "";
@@ -200,7 +222,7 @@ function viewCanceladas(){
     <div class="chips" style="margin-top:8px"><button class="chip ${anio==="todos"?"on":""}" data-vcanio="todos">Todos los años</button>${anos.map(a => `<button class="chip ${anio===a?"on":""}" data-vcanio="${a}">${a}</button>`).join("")}</div>
     <div class="chips">${[["pendiente","Pendiente"],["contactado","Contactado"],["cita","Cita"],["no_interesado","No interesado"],["todos","Todos"]].map(([k,l]) => `<button class="chip ${est===k?"on":""}" data-vcest="${k}">${l}</button>`).join("")}</div></div>
     ${bloqueLunaya}
-    <div class="card"><h2>Para volver a llamar <span class="note">${rows.length}</span></h2>${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${listas.length?"Nadie en este filtro.":(dist?"No hay cancelaciones con 2 meses o más.":"No hay órdenes de RoyalOne con 2 meses o más. Si el archivo todavía no se subió, lo sube la dueña o la cuenta de bots.")}</div>`}</div>`;
+    <div class="card"><h2>Para volver a llamar <span class="note">${rows.length}</span></h2>${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${S.cancelErr?"No se pudieron cargar las órdenes de RoyalOne. Recarga la página.":(listas.length?"Nadie en este filtro.":(dist?"No hay cancelaciones con 2 meses o más.":"No hay órdenes de RoyalOne con 2 meses o más. Si el archivo todavía no se subió, lo sube la dueña o la cuenta de bots."))}</div>`}</div>`;
 }
 function bindCanceladas(){
   const q = document.getElementById("vc-q"); if (q) q.oninput = () => { S.f.vcQ = q.value; render(); };
