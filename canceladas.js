@@ -104,7 +104,21 @@
     });
     return { rows: [...by.values()], warnings: warnings };
   }
-  return { filas: filas, visibleEn: visibleEn, ordenId: ordenId, addMonths: addMonths, fechaDe: fechaDe };
+  /* La distribución de Katerine: ella y sus emprendedores directos. No Andrés ni su grupo. */
+  function esDistribucionPrincipal(socioId, ownerId, members) {
+    if (!socioId || !ownerId) return false;
+    if (socioId === ownerId) return true;
+    const m = (members || {})[socioId];
+    if (!m || m.role !== "socio") return false;
+    if (m.tipo === "Socio distribuidor") return false;
+    const nom = String(m.name || "");
+    const plano = nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (m.leadsPropios === true || /andr[eé]s\s+mantilla/i.test(nom) || /andres\s+mantilla/i.test(plano)) return false;
+    if (m.upline && m.upline !== ownerId) return false;
+    if (m.upline === ownerId) return true;
+    return m.invitedBy === ownerId;
+  }
+  return { filas: filas, visibleEn: visibleEn, ordenId: ordenId, addMonths: addMonths, fechaDe: fechaDe, esDistribucionPrincipal: esDistribucionPrincipal };
 });
 
 const VC_ST = {pendiente:"Pendiente", contactado:"Contactado", cita:"Cita", no_interesado:"No interesado"};
@@ -125,10 +139,24 @@ function veCanceladas(r){
   if (distCancelDe()) return true;
   return !!(S.isOwner || (typeof esBot==="function" && esBot()) || S.me?.role==="admin" || ((r|| (typeof role==="function" ? role() : ""))==="tele" && !S.me?.upline));
 }
+function duenaCancelId(){
+  const k = typeof ownerUid==="function" ? ownerUid() : "";
+  if (k) return k;
+  return S.isOwner ? S.uid : "";
+}
+function citasCanceladasKat(){
+  if (distCancelDe()) return [];
+  const C = window.Canceladas;
+  const K = duenaCancelId();
+  if (!C || !C.esDistribucionPrincipal || !K) return [];
+  return Object.entries(S.appts||{}).filter(([,a]) => a && a.sale && a.saleStatus==="cancelada" && a.tipoVisita!=="servicio" && C.esDistribucionPrincipal(a.socioId, K, S.members||{}))
+    .sort((a,b) => (b[1].when||0) - (a[1].when||0));
+}
 function nCancelPend(){
   const hoy = typeof today==="function" ? today() : "";
   const C = window.Canceladas;
-  return Object.values(S.canceladas||{}).filter(x => !x.mal_credito && (x.estado_seguimiento||"pendiente")==="pendiente" && C && C.visibleEn(x.fecha_cancelacion, hoy)).length;
+  const royal = Object.values(S.canceladas||{}).filter(x => !x.mal_credito && (x.estado_seguimiento||"pendiente")==="pendiente" && C && C.visibleEn(x.fecha_cancelacion, hoy)).length;
+  return royal + citasCanceladasKat().length;
 }
 function viewCanceladas(){
   if (!veCanceladas()) return `<div class="card empty">Esta lista es de Dirección y de las telemarketers del programa.</div>`;
@@ -154,15 +182,25 @@ function viewCanceladas(){
   const dist = distCancelDe();
   const importaKat = !dist && (S.isOwner || esBot() || S.me?.role==="admin");
   const item = ([id,x]) => `<button class="item" data-vc="${esc(id)}" style="display:block"><div class="t">${esc(x.cliente)} <span class="tag ${(x.estado_seguimiento&&x.estado_seguimiento!=="pendiente")?"tg-good":"tg-warn"}">${esc(VC_ST[x.estado_seguimiento]||"Pendiente")}</span></div><div class="m">Orden ${esc(x.orden)} · ${esc(telFmt(x.telefono))} · cancelada ${esc(x.fecha_cancelacion||"sin fecha")}${x.total?" · "+money(x.total):""}${x.emprendedor?" · "+esc(x.emprendedor):""}</div><div class="m">${esc([x.productos, x.direccion, x.razon].filter(Boolean).join(" · "))}</div>${x.notas?`<div class="m">${esc(x.notas)}</div>`:""}</button>`;
+  const lunaya = citasCanceladasKat().filter(([,a]) => {
+    if (!q) return true;
+    const nombre = typeof cName==="function" ? cName(a) : "";
+    return [nombre, a.client, a.city, typeof memberName==="function" ? memberName(a.socioId) : ""].join(" ").toLowerCase().includes(q);
+  });
+  const bloqueLunaya = dist ? "" : `<div class="card"><h2>Canceladas en Lunaya <span class="note">${lunaya.length}</span></h2><p class="note" style="margin-top:-6px">Ventas de Katerine y de sus emprendedores directos que aquí se marcaron canceladas. No incluyen la distribución de Andrés.</p>${lunaya.length?`<div class="list">${lunaya.map(([id,a]) => `<button class="item" data-appt="${esc(id)}" style="display:block"><div class="t">${esc(typeof cName==="function"?cName(a):"Cliente")} <span class="tag tg-bad">Cancelada</span></div><div class="m">${fmt(a.when||0,{day:"numeric",month:"short"})}${a.amount?" · "+money(+a.amount||0):""} · vendió ${esc(memberName(a.socioId))}</div></button>`).join("")}</div>`:`<div class="empty">Todavía no hay ventas marcadas como canceladas de Katerine ni de sus emprendedores directos.</div>`}</div>`;
   const volver = S.view!=="cancel" ? `<button class="btn ghost small" id="la-back">← Áreas</button>` : "";
   const subir = dist ? `<label class="btn small">Subir CSV, Excel o JSON<input id="vc-file" type="file" accept=".csv,.xlsx,.xls,.json,text/csv,application/json" hidden></label><button class="btn small ghost" id="vc-imp">Pegar tabla</button>` : (importaKat ? `<button class="btn small" id="vc-imp">Importar CSV o JSON</button>` : "");
+  const nota = dist
+    ? "Cancelaciones de tu distribución. No incluyen las de Katerine."
+    : "De tu distribución: las tuyas y las de tus emprendedores directos. No salen las de Andrés. El archivo de RoyalOne, si falta, lo sube la dueña o la cuenta de bots.";
   return `<div class="card"><div class="row" style="justify-content:space-between">${volver}${subir}</div>
-    <h2>Ventas canceladas <span class="note">${rows.length}</span></h2>
-    <p class="note">${dist?"Cancelaciones de tu distribución. No incluyen las de Katerine.":"Órdenes canceladas en RoyalOne."} Se llaman para volver a sacar cita. Solo salen cuando ya pasaron 2 meses de la cancelación.${recientes?` Hay ${recientes} más reciente${recientes===1?"":"s"} guardada${recientes===1?"":"s"} que todavía no se muestra${recientes===1?"":"n"}.`:""}${sinFecha?` Hay ${sinFecha} sin fecha de cancelación: hay que volver a importar el archivo para que se lea la columna fecha_cancelacion.`:""}</p>
+    <h2>Ventas canceladas</h2>
+    <p class="note">${nota} ${dist?"Se llaman para volver a sacar cita. ":""}Las de RoyalOne solo salen cuando ya pasaron 2 meses de la cancelación.${recientes?` Hay ${recientes} más reciente${recientes===1?"":"s"} guardada${recientes===1?"":"s"} que todavía no se muestra${recientes===1?"":"n"}.`:""}${sinFecha?` Hay ${sinFecha} sin fecha de cancelación: hay que volver a importar el archivo para que se lea la columna fecha_cancelacion.`:""}</p>
     <input class="i" id="vc-q" placeholder="Buscar cliente, orden o teléfono" value="${esc(q)}">
     <div class="chips" style="margin-top:8px"><button class="chip ${anio==="todos"?"on":""}" data-vcanio="todos">Todos los años</button>${anos.map(a => `<button class="chip ${anio===a?"on":""}" data-vcanio="${a}">${a}</button>`).join("")}</div>
     <div class="chips">${[["pendiente","Pendiente"],["contactado","Contactado"],["cita","Cita"],["no_interesado","No interesado"],["todos","Todos"]].map(([k,l]) => `<button class="chip ${est===k?"on":""}" data-vcest="${k}">${l}</button>`).join("")}</div></div>
-    <div class="card">${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${listas.length?"Nadie en este filtro.":"No hay cancelaciones con 2 meses o más."}</div>`}</div>`;
+    ${bloqueLunaya}
+    <div class="card"><h2>Para volver a llamar <span class="note">${rows.length}</span></h2>${rows.length?`<div class="list">${rows.map(item).join("")}</div>`:`<div class="empty">${listas.length?"Nadie en este filtro.":(dist?"No hay cancelaciones con 2 meses o más.":"No hay órdenes de RoyalOne con 2 meses o más. Si el archivo todavía no se subió, lo sube la dueña o la cuenta de bots.")}</div>`}</div>`;
 }
 function bindCanceladas(){
   const q = document.getElementById("vc-q"); if (q) q.oninput = () => { S.f.vcQ = q.value; render(); };
