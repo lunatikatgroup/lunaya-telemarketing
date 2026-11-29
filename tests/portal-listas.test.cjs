@@ -74,6 +74,24 @@ test("el cartucho abre el mes actual, no el mantenimiento más lejano", () => {
   assert.equal(P.mesParaVer([], "2026-11", ""), "2026-11");
 });
 
+test("el estado sale con nombre completo, de la dirección o del teléfono", () => {
+  assert.equal(P.nombreEstado("CA"), "California");
+  assert.equal(P.nombreEstado("NY"), "Nueva York");
+  assert.equal(P.nombreEstado("FL"), "Florida");
+  assert.equal(P.lugarDe("1 Palm, Miami, FL 33101").codigo, "FL");
+  assert.equal(P.lugarDe("20 Lake, Orlando, Florida 32801").codigo, "FL");
+  const deDir = P.estadoCliente({ direccion: "1 Palm, Miami, FL 33101", tel: "6195550101" });
+  assert.equal(deDir.codigo, "FL");
+  assert.equal(deDir.nombre, "Florida");
+  const deTel = P.estadoCliente({ direccion: "", tel: "3055550101" });
+  assert.equal(deTel.codigo, "FL");
+  assert.equal(deTel.nombre, "Florida");
+  const deNY = P.estadoCliente({ tel: "7185550101" });
+  assert.equal(deNY.nombre, "Nueva York");
+  assert.equal(P.estadoCliente({}).codigo, "");
+  assert.equal(P.estadoCliente({}).nombre, "");
+});
+
 test("la dirección dice si es California o Nueva York", () => {
   assert.equal(P.lugarDe("123 Main, San Diego, CA 92101").codigo, "CA");
   assert.equal(P.lugarDe("123 Main, San Diego, CA 92101").ciudad, "San Diego");
@@ -138,6 +156,26 @@ test("una carga nueva no revive a quien ya se quitó", () => {
   assert.equal(P.estaQuitado(sigue), true);
   assert.equal(P.estaQuitado({}), false);
   assert.equal(P.fusionarImport({ quitado: true, quitadoMotivo: "inventado" }, base).quitadoMotivo, "otro");
+});
+
+test("la cita previa sale por la cuenta y, si no hay, por el teléfono", () => {
+  const vieja = { id: "a", cuenta: "1001", tel: "6195550101", when: 100, teleId: "carly", status: "hecha" };
+  const nueva = { id: "b", cuenta: "", tel: "6195550199", when: 300, teleId: "kat", status: "agendada" };
+  const porCuenta = P.citaPrevia([vieja, nueva], { cuenta: "1001", tel: "6195550199" });
+  assert.equal(porCuenta.id, "a");
+  assert.equal(porCuenta.teleId, "carly");
+  assert.equal(porCuenta.status, "hecha");
+  const porTel = P.citaPrevia([nueva, { id: "c", tel: "6195550108", when: 50, teleId: "otra", status: "cancelada" }], { cuenta: "", tel: "6195550108" });
+  assert.equal(porTel.id, "c");
+  const enNotas = P.citaPrevia([{ id: "d", notes: "Nivel de crédito. Cuenta 2002.", tel: "", when: 80, teleId: "carly", status: "agendada" }], { cuenta: "2002", tel: "" });
+  assert.equal(enNotas.id, "d");
+  assert.equal(P.citaPrevia([nueva], { cuenta: "9999", tel: "6195550000" }), null);
+  const porNombre = P.citaPrevia([{ id: "e", nombre: "María López", tel: "6195550001", when: 90, teleId: "carly", status: "no_se_hizo", nota: "No estaba" }], { cuenta: "", tel: "6195552222", nombre: "Maria Lopez" });
+  assert.equal(porNombre.id, "e");
+  assert.equal(P.textoResultado(porNombre), "No se hizo. No estaba");
+  assert.equal(P.textoResultado({ sale: true, saleStatus: "aprobada", status: "hecha", nota: "" }), "Vendida");
+  assert.equal(P.textoResultado({ sale: true, saleStatus: "cancelada", status: "hecha" }), "Venta cancelada");
+  assert.equal(P.citaPrevia([{ id: "f", nombre: "Ana", tel: "", when: 1, status: "agendada" }], { cuenta: "", tel: "", nombre: "Ana" }), null);
 });
 
 test("la dirección abre Google Maps", () => {

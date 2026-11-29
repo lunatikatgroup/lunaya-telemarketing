@@ -266,12 +266,78 @@
   function normNombre(s) {
     return String(s == null ? "" : s).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
   }
+  var NOMBRE_ESTADO = {
+    AL:"Alabama", AK:"Alaska", AZ:"Arizona", AR:"Arkansas", CA:"California", CO:"Colorado",
+    CT:"Connecticut", DE:"Delaware", FL:"Florida", GA:"Georgia", HI:"Hawái", ID:"Idaho",
+    IL:"Illinois", IN:"Indiana", IA:"Iowa", KS:"Kansas", KY:"Kentucky", LA:"Luisiana",
+    ME:"Maine", MD:"Maryland", MA:"Massachusetts", MI:"Míchigan", MN:"Minnesota",
+    MS:"Misisipi", MO:"Misuri", MT:"Montana", NE:"Nebraska", NV:"Nevada", NH:"Nuevo Hampshire",
+    NJ:"Nueva Jersey", NM:"Nuevo México", NY:"Nueva York", NC:"Carolina del Norte",
+    ND:"Dakota del Norte", OH:"Ohio", OK:"Oklahoma", OR:"Oregón", PA:"Pensilvania",
+    RI:"Rhode Island", SC:"Carolina del Sur", SD:"Dakota del Sur", TN:"Tennessee",
+    TX:"Texas", UT:"Utah", VT:"Vermont", VA:"Virginia", WA:"Washington", WV:"Virginia Occidental",
+    WI:"Wisconsin", WY:"Wyoming", DC:"Washington D. C."
+  };
+  var NOMBRE_A_CODIGO = {
+    alabama:"AL", alaska:"AK", arizona:"AZ", arkansas:"AR", california:"CA", calif:"CA",
+    colorado:"CO", connecticut:"CT", delaware:"DE", florida:"FL", georgia:"GA", hawaii:"HI", hawai:"HI",
+    idaho:"ID", illinois:"IL", indiana:"IN", iowa:"IA", kansas:"KS", kentucky:"KY",
+    louisiana:"LA", luisiana:"LA", maine:"ME", maryland:"MD", massachusetts:"MA",
+    michigan:"MI", minnesota:"MN", mississippi:"MS", misisipi:"MS", missouri:"MO", misuri:"MO",
+    montana:"MT", nebraska:"NE", nevada:"NV", "new hampshire":"NH", "nuevo hampshire":"NH",
+    "new jersey":"NJ", "nueva jersey":"NJ", "new mexico":"NM", "nuevo mexico":"NM",
+    "new york":"NY", "nueva york":"NY", "n y":"NY", "north carolina":"NC", "carolina del norte":"NC",
+    "north dakota":"ND", "dakota del norte":"ND", ohio:"OH", oklahoma:"OK", oregon:"OR",
+    pennsylvania:"PA", pensilvania:"PA", "rhode island":"RI", "south carolina":"SC", "carolina del sur":"SC",
+    "south dakota":"SD", "dakota del sur":"SD", tennessee:"TN", texas:"TX", utah:"UT", vermont:"VT",
+    virginia:"VA", washington:"WA", "west virginia":"WV", "virginia occidental":"WV",
+    wisconsin:"WI", wyoming:"WY", "district of columbia":"DC", "washington dc":"DC", "washington d c":"DC"
+  };
+  var AREA_ESTADO = {};
+  function cargarAreas(codigo, lista) {
+    lista.split(" ").forEach(function (n) { if (n) AREA_ESTADO[n] = codigo; });
+  }
+  cargarAreas("CA", "209 213 279 310 323 341 408 415 424 442 510 530 559 562 619 626 628 650 657 661 669 707 714 747 760 805 818 831 858 909 916 925 949 951");
+  cargarAreas("NY", "212 315 332 347 363 516 518 585 607 631 646 680 716 718 838 845 914 917 929 934");
+  cargarAreas("FL", "239 305 321 324 352 386 407 448 561 645 656 689 727 754 772 786 813 850 863 904 941 954");
+  cargarAreas("TX", "210 214 254 281 325 346 361 409 430 432 469 512 682 713 726 737 806 817 830 832 903 915 936 940 945 956 972 979");
+  cargarAreas("NJ", "201 551 609 640 732 848 856 862 908 973");
+  cargarAreas("AZ", "480 520 602 623 928");
+  cargarAreas("NV", "702 725 775");
+  cargarAreas("IL", "217 224 309 312 331 447 464 618 630 708 773 779 815 847 872");
+  cargarAreas("PA", "215 223 267 272 412 445 484 570 610 717 724 814 878");
+  cargarAreas("GA", "229 404 470 478 678 706 762 770 912 943");
+  cargarAreas("NC", "252 336 472 704 743 828 910 919 980 984");
+  cargarAreas("OH", "216 220 234 326 330 380 419 436 440 513 567 614 740 937");
+  cargarAreas("WA", "206 253 360 425 509 564");
+  cargarAreas("CO", "303 719 720 970 983");
+  cargarAreas("MA", "339 351 413 508 617 774 781 857 978");
+  cargarAreas("VA", "276 434 540 571 703 757 804 826 948");
+  cargarAreas("OR", "458 503 541 971");
+  cargarAreas("TN", "423 615 629 731 865 901 931");
+  cargarAreas("MI", "231 248 269 313 517 586 616 679 734 810 906 947 989");
+  cargarAreas("MD", "227 240 301 410 443 667");
   function codigoEstado(v) {
-    const s = String(v == null ? "" : v).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    if (s === "ca" || s === "california" || s === "calif") return "CA";
-    if (s === "ny" || s === "new york" || s === "n y" || s === "n.y.") return "NY";
-    const ab = s.toUpperCase();
-    return /^[A-Z]{2}$/.test(ab) ? ab : "";
+    const s = String(v == null ? "" : v).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\./g, "").replace(/\s+/g, " ");
+    if (NOMBRE_A_CODIGO[s]) return NOMBRE_A_CODIGO[s];
+    const ab = s.replace(/[^a-z]/g, "").toUpperCase();
+    return ab.length === 2 && NOMBRE_ESTADO[ab] ? ab : "";
+  }
+  function nombreEstado(codigo) {
+    return NOMBRE_ESTADO[codigo] || "";
+  }
+  function estadoPorTelefono(tel) {
+    const d = diezTel(tel);
+    if (d.length !== 10) return "";
+    return AREA_ESTADO[d.slice(0, 3)] || "";
+  }
+  function estadoEnTexto(s) {
+    const raw = " " + String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\./g, " ").replace(/\s+/g, " ") + " ";
+    const keys = Object.keys(NOMBRE_A_CODIGO).filter(function (k) { return k.length > 2; }).sort(function (a, b) { return b.length - a.length; });
+    for (let i = 0; i < keys.length; i++) {
+      if (raw.indexOf(" " + keys[i] + " ") >= 0) return NOMBRE_A_CODIGO[keys[i]];
+    }
+    return "";
   }
   /* Ciudad y estado salen de la dirección ya guardada. No hace falta un campo nuevo. */
   function lugarDe(direccion) {
@@ -289,7 +355,18 @@
     }
     if (/\bcalifornia\b/i.test(s) || /\bCA\b/.test(s)) return { ciudad: "", estado: "CA", codigo: "CA" };
     if (/\bnew york\b/i.test(s) || /\bNY\b/.test(s)) return { ciudad: "", estado: "NY", codigo: "NY" };
+    const extra = estadoEnTexto(s);
+    if (extra) return { ciudad: "", estado: extra, codigo: extra };
     return { ciudad: "", estado: "", codigo: "" };
+  }
+  /* Dirección primero. Si no trae estado, el área del teléfono. */
+  function estadoCliente(opts) {
+    opts = opts || {};
+    let codigo = codigoEstado(opts.codigo || opts.estado || "");
+    if (!codigo && opts.direccion) codigo = lugarDe(opts.direccion).codigo;
+    if (!codigo) codigo = estadoPorTelefono(opts.tel || opts.telefono || "");
+    if (!codigo && opts.tel2) codigo = estadoPorTelefono(opts.tel2);
+    return { codigo: codigo, nombre: nombreEstado(codigo) };
   }
   function armarDireccion(calle, ciudad, estado, zip) {
     const c = text(calle), ci = text(ciudad), es = text(estado), z = text(zip);
@@ -374,11 +451,64 @@
     if (!s) return "";
     return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s);
   }
+  function diezTel(v) {
+    const d = String(v == null ? "" : v).replace(/\D/g, "");
+    if (d.length === 11 && d[0] === "1") return d.slice(1);
+    return d.length >= 10 ? d.slice(-10) : "";
+  }
+  function cuentaClave(v) {
+    const d = String(v == null ? "" : v).replace(/\D/g, "");
+    return d.length >= 4 && d.length <= 12 ? d : "";
+  }
+  function cuentaEnNotas(notes) {
+    const m = String(notes || "").match(/cuenta\s*[:#]?\s*(\d{4,12})/i);
+    return m ? m[1] : "";
+  }
+  /* Cuenta, si hay. Si no, teléfono. Si tampoco hay cuenta, el nombre completo. */
+  function citaPrevia(citas, cliente) {
+    const cuenta = cuentaClave(cliente && cliente.cuenta);
+    const tels = [diezTel(cliente && cliente.tel), diezTel(cliente && cliente.tel2)].filter(function (t, i, arr) { return t && arr.indexOf(t) === i; });
+    const nombre = normNombre(cliente && cliente.nombre);
+    const rows = (citas || []).map(function (c) {
+      return {
+        id: c && c.id || "",
+        cuenta: cuentaClave(c && c.cuenta) || cuentaEnNotas(c && c.notes),
+        tel: diezTel(c && (c.tel || c.phone)),
+        nombre: normNombre(c && (c.nombre || c.client)),
+        when: c && Number.isFinite(+c.when) ? +c.when : 0,
+        teleId: c && (c.teleId || "") || "",
+        status: c && (c.status || "") || "",
+        sale: !!(c && c.sale),
+        saleStatus: c && (c.saleStatus || "") || "",
+        nota: String(c && c.nota || "").replace(/\s+/g, " ").trim().slice(0, 300)
+      };
+    });
+    let hits = cuenta ? rows.filter(function (c) { return c.cuenta === cuenta; }) : [];
+    if (!hits.length) hits = rows.filter(function (c) { return c.tel && tels.indexOf(c.tel) >= 0; });
+    if (!hits.length && !cuenta && nombre.length >= 6) hits = rows.filter(function (c) { return c.nombre === nombre; });
+    if (!hits.length) return null;
+    hits.sort(function (a, b) { return b.when - a.when; });
+    return hits[0];
+  }
+  function textoResultado(c) {
+    if (!c) return "";
+    let base = "";
+    if (c.sale && c.saleStatus === "cancelada") base = "Venta cancelada";
+    else if (c.sale && c.saleStatus === "aprobada") base = "Vendida";
+    else if (c.sale) base = "Vendida";
+    else if (c.status === "no_se_hizo") base = "No se hizo";
+    else if (c.status === "cancelada") base = "Cancelada";
+    else if (c.status === "hecha") base = "Demostración hecha, sin venta";
+    else if (c.status === "agendada") base = "Agendada";
+    const nota = String(c.nota || "").replace(/\s+/g, " ").trim();
+    if (nota && base && nota.toLowerCase() !== base.toLowerCase()) return base + ". " + nota;
+    return nota || base;
+  }
   function tonoEstado(codigo) {
     if (codigo === "CA") return "ca";
     if (codigo === "NY") return "ny";
     if (codigo) return "otro";
     return "";
   }
-  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport };
+  return { parse: parse, detect: detect, parseMantRows: parseMantRows, parseTabla: parseTabla, parseAoa: parseAoa, addMonthsISO: addMonthsISO, docId: docId, serialToISO: serialToISO, parseCumple: parseCumple, cumpleTxt: cumpleTxt, telDigits: telDigits, mesParaVer: mesParaVer, normNombre: normNombre, lugarDe: lugarDe, armarDireccion: armarDireccion, indiceCredito: indiceCredito, cruzar: cruzar, mapaUrl: mapaUrl, tonoEstado: tonoEstado, estaQuitado: estaQuitado, fusionarImport: fusionarImport, citaPrevia: citaPrevia, textoResultado: textoResultado, nombreEstado: nombreEstado, estadoCliente: estadoCliente };
 });
