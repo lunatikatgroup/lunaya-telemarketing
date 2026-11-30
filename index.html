@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611301500"></script>
-<script src="anuncios.js?v=202611301500"></script>
-<script src="tabla.js?v=202611301500"></script>
-<script src="historia.js?v=202611301500"></script>
-<script src="credito.js?v=202611301500"></script>
-<script src="portal-listas.js?v=202611301500"></script>
-<script src="referidos.js?v=202611301500"></script>
-<script src="origen.js?v=202611301500"></script>
-<script src="perfil.js?v=202611301500"></script>
-<script src="propio.js?v=202611301500"></script>
-<script src="juego.js?v=202611301500"></script>
-<script src="depositos.js?v=202611301500"></script>
-<script src="canceladas.js?v=202611301500"></script>
-<script src="transfer.js?v=202611301500"></script>
-<script src="inventario.js?v=202611301500"></script>
+<script src="demo.js?v=202611301510"></script>
+<script src="anuncios.js?v=202611301510"></script>
+<script src="tabla.js?v=202611301510"></script>
+<script src="historia.js?v=202611301510"></script>
+<script src="credito.js?v=202611301510"></script>
+<script src="portal-listas.js?v=202611301510"></script>
+<script src="referidos.js?v=202611301510"></script>
+<script src="origen.js?v=202611301510"></script>
+<script src="perfil.js?v=202611301510"></script>
+<script src="propio.js?v=202611301510"></script>
+<script src="juego.js?v=202611301510"></script>
+<script src="depositos.js?v=202611301510"></script>
+<script src="canceladas.js?v=202611301510"></script>
+<script src="transfer.js?v=202611301510"></script>
+<script src="inventario.js?v=202611301510"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611301500";
+const APP_VER = "202611301510";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -289,24 +289,24 @@ function periodBounds(p, t){
 function sumaMonto(rows){ return (rows||[]).reduce((t,r)=>t+(+r.m||0),0); }
 function sumaGar(gar, pct){ return (gar||[]).reduce((t,g)=>t+((+g.cobra||0)*(+pct||0)/100),0); }
 function totalGeneralApartar(tm, gar, pas){ return Math.round(((+tm||0)+(+gar||0)+(+pas||0))*100)/100; }
-function r2(n){ return Math.round((+n||0)*100)/100; }
-function cuadreNominaRes(ing, eg){ const d = r2((+ing||0)-(+eg||0)); if (Math.abs(d)<0.005) return {tipo:"cuadra", lab:"Cuadra en este periodo", monto:0, res:0}; if (d>0) return {tipo:"sobra", lab:"Sobra · a favor", monto:d, res:d}; return {tipo:"falta", lab:"Falta por poner Katerine y Andrés", monto:r2(-d), res:d}; }
+function r2n(n){ return Math.round((+n||0)*100)/100; }
+function cuadreNominaRes(ing, eg){ const d = r2n((+ing||0)-(+eg||0)); if (Math.abs(d)<0.005) return {tipo:"cuadra", lab:"Cuadra en este periodo", monto:0, res:0}; if (d>0) return {tipo:"sobra", lab:"Sobra · a favor", monto:d, res:d}; return {tipo:"falta", lab:"Falta por poner Katerine y Andrés", monto:r2n(-d), res:d}; }
 /* Pagos de un periodo (monto único por semana): primero cubren la nómina (telemarketing + comisión de citas de telemarketers + garantizado),
    lo que sobra cubre la comisión personal por cita pasada, y si aún sobra es saldo a favor. Así un pago viejo que incluía las dos partes no se cuenta dos veces. */
 function deudasKatResumen(filas){
   let totN=0, totPase=0, pagNom=0, pagPase=0, falta=0, favor=0, pagadoTot=0;
   const det = (filas||[]).map(x => {
-    const nomina = r2(x.nomina), pase = r2(x.pase), pagado = r2(x.pagado);
-    const aNom = r2(Math.min(pagado, nomina));
-    const rest = r2(Math.max(0, pagado - nomina));
-    const aPase = r2(Math.min(rest, pase));
-    const fav = r2(Math.max(0, rest - pase));
-    const fNom = r2(Math.max(0, nomina - pagado));
-    const fPase = r2(Math.max(0, pase - aPase));
+    const nomina = r2n(x.nomina), pase = r2n(x.pase), pagado = r2n(x.pagado);
+    const aNom = r2n(Math.min(pagado, nomina));
+    const rest = r2n(Math.max(0, pagado - nomina));
+    const aPase = r2n(Math.min(rest, pase));
+    const fav = r2n(Math.max(0, rest - pase));
+    const fNom = r2n(Math.max(0, nomina - pagado));
+    const fPase = r2n(Math.max(0, pase - aPase));
     totN += nomina; totPase += pase; pagNom += aNom; pagPase += aPase; falta += fNom; favor += fav; pagadoTot += pagado;
-    return {nomina, pase, total:r2(nomina+pase), pagado, pagNom:aNom, pagPase:aPase, falta:fNom, faltaPase:fPase, favor:fav};
+    return {nomina, pase, total:r2n(nomina+pase), pagado, pagNom:aNom, pagPase:aPase, falta:fNom, faltaPase:fPase, favor:fav};
   });
-  return {totN:r2(totN), totPase:r2(totPase), pagNom:r2(pagNom), pagPase:r2(pagPase), falta:r2(falta), favor:r2(favor), pagadoTot:r2(pagadoTot), det};
+  return {totN:r2n(totN), totPase:r2n(totPase), pagNom:r2n(pagNom), pagPase:r2n(pagPase), falta:r2n(falta), favor:r2n(favor), pagadoTot:r2n(pagadoTot), det};
 }
 /* ===== /PERIODO ===== */
 function range(p){ const [a,b] = periodBounds(p, today()); return [laToMs(a,"00:00"), laToMs(b,"00:00")]; }
@@ -1323,7 +1323,7 @@ function deudasKatCard(){ const p = pagPer("kdp"); const sem = String(p).startsW
         ${sem ? (pd && pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : (semInfo(p) && !semInfo(p).curso && today() > semInfo(p).paga ? `<span class="tag tg-bad">⛔ vencido (límite ${diaPagoTxt(semInfo(p).paga)})</span> ` : "") + `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${d.nomina}" data-pm-p="${p}">✅ Marcar pagado (nómina ${money(d.nomina)})</button> ${waCobro(x.payer, d.nomina, p, itNom)}`) : `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag tg-good">nómina pagada ${money(d.pagNom)}</span>${d.falta>0.005?`<span class="tag tg-bad">falta ${money(d.falta)}</span>`:`<span class="tag tg-good">✅ nómina al día</span>`}${d.favor>0.005?`<span class="tag tg-good">saldo a favor ${money(d.favor)}</span>`:""}</div>`}
         ${itNom.map(detDeuda).join("")}${itPase.map(z => detDeuda(z)).join("")}</div>`; }).join("") : `<div class="empty">Nadie te debe de la nómina en este periodo.</div>`}</div>
     ${R.totPase>0.005?`<div class="card"><h2>💜 ${paraTiLab}<span class="note">comisión por cita</span></h2><p class="note" style="margin-top:-6px">El 5% (o el de su plan) por haber dado una cita. Es ingreso personal, no entra al cuadre de la nómina (sueldo y comisiones de las telemarketers, que cubren los distribuidores y, si falta, Katerine y Andrés).</p>
-      <div class="tiles"><div class="tile acc"><b>${money(R.totPase)}</b><span>Tu comisión por cita</span><small>no entra al cuadre</small></div>${R.pagPase>0.005?`<div class="tile"><b>${money(R.pagPase)}</b><span>Ya cubierto</span><small>del pago, después de la nómina</small></div>`:""}${r2(R.totPase-R.pagPase)>0.005?`<div class="tile"><b>${money(R.totPase-R.pagPase)}</b><span>Pendiente para ti</span><small>aparte de la falta de la nómina</small></div>`:""}</div>
+      <div class="tiles"><div class="tile acc"><b>${money(R.totPase)}</b><span>Tu comisión por cita</span><small>no entra al cuadre</small></div>${R.pagPase>0.005?`<div class="tile"><b>${money(R.pagPase)}</b><span>Ya cubierto</span><small>del pago, después de la nómina</small></div>`:""}${r2n(R.totPase-R.pagPase)>0.005?`<div class="tile"><b>${money(R.totPase-R.pagPase)}</b><span>Pendiente para ti</span><small>aparte de la falta de la nómina</small></div>`:""}</div>
       ${paseRows.map(x => { const d = R.det[rows0.indexOf(x)]; const itPase = x.it.filter(i => i.tipo==="pase"); itPase.forEach(i => i.titulo = citaLab); return `<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>${esc(memberName(x.payer))}</b><b>${money(d.pase)}</b></div>${d.pagPase>0.005||d.faltaPase>0.005?`<div class="note">${d.pagPase>0.005?`cubierto ${money(d.pagPase)}`:""}${d.pagPase&&d.faltaPase?" · ":""}${d.faltaPase>0.005?`pendiente ${money(d.faltaPase)}`:""}</div>`:""}${itPase.map(detDeuda).join("")}</div>`; }).join("")}</div>`:""}`; }
 /* Mensaje de WhatsApp para recordarle el pago a un distribuidor (lo manda Katerine o su asistente) */
 function waCobro(payer, monto, p, items){ const m = S.members[payer] || {}; const tel = String(m.phone||"").replace(/\D/g,""); const x = semInfo(p); const K = ownerUid();
@@ -1337,7 +1337,7 @@ function miAporteCard(){ const K = ownerUid(); if (S.uid!==K && !esAsist()) retu
     if (pagaVenta(a)!==K) return; const d = costoTMd(a); tm.push({a, id, pct:d.total, m:(+a.amount||0)*d.total/100}); });
   const gs = garSemana(rg); const otros = Object.keys(S.members).filter(u => u!==K).reduce((t,u)=>t+garPctDe(u),0); const miPct = Math.max(0, 100 - otros); const gar = gs.reduce((t,g)=>t+g.cobra,0)*miPct/100;
   const d = deudasSemana(rg)[K]; const otrosIt = d ? Object.values(d.a) : []; const emps = otrosIt.filter(x => x.tipo==="emp"), pas = otrosIt.filter(x => x.tipo==="pase");
-  const totTm = tm.reduce((t,x)=>t+x.m,0), totEmp = emps.reduce((t,x)=>t+x.m,0), totPas = pas.reduce((t,x)=>t+x.m,0), totNom = r2(totTm + gar); /* citas pasadas y comisión de emprendedores van aparte: no entran al cuadre de la nómina */
+  const totTm = tm.reduce((t,x)=>t+x.m,0), totEmp = emps.reduce((t,x)=>t+x.m,0), totPas = pas.reduce((t,x)=>t+x.m,0), totNom = r2n(totTm + gar); /* citas pasadas y comisión de emprendedores van aparte: no entran al cuadre de la nómina */
   const x = {tipo:"tm", titulo:"<b>Telemarketing</b> de tus ventas y las de tu grupo · para la nómina", m:totTm, rows:tm};
   emps.forEach(e => e.titulo = `<b>${esc(memberName(e.to))}</b> · tu emprendedora/emprendedor · aparte`); pas.forEach(e => e.titulo = `<b>${esc(memberName(e.to))}</b> · citas que te pasó · aparte, no entra a la nómina`);
   const chips = semChips2(p, "mp") + pagChips("mp");
