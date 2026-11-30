@@ -1296,8 +1296,8 @@ function openAvance(code){ const j = S.juegos[code]; if (!j) return; const a = a
       q("av-hoja").value.split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(line => { const t = telOk((line.match(/[\d\s().+-]{10,}/)||[""])[0]) || telOk(line.replace(/[^\d]/g,"")); const nm = line.replace(/[\d().+-]/g,"").replace(/[,;:]+/g," ").replace(/\s+/g," ").trim();
         if (t && !ya.has(t) && !nuevos.some(x => x.tel===t)) nuevos.push({tel:t, name:nm.slice(0,60)}); });
       if (!nuevos.length){ toast("No encontré teléfonos nuevos de 10 dígitos"); return; } q("av-add").disabled = true;
-      try { const bt = S.db.batch(); nuevos.forEach(x => bt.set(S.db.doc(`leads/${code}_h_${x.tel}`), {code, pid:j.pid, name:x.name, tel:x.tel, kind:"hoja", status:"nuevo", socioId:j.socioId, up:j.up||"", tv:!!j.tv, by:j.by, ref:j.ref||"", at:Date.now(), addedBy:S.uid})); await bt.commit();
-        nuevos.forEach(x => S.leads[`${code}_h_${x.tel}`] = {code, pid:j.pid, name:x.name, tel:x.tel, kind:"hoja", status:"nuevo", socioId:j.socioId, ref:j.ref, at:Date.now()}); const rep = nuevos.filter(x => Object.values(S.leads).some(y => esProsp(y) && y.tel===x.tel && y.code!==code)).length;
+      try { const bt = S.db.batch(); nuevos.forEach(x => bt.set(S.db.doc(`leads/${code}_h_${x.tel}`), {code, pid:j.pid, name:x.name, tel:x.tel, kind:"hoja", status:"nuevo", origenBase:"nuevo", socioId:j.socioId, up:j.up||"", tv:!!j.tv, by:j.by, ref:j.ref||"", at:Date.now(), addedBy:S.uid})); await bt.commit();
+        nuevos.forEach(x => S.leads[`${code}_h_${x.tel}`] = {code, pid:j.pid, name:x.name, tel:x.tel, kind:"hoja", status:"nuevo", origenBase:"nuevo", socioId:j.socioId, ref:j.ref, at:Date.now()}); const rep = nuevos.filter(x => Object.values(S.leads).some(y => esProsp(y) && y.tel===x.tel && y.code!==code)).length;
         toast(`${nuevos.length} referido(s) agregados a ${firstName(j.ref)}${rep?` · ${rep} ya estaba(n) en otro programa`:""}`); openAvance(code); } catch(e){ q("av-add").disabled = false; writeErr(e); } };
     q("av-foto").onchange = async () => { const f = q("av-foto").files[0]; if (!f) return; try { const url = URL.createObjectURL(f); const img = await loadImg(url); URL.revokeObjectURL(url); const k = Math.min(1, 1300/Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       const foto = c.toDataURL("image/jpeg", 0.6); await S.db.doc("leads/"+code+"_ref").update({foto}); S.leads[code+"_ref"] = {...R, foto}; toast("Foto de la hoja guardada"); openAvance(code); } catch(e){ writeErr(e); } };
@@ -1434,9 +1434,10 @@ function openLead(id){
     q("ld-cita").onclick = () => { const para = (q("ld-para") && q("ld-para").value) || l.socioId; const own = para===S.uid; if (!own){ if (!S.members[para]){ toast("Ese socio ya no está en el equipo"); return; } S.world = para; }
       /* Anuncio de Meta: no es referida de nadie ni le suma al 4 en 14 de nadie. Referida: queda con quien la refirió */
       const esMeta = grupoLead(l)==="meta"; const extra = (l.quiz?" · "+l.quiz:"") + (l.notes?" · "+l.notes:"");
+      const obLead = (typeof origenBaseDeLead==="function" ? origenBaseDeLead(l) : "") || l.origenBase || ((S.leads||{})[(l.code||"")+"_ref"]||{}).origenBase || ((S.juegos||{})[l.code]||{}).origenBase || (l.kind==="jugador"||l.kind==="hoja"||esMeta ? "nuevo" : "");
       const pre = {name:l.name, phone:telFmt(t), avisarCita:true, ...(esMeta ? {src:"Anuncio Meta"} : {refBy:l.ref||"", code:l.code}),
         notes: esMeta ? `Anuncio Meta: ${ganoTxt(l)} · anuncio «${l.ref||""}»${extra}` : `${l.kind==="hoja" ? "Referido" : "Ganó "+l.prize+" en "+TI(S.programs[l.pid]?.tipo).una} · referida por ${l.ref||""}${extra}`,
-        leadMeta: esMeta, onSaved: aid => S.db.doc("leads/"+id).update({status:"cita", apptId:aid, statusAt:Date.now()}).catch(()=>{})};
+        leadMeta: esMeta, ...(obLead==="nuevo"||obLead==="vieja"?{origenBase:obLead}:{}), onSaved: aid => S.db.doc("leads/"+id).update({status:"cita", apptId:aid, statusAt:Date.now()}).catch(()=>{})};
       closeModal(); openCitaForm(own ? "" : (esMeta ? "Anuncio Meta" : "Ruleta"), own, pre); };
   });
 }
@@ -1447,19 +1448,25 @@ function openCampana(code){
   if (!code){
     openModal(`<h3>📣 Campaña por mensaje</h3><p class="note" style="margin:0">Crea un link de ${esc(role()==="tele"?"un socio":"tu ruleta")} y mándaselo a una lista de personas, una por una, con su nombre.</p>
       ${progSel("cp-p")}${juegoSel("cp-j")}<label class="f">De parte de<select class="i" id="cp-s">${socioOpts(S.world && role()==="tele" ? S.world : S.uid)}</select></label>
+      <div class="f"><span>¿Son prospectos nuevos o una base de datos vieja?</span>
+        <div class="chips" id="cp-ob">${[["nuevo","Prospectos nuevos"],["vieja","Base de datos vieja"]].map(([k,l]) => `<button type="button" class="chip" data-cpob="${k}">${l}</button>`).join("")}</div>
+        <span class="note">Si es una lista vieja que se vuelve a repasar, no cuenta como referencias nuevas en el embudo.</span></div>
       <label class="f">Contactos: uno por línea, nombre y teléfono<textarea class="i" id="cp-l" style="min-height:140px" placeholder="María López, 619 555 1234&#10;Rosa Pérez, (858) 555-9876"></textarea></label>
       <button class="btn small ghost" id="cp-from" type="button">Agregar prospectos nuevos de la ruleta</button>
       <label class="f">Mensaje ({nombre}, {yo}, {socio} y {link} se llenan solos)<textarea class="i" id="cp-m" style="min-height:130px">${esc(defCamp(S.programs[misProgramas()[0]?.[0]]?.tipo))}</textarea></label>
       <div class="row"><button class="btn" id="cp-ok">Crear campaña</button><button class="btn ghost" data-close>Cancelar</button></div>`, () => {
       const q = id => document.getElementById(id);
-      q("cp-from").onclick = () => { const sid = q("cp-s").value; const l = Object.values(S.leads).filter(x => x.kind==="jugador" && x.status==="nuevo" && x.socioId===sid); if (!l.length){ toast("No hay prospectos nuevos de ese socio"); return; } q("cp-l").value = (q("cp-l").value.trim() ? q("cp-l").value.trim()+"\n" : "") + l.map(x => `${x.name}, ${telFmt(x.tel)}`).join("\n"); };
+      let cpOb = "";
+      document.querySelectorAll("[data-cpob]").forEach(b => b.onclick = ev => { ev.preventDefault(); cpOb = b.dataset.cpob; document.querySelectorAll("[data-cpob]").forEach(x => x.classList.toggle("on", x===b)); });
+      q("cp-from").onclick = () => { const sid = q("cp-s").value; const l = Object.values(S.leads).filter(x => x.kind==="jugador" && x.status==="nuevo" && x.socioId===sid); if (!l.length){ toast("No hay prospectos nuevos de ese socio"); return; } q("cp-l").value = (q("cp-l").value.trim() ? q("cp-l").value.trim()+"\n" : "") + l.map(x => `${x.name}, ${telFmt(x.tel)}`).join("\n"); if (!cpOb){ cpOb = "nuevo"; document.querySelectorAll("[data-cpob]").forEach(x => x.classList.toggle("on", x.dataset.cpob==="nuevo")); } };
       q("cp-ok").onclick = async () => { const pid = q("cp-p").value, sid = q("cp-s").value; const lista = [];
+        if (cpOb!=="nuevo" && cpOb!=="vieja"){ toast("Escoge si son prospectos nuevos o una base de datos vieja"); return; }
         q("cp-l").value.split(/\n+/).map(s=>s.trim()).filter(Boolean).forEach(line => { const t = telOk(line.replace(/[^\d+]/g," ").trim().split(/\s+/).join("")) || telOk((line.match(/[\d\s().+-]{10,}/)||[""])[0]); const nm = line.replace(/[\d().+-]/g,"").replace(/[,;]+/g," ").trim(); if (t && !lista.some(x=>x.t===t)) lista.push({n:nm.slice(0,60), t, s:0}); });
         if (!lista.length){ toast("No encontré teléfonos de 10 dígitos en la lista"); return; }
         q("cp-ok").disabled = true; const code = newCode() + newCode().slice(0,2); const base = juegoBase(sid, pid); const sname = memberName(sid);
-        try { const bt = S.db.batch(); const tj = q("cp-j").value; bt.set(S.db.doc("juegos/"+code), {...base, ref:sname.slice(0,60), kind:"campana", tipo:tj});
-          bt.set(S.db.doc("leads/"+code+"_ref"), {code, pid, name:"Campaña "+fmt(Date.now(),{day:"numeric",month:"short"}), tel:"", kind:"ref", status:"ref", socioId:sid, up:base.up, tv:base.tv, by:S.uid, ref:sname.slice(0,60), at:Date.now(), lista, msg:q("cp-m").value.slice(0,1500)}); await bt.commit();
-          S.juegos[code] = {...base, ref:sname, kind:"campana", tipo:tj}; S.leads[code+"_ref"] = {kind:"ref", lista, msg:q("cp-m").value}; closeModal(); openCampana(code); } catch(e){ q("cp-ok").disabled = false; writeErr(e); } };
+        try { const bt = S.db.batch(); const tj = q("cp-j").value; bt.set(S.db.doc("juegos/"+code), {...base, ref:sname.slice(0,60), kind:"campana", tipo:tj, origenBase:cpOb});
+          bt.set(S.db.doc("leads/"+code+"_ref"), {code, pid, name:"Campaña "+fmt(Date.now(),{day:"numeric",month:"short"}), tel:"", kind:"ref", status:"ref", socioId:sid, up:base.up, tv:base.tv, by:S.uid, ref:sname.slice(0,60), at:Date.now(), lista, msg:q("cp-m").value.slice(0,1500), origenBase:cpOb}); await bt.commit();
+          S.juegos[code] = {...base, ref:sname, kind:"campana", tipo:tj, origenBase:cpOb}; S.leads[code+"_ref"] = {kind:"ref", lista, msg:q("cp-m").value, origenBase:cpOb}; closeModal(); openCampana(code); } catch(e){ q("cp-ok").disabled = false; writeErr(e); } };
     }); return; }
   const j = S.juegos[code], L = S.leads[code+"_ref"] || {}; const lista = L.lista || []; const link = jgLink(code);
   const yo = firstName(S.me?.name), socio = memberName(j.socioId);
