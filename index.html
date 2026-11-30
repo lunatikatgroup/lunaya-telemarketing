@@ -204,22 +204,23 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611291323"></script>
-<script src="anuncios.js?v=202611291323"></script>
-<script src="tabla.js?v=202611291323"></script>
-<script src="historia.js?v=202611291323"></script>
-<script src="credito.js?v=202611291323"></script>
-<script src="portal-listas.js?v=202611291323"></script>
-<script src="referidos.js?v=202611291323"></script>
-<script src="juego.js?v=202611291323"></script>
-<script src="depositos.js?v=202611291323"></script>
-<script src="canceladas.js?v=202611291323"></script>
-<script src="transfer.js?v=202611291323"></script>
-<script src="inventario.js?v=202611291323"></script>
+<script src="demo.js?v=202611300930"></script>
+<script src="anuncios.js?v=202611300930"></script>
+<script src="tabla.js?v=202611300930"></script>
+<script src="historia.js?v=202611300930"></script>
+<script src="credito.js?v=202611300930"></script>
+<script src="portal-listas.js?v=202611300930"></script>
+<script src="referidos.js?v=202611300930"></script>
+<script src="origen.js?v=202611300930"></script>
+<script src="juego.js?v=202611300930"></script>
+<script src="depositos.js?v=202611300930"></script>
+<script src="canceladas.js?v=202611300930"></script>
+<script src="transfer.js?v=202611300930"></script>
+<script src="inventario.js?v=202611300930"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611291323";
+const APP_VER = "202611300930";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1501,7 +1502,7 @@ function render(){
   html += mesBar() + relojBar() + cumpleCard() + motivaCard() + codigosBtn() + pagoBanner() + (S.view==="hoy" ? backupBanner() : "") + transfBanner();
   html += pendBanner();
   if ("Notification" in window && Notification.permission==="default" && !S.notiAsked) html += `<div class="banner" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>🔔 Activa los avisos para saber cuando te asignen una cita o te escriban.</span><button class="btn small" id="noti-on">Activar avisos</button></div>`;
-  { const nl = Object.entries(S.leads||{}).filter(([,l]) => l.kind==="jugador" && l.status==="nuevo" && !(l.intentos||[]).length && !l.notes && S.juegos?.[l.code]?.anuncio).sort((a,b) => (a[1].at||0)-(b[1].at||0));
+  { const nl = Object.entries(S.leads||{}).filter(([,l]) => l.kind==="jugador" && l.status==="nuevo" && !(l.intentos||[]).length && !l.notes && S.juegos?.[l.code]?.anuncio && (role()==="tele" || (l.socioId||"")===(typeof socioPropio==="function" ? socioPropio() : S.uid))).sort((a,b) => (a[1].at||0)-(b[1].at||0));
     if (nl.length && S.view!=="juego") html += `<div class="banner" style="background:#be185d;border-color:#9d174d;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;animation:jgpul 1.6s ease-in-out infinite"><span>📣 <b>${nl.length} prospecto${nl.length>1?"s":""} de Meta sin llamar</b> · el más viejo lleva ${window.durTxt ? durTxt(Date.now()-(nl[0][1].at||Date.now())) : ""} esperando. ¡Llámalo ya!</span><button class="btn small" style="background:#fff;color:#9d174d" id="go-leads">Ver y llamar</button></div><style>@keyframes jgpul{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}</style>`; }
   const needsWorld = (S.view==="registrar") || (S.view==="citas" && r==="tele");
   if (S.view==="registrar" && (r==="tele" || r==="admin")) html += enVivoCard();
@@ -1521,7 +1522,7 @@ function renderHeader(r){
   if (!S.authUser){ $("#title").textContent = "Bienvenidos"; $("#subtitle").textContent = "El sistema de telemarketing del equipo Lunaya."; $("#who").innerHTML = ""; pintarAtras(); return; }
   if (r==="nuevo"||r==="pendiente"){ $("#title").textContent = "Te damos la bienvenida a Lunaya"; $("#subtitle").textContent = "Registra tu nombre para entrar."; }
   else { $("#title").textContent = T[S.view] || ""; $("#subtitle").textContent = Sb[S.view] || "";
-    if (S.view==="juego") { const area = S.f.leadArea || (S.f.credito ? "credito" : ""); const nombres = {meta:"Leads Meta", cartucho:"Cartucho", credito:"Niveles de crédito", cumple:"Cumpleaños", cancel:"Ventas canceladas"}; if (nombres[area]) $("#title").textContent = nombres[area]; }
+    if (S.view==="juego") { const area = S.f.leadArea || (S.f.credito ? "credito" : ""); const nombres = {meta:"Leads de Meta", ref:"Referencias de clientes (4 en 14)", cartucho:"Cartucho", credito:"Niveles de crédito", cumple:"Cumpleaños", cancel:"Ventas canceladas"}; if (nombres[area]) $("#title").textContent = nombres[area]; }
     if (S.view==="pagos" && S.f.pagSec==="depositos" && typeof veDepositos==="function" && veDepositos()) { $("#title").textContent = "Depósitos pendientes"; $("#subtitle").textContent = Sb.depositos; }
   }
   $("#who").innerHTML = S.me ? `<span class="pill acc">${esc(ROLE[r]||"")}${S.me.lider?" · líder":""}</span>` : "";
@@ -2050,7 +2051,7 @@ function histHtml(h, skipId){ if (!h || !h.v) return ""; const last = {}; h.v.fi
 /* Nombres de clientes del socio para sugerir quién refirió: sus clientes de citas y los de sus links de la ruleta */
 function refByNames(socio){ const n = new Set();
   Object.values(S.appts).filter(a => a.socioId===socio).forEach(a => { if (a.client) n.add(a.client.trim()); if (a.refBy) n.add(a.refBy.trim()); });
-  Object.values(S.juegos||{}).filter(j => j.socioId===socio && j.ref).forEach(j => n.add(String(j.ref).trim()));
+  Object.values(S.juegos||{}).filter(j => j.socioId===socio && j.ref && !j.anuncio && !j.sorteo).forEach(j => n.add(String(j.ref).trim()));
   return [...n].filter(Boolean).sort((a,b) => a.localeCompare(b)); }
 /* Citas que salieron de cada cliente que refirió (del mes): citas, demos y ventas */
 function refByCard(ids, titulo){ const set = new Set(ids); const r = range(S.f.period==="mesant" ? "mesant" : "mes"); const g = {};
@@ -2061,7 +2062,8 @@ function refByCard(ids, titulo){ const set = new Set(ids); const r = range(S.f.p
   return `<div class="card"><h2>${titulo||"Citas por cliente que refirió"}<span class="note">${S.f.period==="mesant"?"mes anterior":"este mes"}</span></h2><p class="note" style="margin-top:-6px">De quién salió cada cita (4 en 14, ruleta o cuaderno).</p>
     <div class="tbl-wrap"><table><thead><tr><th>Cliente que refirió</th>${ids.length>1?"<th>Socio</th>":""}<th>Fuente</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th></tr></thead><tbody>${l.map(x => `<tr><td><b>${esc(x.n)}</b></td>${ids.length>1?`<td>${esc(memberName(x.socio))}</td>`:""}<td class="note">${esc(Object.keys(x.src).join(", "))}</td><td class="n">${x.citas}</td><td class="n">${x.demos}</td><td class="n">${x.ventas}${x.monto?` <span class="note">${money(x.monto)}</span>`:""}</td></tr>`).join("")}</tbody></table></div></div>`; }
 /* Links de clientes inscritos (4 en 14 / ruleta) de este socio */
-const progsCli = socio => Object.entries(S.juegos||{}).filter(([,j]) => j.socioId===socio && j.kind!=="campana" && j.ref).sort((a,b) => String(a[1].ref).localeCompare(String(b[1].ref)));
+/* Los anuncios de Meta no son clientes del 4 en 14: no salen aquí ni suman visitas */
+const progsCli = socio => Object.entries(S.juegos||{}).filter(([,j]) => j.socioId===socio && j.kind!=="campana" && !j.anuncio && !j.sorteo && j.ref).sort((a,b) => String(a[1].ref).localeCompare(String(b[1].ref)));
 const avanceTxt = c => { try { const a = avanceDe(c); return `${a.base} de ${a.m.cada} ${a.unidad}`; } catch { return ""; } };
 /* La cita de una referida cuenta para el programa de quien la refirió, aunque no haya jugado:
    si ya está en ese link (jugó o vino en la hoja) se le pone la cita; si no, se agrega como contacto de la hoja con la cita. */
@@ -2106,7 +2108,9 @@ function openCitaForm(src, own, pre){
       document.getElementById("c-dup-ok").onclick = () => { aceptoRepetida = true; box.innerHTML = `<div class="banner warn">Vas a agendar otra cita aunque ya tenía una.</div>`; };
       document.getElementById("c-dup-no").onclick = () => closeModal();
     };
-    if (pre){ if (pre.city) $("#c-city").value = pre.city; if (pre.addr) $("#c-addr").value = pre.addr; if (pre.date && pre.date >= today()) $("#c-date").value = pre.date; if (pre.time){ const tw = document.getElementById("c-time"); if (tw) tw.outerHTML = timeSel("c-time", pre.time); } if (pre.pre && $("#c-pre")) $("#c-pre").value = pre.pre; $("#c-name").value = pre.name||""; $("#c-phone").value = pre.phone||""; $("#c-notes").value = pre.notes||""; if (pre.refBy) $("#c-refby").value = pre.refBy; if (pre.code && $("#c-prog")) $("#c-prog").value = pre.code; pintarRepetida(); }
+    if (pre){ if (pre.city) $("#c-city").value = pre.city; if (pre.addr) $("#c-addr").value = pre.addr; if (pre.date && pre.date >= today()) $("#c-date").value = pre.date; if (pre.time){ const tw = document.getElementById("c-time"); if (tw) tw.outerHTML = timeSel("c-time", pre.time); } if (pre.pre && $("#c-pre")) $("#c-pre").value = pre.pre; $("#c-name").value = pre.name||""; $("#c-phone").value = pre.phone||""; $("#c-notes").value = pre.notes||""; if (pre.refBy) $("#c-refby").value = pre.refBy; if (pre.code && $("#c-prog")) $("#c-prog").value = pre.code;
+      if (pre.src && $("#c-src")){ const cs = $("#c-src"); if (![...cs.options].some(o => o.value===pre.src)){ const o = document.createElement("option"); o.textContent = pre.src; cs.insertBefore(o, cs.firstChild); } cs.value = pre.src; }
+      pintarRepetida(); }
     const cp = $("#c-prog"); if (cp){ cp.onchange = () => { const j = S.juegos?.[cp.value]; if (j && !$("#c-refby").value.trim()) $("#c-refby").value = j.ref || ""; };
       $("#c-refby").onchange = () => { if (cp.value) return; const v = $("#c-refby").value.trim().toLowerCase(); const m = progsCli(socio).find(([,j]) => String(j.ref||"").trim().toLowerCase()===v); if (m) cp.value = m[0]; }; }
     $("#c-phone").onchange = $("#c-phone").onblur = async () => { const h = await getHistAny(own ? S.uid : S.world, $("#c-phone").value); $("#c-hist").innerHTML = histHtml(h); if (h && h.name && !$("#c-name").value.trim()) $("#c-name").value = h.name; aceptoRepetida = false; pintarRepetida(); };
@@ -3288,7 +3292,7 @@ function bindCommon(){
   document.querySelectorAll("[data-tmode]").forEach(b => b.onclick = () => { S.f.tmode = b.dataset.tmode; S.f.aSocio = ""; S.f.aTele = ""; render(); });
   document.querySelectorAll("[data-tsel]").forEach(b => b.onclick = () => { const v = b.dataset.tsel; if (S.f.tmode==="tele"){ S.f.aTele = S.f.aTele===v ? "" : v; S.f.aSocio = ""; } else { S.f.aSocio = S.f.aSocio===v ? "" : v; S.f.aTele = ""; } render(); });
   const oc = document.getElementById("own-cita"); if (oc) oc.onclick = () => openCitaForm("", true);
-  const gl = document.getElementById("go-leads"); if (gl) gl.onclick = () => { const id = Object.entries(S.leads||{}).filter(([,l]) => l.kind==="jugador" && l.status==="nuevo" && !(l.intentos||[]).length && !l.notes && S.juegos?.[l.code]?.anuncio).sort((a,b) => (a[1].at||0)-(b[1].at||0))[0]?.[0]; go("juego"); if (id) setTimeout(() => window.openLead && openLead(id), 300); };
+  const gl = document.getElementById("go-leads"); if (gl) gl.onclick = () => { const id = Object.entries(S.leads||{}).filter(([,l]) => l.kind==="jugador" && l.status==="nuevo" && !(l.intentos||[]).length && !l.notes && S.juegos?.[l.code]?.anuncio && (role()==="tele" || (l.socioId||"")===(typeof socioPropio==="function" ? socioPropio() : S.uid))).sort((a,b) => (a[1].at||0)-(b[1].at||0))[0]?.[0]; go("juego"); if (id) setTimeout(() => window.openLead && openLead(id), 300); };
   const vn = document.getElementById("ver-no"); if (vn) vn.onclick = () => { S.f.verNo = !S.f.verNo; render(); };
   const bq = document.getElementById("bq"); if (bq){ const run = () => { const q = bq.value.trim().toLowerCase(); S.f.bq = bq.value; const out = document.getElementById("bq-r"); if (!out) return; if (q.length < 3){ out.innerHTML = ""; return; }
       const qd = q.replace(/\D/g,""); const r = role(); const L = Object.entries(S.appts||{}).filter(([,a]) => r==="tele" || esAsist() || a.socioId===S.uid || quienDio(a)===S.uid || a.teleId===S.uid || a.agendo===S.uid || a.transferredFrom===S.uid || a.dador===S.uid || (isDist() && grupoDe(S.uid).some(m => m.id===a.socioId)))
