@@ -230,7 +230,8 @@ test("la lista del portal la ve la telemarketer y no el público", async () => {
     await setDoc(doc(d, "members/dir2"), { role: "admin", name: "Dirección" });
     await setDoc(doc(d, "members/andres"), { role: "socio", leadsPropios: true, name: "Andrés Mantilla" });
   });
-  await assertSucceeds(getDoc(doc(db(direccion), "portallists/filtros_2026-11_1001")));
+  // Desde el 30 nov 2026 otro director ya no ve las listas de Katerine: tiene las suyas en su perfil
+  await assertFails(getDoc(doc(db(direccion), "portallists/filtros_2026-11_1001")));
   await assertFails(getDoc(doc(db(andres), "portallists/filtros_2026-11_1001")));
   await assertFails(setDoc(doc(db(aris), "portallists/filtros_2026-11_1002"), fila));
   await assertFails(deleteDoc(doc(db(bot), "portallists/filtros_2026-11_1001")));
@@ -318,7 +319,8 @@ test("las ventas canceladas las ven las telemarketers y no el distribuidor", asy
   await assertSucceeds(setDoc(doc(db(owner), "ventascanceladas/A100"), cancelada("kat")));
   await assertSucceeds(getDoc(doc(db(aris), "ventascanceladas/A100")));
   await assertSucceeds(updateDoc(doc(db(aris), "ventascanceladas/A100"), { estado_seguimiento: "contactado", notas: "volver a llamar", actualizado: Date.now() }));
-  await assertSucceeds(getDoc(doc(db(andres), "ventascanceladas/A100")));
+  // Otro director (rol admin, no la dueña) ya no ve las canceladas de Katerine
+  await assertFails(getDoc(doc(db(andres), "ventascanceladas/A100")));
   await assertSucceeds(setDoc(doc(db(bot), "ventascanceladas/B200"), cancelada("bot1", { orden: "B200", cliente: "Luis Ejemplo" })));
   await assertFails(getDoc(doc(db(stranger), "ventascanceladas/A100")));
   await assertFails(getDoc(doc(db(dist), "ventascanceladas/A100")));

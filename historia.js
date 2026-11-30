@@ -5,7 +5,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.Historia = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  const AREAS = ["meta", "ref", "cartucho", "credito", "cumple", "cancel"];
+  const AREAS = ["meta", "ref", "cartucho", "credito", "cumple", "cancel", "mios"];
   function lugar(view, area) {
     const v = String(view || "hoy").split("/")[0] || "hoy";
     if (v === "juego" && AREAS.indexOf(area) >= 0) return "juego/" + area;

@@ -705,7 +705,7 @@ async function startJuego(code, avance){
 /* ================= DENTRO DE LUNAYA ================= */
 function subJuegos(){ if (window.subAnuncios) setTimeout(subAnuncios, 0);
   S.programs = {}; S.juegos = {}; S.leads = {}; S.jl = {}; S.ll = {}; S.leadsReady = false;
-  const r = S.me?.role; const q = [["by", S.uid], ["socioId", S.uid]]; if (S.isOwner || r==="admin" || isDist()) q.push(["up", S.uid]); if (r==="tele" && !S.me?.upline) q.push(["tv", true]); if (S.me?.verDe && S.me.verDe !== S.uid) q.push(["socioId", S.me.verDe]); if (typeof jefeBot === "function" && jefeBot()) ["by","socioId","up"].forEach(f => q.push([f, jefeBot()]));
+  const r = S.me?.role; const q = [["by", S.uid], ["socioId", S.uid]]; if (S.isOwner || r==="admin" || isDist()) q.push(["up", S.uid]); if (r==="tele" && !S.me?.upline) q.push(["tv", true]); if (typeof jefeBot === "function" && jefeBot()) ["by","socioId","up"].forEach(f => q.push([f, jefeBot()]));
   S.unsub.push(S.db.collection("programs").onSnapshot(s => { S.programs = {}; s.docs.forEach(d => S.programs[d.id] = d.data()); if (S.view==="juego") render(); }, e => console.log("programs", e)));
   q.forEach(([f,v]) => jgSub(f, v).forEach(u => S.unsub.push(u)));
   setTimeout(() => S.leadsReady = true, 5000); setTimeout(vincularRepetidos, 8000);
@@ -872,9 +872,10 @@ function kitPlantilla(code, mine){ const t = (S.config?.plantillasAd||{})[code] 
     <div class="row" style="margin-top:10px"><a class="btn ghost" href="${link}&prueba=1" target="_blank" rel="noopener">👀 Probar mi link</a><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     const cp = async v => { try { await navigator.clipboard.writeText(v); toast("Copiado"); } catch { toast("Mantén presionado para copiar"); } };
     document.getElementById("kt-l").onclick = () => cp(link); document.getElementById("kt-t").onclick = () => cp(txt); }); }
-/* Andrés (o quien Katerine marque con «leadsPropios») tiene las mismas áreas de Leads, pero con SUS propias listas:
-   se guardan dentro de su perfil (members/{uid}/...), así no ve los clientes de Katerine ni ella los mezcla con los de él */
-function leadsPropios(){ return !S.isOwner && !esBot() && S.me?.role==="socio" && (S.me?.leadsPropios===true || /andr[eé]s\s+mantilla/i.test(S.me?.name||"")); }
+/* Cada distribuidor, emprendedor o director (menos Katerine) tiene las mismas áreas de Leads, pero con SUS propias listas:
+   se guardan dentro de su perfil (members/{uid}/...) y empiezan vacías. Así nadie ve los clientes de Katerine
+   (cumpleaños, cartucho, crédito, canceladas) ni los de otro distribuidor. Katerine, el bot y las telemarketers siguen igual. */
+function leadsPropios(){ return window.Perfil ? Perfil.usaListasPropias({isOwner:S.isOwner, bot:esBot(), role:S.me?.role}) : (!S.isOwner && !esBot() && ["socio","admin"].includes(S.me?.role)); }
 const portalDoc = id => leadsPropios() ? S.db.doc("members/"+S.uid+"/portallists/"+id) : S.db.doc("portallists/"+id);
 const credDoc = id => leadsPropios() ? S.db.doc("members/"+S.uid+"/hcredito/"+id) : S.db.doc("hcredito/"+id);
 function veLeadsOp(r){ return !!(S.isOwner || esBot() || (r==="tele" && !S.me?.upline) || leadsPropios()); }
@@ -886,6 +887,7 @@ function viewJuego(r){
   if (area==="credito" && op) return viewCredito();
   if (area==="cumple" && op) return viewCumples();
   if (area==="cancel" && veCanceladas(r)) return viewCanceladas();
+  if (area==="mios" && leadsPropios()) return viewMiPerfil();
   return viewLeadsMeta(r, true, area==="ref" ? "ref" : "meta");
 }
 function viewLeadsAreas(solo2){
@@ -895,12 +897,14 @@ function viewLeadsAreas(solo2){
   const cred = Object.values(S.hcredito||{}).filter(x => x.califica===true && (!x.status || x.status==="nuevo")).length;
   const card = (id, color, titulo, nota, n, etiqueta) => `<button class="card" data-leadarea="${id}" style="display:block;width:100%;text-align:left;border-left:6px solid ${color};cursor:pointer"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">${titulo}</h2><p class="note" style="margin:4px 0 0">${nota}</p></div><span class="tag ${n?"tg-warn":"tg-mute"}">${n?n+" "+etiqueta:"Al día"}</span></div></button>`;
   return `<div class="card"><h2>Leads</h2><p class="note" style="margin-top:-6px">Elige el área. Cada una conserva sus propias llamadas, notas y citas.</p></div>
+    ${leadsPropios() && !solo2 ? `<div class="banner" style="border-left:6px solid ${typeof colorSoc==="function"?colorSoc(S.uid):"#64748b"}">🔒 <b>Tu perfil es solo tuyo.</b> Cartucho, crédito, cumpleaños y canceladas empiezan vacíos: tú subes tus propias listas si quieres. Nadie más las ve ni las cambia.</div>` : ""}
     ${card("meta","#be185d","📣 Leads de Meta","Solo los que jugaron directo en un anuncio de Facebook o Instagram. Adentro escoges el distribuidor.", meta, "nuevo(s)")}
     ${card("ref","#15803d","👥 Programa de referencias de clientes (4 en 14)","Los juegos que mandan los clientes a sus amigas (ruleta, raspa, rompecabezas…), links desde una cita, hoja o cuaderno y campañas por mensaje. No son de Meta. Adentro escoges el distribuidor.", refs, "nuevo(s)")}
     ${solo2 ? "" : `${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
     ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}
     ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => (!x[1].status || x[1].status==="nuevo")).length, "en el año")}
-    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Las de Katerine y sus emprendedores directos, y las órdenes de RoyalOne para volver a llamar.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`}`;
+    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas",(leadsPropios() ? "Tus propias ventas canceladas para volver a llamar. Empieza vacía; tú las cargas." : "Las de Katerine y sus emprendedores directos, y las órdenes de RoyalOne para volver a llamar."), (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}
+    ${leadsPropios() ? card("mios","#475569","📁 Mis documentos, enlaces y contactos","Opcional. Sube tus documentos, pega el enlace de tu Drive o Dropbox y guarda tus contactos en orden. Solo tú los ves.", Object.keys(S.miPerfil||{}).length, "guardado(s)") : ""}`}`;
 }
 function viewLeadsMeta(r, volver, sec){
   const SEC = sec || (S.f.lorig==="ref" ? "ref" : "meta"); S.f.lorig = SEC;
@@ -964,6 +968,7 @@ function bindJuego(){
   });
   const back = document.getElementById("la-back"); if (back) back.onclick = () => { if (window.atras) atras(); else { S.f.leadArea = ""; S.f.credito = false; render(); } };
   if (document.querySelector("[data-leadarea]")) return;
+  if (document.getElementById("mi-perfil")) return bindMiPerfil();
   if (document.getElementById("cu-q")) return bindCumples();
   if (document.getElementById("vc-q") || document.getElementById("vc-imp")) return bindCanceladas();
   if (document.getElementById("p-mes")) return bindCartucho();
@@ -1824,4 +1829,51 @@ function bindCumples(){
   const q = document.getElementById("cu-q"); if (q) q.oninput = () => { S.f.cuQ = q.value; clearTimeout(S.cuT); S.cuT = setTimeout(() => { q.blur(); render(); setTimeout(() => { const n = document.getElementById("cu-q"); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 500); };
   bindPortalItems();
   const f = document.getElementById("cu-file"); if (f) f.onchange = async () => { const x = f.files && f.files[0]; f.value = ""; if (x) importarPortal(x); };
+}
+/* ===== Mi perfil: documentos, enlaces y contactos (opcional, solo del dueño del perfil) =====
+   Viven en members/{uid}/perfil. Nadie más los ve ni los edita: ni Katerine, ni las telemarketers, ni otro distribuidor. */
+function miPerfilRef(id){ const c = S.db.collection("members/"+S.uid+"/perfil"); return id ? c.doc(id) : c.doc(); }
+function viewMiPerfil(){
+  const all = Object.entries(S.miPerfil||{}).sort((a,b) => (b[1].at||0)-(a[1].at||0));
+  const de = t => all.filter(([,x]) => x.tipo===t);
+  const docs = de("doc"), links = de("enlace"), cons = de("contacto").sort((a,b) => String(a[1].nombre||"").localeCompare(String(b[1].nombre||""),"es"));
+  const q = String(S.f.mpQ||"").toLowerCase().trim();
+  const consV = cons.filter(([,x]) => !q || [x.nombre, x.tel, x.correo, x.nota].join(" ").toLowerCase().includes(q));
+  const telF = t => t && t.length===10 ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : (t||"");
+  const kb = n => n > 1024*1024 ? (n/1024/1024).toFixed(1)+" MB" : Math.max(1, Math.round(n/1024))+" KB";
+  const del = id => `<button class="btn small ghost" data-mpdel="${id}">Quitar</button>`;
+  return `<div class="card" id="mi-perfil"><div class="row" style="justify-content:space-between"><button class="btn ghost small" id="la-back">← Áreas</button></div>
+      <h2 style="margin-top:8px">📁 Mis documentos, enlaces y contactos</h2>
+      <p class="note" style="margin-top:-6px">Todo es opcional. 🔒 Solo tú lo ves y lo cambias.</p></div>
+    <div class="card"><h2>🔗 Enlaces <span class="note">${links.length}</span></h2>
+      <p class="note" style="margin-top:-6px">Tu carpeta de Google Drive, Dropbox, OneDrive o cualquier enlace que quieras tener a la mano.</p>
+      ${links.length ? `<div class="list">${links.map(([id,x]) => `<div class="item" style="cursor:default"><div><div class="t">${esc(x.titulo)}</div><div class="m">${esc(Perfil.fuenteEnlace(x.url))}</div></div><div class="row"><a class="btn small" href="${esc(x.url)}" target="_blank" rel="noopener">Abrir</a>${del(id)}</div></div>`).join("")}</div>` : `<div class="empty">Todavía no tienes enlaces.</div>`}
+      <form id="mp-lf" class="row" style="margin-top:8px"><input class="i" id="mp-lt" maxlength="80" placeholder="Nombre (ej: Mi base de clientes)" style="max-width:220px"><input class="i" id="mp-lu" inputmode="url" placeholder="https://…" style="flex:1;min-width:200px"><button class="btn" type="submit">Guardar enlace</button></form></div>
+    <div class="card"><h2>📄 Documentos <span class="note">${docs.length}</span></h2>
+      <p class="note" style="margin-top:-6px">PDF, foto, Word o Excel de hasta ${Math.round(Perfil.DOC_MAX/1024)} KB. Si pesa más, súbelo a tu Drive o Dropbox y guarda el enlace.</p>
+      ${docs.length ? `<div class="list">${docs.map(([id,x]) => `<div class="item" style="cursor:default"><div><div class="t">${esc(x.nombre)}</div><div class="m">${kb(x.size||0)}${x.at?" · "+fmt(x.at,{day:"numeric",month:"short",year:"numeric"}):""}</div></div><div class="row"><button class="btn small" data-mpopen="${id}">Abrir</button>${del(id)}</div></div>`).join("")}</div>` : `<div class="empty">Todavía no tienes documentos.</div>`}
+      <div class="row" style="margin-top:8px"><label class="btn" style="cursor:pointer">⬆ Subir documento<input type="file" id="mp-df" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx,.csv,.txt" hidden></label></div></div>
+    <div class="card"><h2>📇 Mis contactos <span class="note">${cons.length}</span></h2>
+      <p class="note" style="margin-top:-6px">Tu propia lista para tenerla en orden. No se mezcla con los leads ni la ve el equipo.</p>
+      <form id="mp-cf" class="grid2"><label class="f">Nombre<input class="i" id="mp-cn" maxlength="80"></label><label class="f">Teléfono<input class="i" id="mp-ct" inputmode="tel" maxlength="20"></label><label class="f">Correo (opcional)<input class="i" id="mp-ce" type="email" maxlength="120"></label><label class="f">Nota (opcional)<input class="i" id="mp-cx" maxlength="300"></label><div class="row" style="grid-column:1/-1"><button class="btn" type="submit">Guardar contacto</button></div></form>
+      ${cons.length > 5 ? `<input class="i" id="mp-q" placeholder="Buscar contacto" value="${esc(S.f.mpQ||"")}" style="margin-top:10px">` : ""}
+      ${consV.length ? `<div class="list" style="margin-top:8px">${consV.map(([id,x]) => `<div class="item" style="cursor:default"><div><div class="t">${esc(x.nombre)}</div><div class="m">${[x.tel ? `<a href="tel:${esc(x.tel)}">${esc(telF(x.tel))}</a>` : "", x.correo ? esc(x.correo) : "", x.nota ? esc(x.nota) : ""].filter(Boolean).join(" · ")}</div></div>${del(id)}</div>`).join("")}</div>` : `<div class="empty">${cons.length ? "No hay contactos con esa búsqueda." : "Todavía no tienes contactos."}</div>`}</div>`;
+}
+function bindMiPerfil(){
+  const guarda = async (d, msg) => { try { const r = miPerfilRef(); const doc = {...d, at:Date.now()}; await r.set(doc); (S.miPerfil ||= {})[r.id] = doc; toast(msg); render(); return true; } catch(e){ writeErr(e); return false; } };
+  const lf = document.getElementById("mp-lf"); if (lf) lf.onsubmit = async e => { e.preventDefault();
+    const d = Perfil.enlace({url:document.getElementById("mp-lu").value, titulo:document.getElementById("mp-lt").value});
+    if (!d){ toast("Pega un enlace completo que empiece con https://"); return; } await guarda(d, "Enlace guardado"); };
+  const cf = document.getElementById("mp-cf"); if (cf) cf.onsubmit = async e => { e.preventDefault();
+    const d = Perfil.contacto({nombre:document.getElementById("mp-cn").value, tel:document.getElementById("mp-ct").value, correo:document.getElementById("mp-ce").value, nota:document.getElementById("mp-cx").value});
+    if (!d){ toast("Escribe el nombre o el teléfono (y un correo válido si lo pones)"); return; } await guarda(d, "Contacto guardado"); };
+  const df = document.getElementById("mp-df"); if (df) df.onchange = e => { const f = e.target.files[0]; if (!f) return;
+    const err = Perfil.docOk(f); if (err==="grande"){ toast("Pesa mucho. Súbelo a tu Drive o Dropbox y guarda el enlace."); return; } if (err){ toast("Ese tipo de archivo no se puede guardar aquí. Usa PDF, foto, Word o Excel."); return; }
+    const rd = new FileReader(); rd.onload = () => guarda({tipo:"doc", nombre:String(f.name||"Documento").slice(0,120), mime:f.type, size:f.size, data:String(rd.result)}, "Documento guardado"); rd.onerror = () => toast("No se pudo leer el archivo"); rd.readAsDataURL(f); };
+  const q = document.getElementById("mp-q"); if (q) q.oninput = () => { S.f.mpQ = q.value; const p = q.selectionStart; render(); const n = document.getElementById("mp-q"); if (n){ n.focus(); try { n.setSelectionRange(p,p); } catch {} } };
+  document.querySelectorAll("[data-mpopen]").forEach(b => b.onclick = () => { const x = (S.miPerfil||{})[b.dataset.mpopen]; if (!x?.data) return;
+    try { const bin = atob(x.data.split(",")[1]||""); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], {type:x.mime||"application/octet-stream"})); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; if (!/^(application\/pdf|image\/)/.test(x.mime||"")) a.download = x.nombre||"documento"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); } catch { toast("No se pudo abrir el documento"); } });
+  document.querySelectorAll("[data-mpdel]").forEach(b => b.onclick = async () => { if (!confirm("¿Quitar esto de tu perfil?")) return;
+    try { await miPerfilRef(b.dataset.mpdel).delete(); delete S.miPerfil[b.dataset.mpdel]; toast("Quitado"); render(); } catch(e){ writeErr(e); } });
 }

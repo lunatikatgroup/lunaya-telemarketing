@@ -143,7 +143,7 @@ async function adResultados(k){ const a = S.anuncios?.[k]; if (!a) return;
   catch(e){ toast(e.message || "No se pudo leer"); } }
 
 function subAnuncios(){ if (S.subAds || !S.uid) return; S.subAds = true;
-  const q = role()==="admin" ? S.db.collection("anuncios") : S.db.collection("anuncios").where("owner","==",S.uid);
+  const q = (S.isOwner || (typeof esBot==="function" && esBot())) ? S.db.collection("anuncios") : S.db.collection("anuncios").where("owner","==",S.uid);
   S.unsub.push(q.onSnapshot(s => { S.anuncios = {}; s.docs.forEach(d => S.anuncios[d.id] = d.data()); if (S.view==="juego") render(); }, e => console.log("anuncios", e))); }
 
 /* Vista previa: como lo ve el cliente en Facebook e Instagram, y la ruleta a la que lleva */
