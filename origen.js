@@ -60,5 +60,18 @@
       b[g].n++; if (l.status === "nuevo") b[g].nuevos++; });
     return o;
   }
-  return { esAd, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
+  /* Programa del 4 en 14: link de un cliente (inscrito o desde una cita), no anuncio, no campaña, no link de amiga */
+  const es4en14 = j => !!j && !esAd(j) && j.kind !== "campana" && j.kind !== "amiga";
+  /* Anuncio activo (se está promocionando): no terminó (until), no está pausado en Meta (si Lunaya lo creó y sabe su estado)
+     y tuvo movimiento en los últimos `dias` días (creado o con un prospecto nuevo). */
+  function adActivo(code, j, ultimoLead, anuncios, now, dias) {
+    if (!esAd(j)) return false;
+    if (j.until && j.until < now) return false;
+    const docs = Object.values(anuncios || {}).filter(a => a && a.code === code);
+    if (docs.some(a => a.estado === "ACTIVE")) return true;
+    if (docs.length) return false;
+    const ult = Math.max(+j.createdAt || 0, +ultimoLead || 0);
+    return now - ult <= (dias || 14) * 864e5;
+  }
+  return { esAd, es4en14, adActivo, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
 });

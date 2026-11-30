@@ -54,3 +54,22 @@ test("la sección de referidos tiene su propia dirección dentro de Leads", () =
   assert.equal(H.lugar("juego", "ref"), "juego/ref");
   assert.equal(H.padre("juego/ref"), "juego");
 });
+
+test("4 en 14: todos los links de clientes, no anuncios, campañas ni amigas", () => {
+  assert.equal(O.es4en14({ kind: "cliente", ref: "Rosa" }), true);
+  assert.equal(O.es4en14({ kind: "cliente", cita: "a1" }), true);
+  assert.equal(O.es4en14({ kind: "cliente", anuncio: true }), false);
+  assert.equal(O.es4en14({ kind: "campana" }), false);
+  assert.equal(O.es4en14({ kind: "amiga" }), false);
+});
+
+test("anuncio activo: no terminado, no pausado y con movimiento reciente", () => {
+  const now = 100 * 864e5, ad = { anuncio: true, createdAt: now - 30 * 864e5 };
+  assert.equal(O.adActivo("A", ad, now - 2 * 864e5, {}, now, 14), true);
+  assert.equal(O.adActivo("A", ad, now - 20 * 864e5, {}, now, 14), false);
+  assert.equal(O.adActivo("A", { ...ad, createdAt: now - 864e5 }, 0, {}, now, 14), true);
+  assert.equal(O.adActivo("A", { ...ad, until: now - 1 }, now, {}, now, 14), false);
+  assert.equal(O.adActivo("A", ad, now, { x: { code: "A", estado: "PAUSED" } }, now, 14), false);
+  assert.equal(O.adActivo("A", ad, 0, { x: { code: "A", estado: "ACTIVE" } }, now, 14), true);
+  assert.equal(O.adActivo("A", { kind: "cliente" }, now, {}, now, 14), false);
+});
