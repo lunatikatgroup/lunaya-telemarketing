@@ -142,12 +142,13 @@
 
 const VC_ST = {pendiente:"Pendiente", contactado:"Contactado", cita:"Cita", no_interesado:"No interesado"};
 function esDirectorPropio(m){ return !!(m && (m.leadsPropios===true || /andr[eé]s\s+mantilla/i.test(m.name||""))); }
-/* Andrés (o quien tenga leadsPropios) y su equipo: su distribución, nunca la de Katerine. */
+/* Cada distribuidor, emprendedor o director (menos Katerine) tiene sus propias canceladas, nunca las de Katerine.
+   El equipo de Andrés (o de quien tenga leadsPropios) sigue viendo las de él, como antes. */
 function distCancelDe(){
   if (S.isOwner || (typeof esBot==="function" && esBot())) return "";
-  if (typeof leadsPropios==="function" && leadsPropios()) return S.uid;
   const up = S.me?.upline || "";
-  if (up && esDirectorPropio(S.members && S.members[up])) return up;
+  if (up && !esDirectorPropio(S.me) && S.me?.tipo!=="Socio distribuidor" && esDirectorPropio(S.members && S.members[up])) return up;
+  if (typeof leadsPropios==="function" && leadsPropios()) return S.uid;
   return "";
 }
 function cancelRef(id){

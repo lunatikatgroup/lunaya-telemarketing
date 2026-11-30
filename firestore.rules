@@ -55,8 +55,7 @@ service cloud.firestore {
     function teleDistDe(data) { return (isProgramTele() && (distOk(data.socioId) || distOk(data.get('up', ''))))
       || (myRole() == 'tele' && meData().get('upline', '') != '' && (data.socioId == meData().upline || data.get('up', '') == meData().upline)); }
 
-    // Socio que Dirección autoriza a ver los links y prospectos de otro (ej. Andrés ve los de Katerine): solo lectura
-    function veDe(d) { return isMember() && meData().get('verDe', '') != '' && d.socioId == meData().get('verDe', ''); }
+    // (verDe ya no da acceso: desde el 30 nov 2026 cada quien ve solo sus propios links y prospectos. El campo puede seguir en el perfil, no se usa.)
 
     function invitePath(code) { return /databases/$(database)/documents/invites/$(code); }
     // Una invitación válida y sin usar que corresponde al rol que se está pidiendo
@@ -268,7 +267,7 @@ service cloud.firestore {
         || resource.data.get('up', '') == request.auth.uid || (isProgramTele() && resource.data.get('tv', false) == true) || teleDistDe(resource.data)
         || botVe(resource.data)); }
       allow get: if true;
-      allow list: if lv() || veDe(resource.data);
+      allow list: if lv();
       // Un socio o telemarketer inscribe a un cliente o crea una campaña
       allow create: if isMember() && request.resource.data.by == request.auth.uid
          && request.resource.data.n == 0 && request.resource.data.kind in ['cliente', 'campana']
@@ -317,6 +316,29 @@ service cloud.firestore {
     match /members/{uid}/hcredito/{id} {
       allow read, write: if signedIn() && request.auth.uid == uid && isMember();
     }
+    // Mi perfil (opcional): documentos, enlaces y contactos de cada quien. Solo el dueño del perfil los ve y los cambia.
+    match /members/{uid}/perfil/{id} {
+      function perfilOk() {
+        let d = request.resource.data;
+        return d.at is number && (
+          (d.tipo == 'enlace' && d.keys().hasOnly(['tipo', 'titulo', 'url', 'at'])
+            && d.titulo is string && d.titulo.size() <= 80
+            && d.url is string && d.url.size() <= 500 && d.url.matches('^https://[^ ]+$'))
+          || (d.tipo == 'contacto' && d.keys().hasOnly(['tipo', 'nombre', 'tel', 'correo', 'nota', 'at'])
+            && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 80
+            && d.tel is string && d.tel.size() <= 15
+            && d.correo is string && d.correo.size() <= 120
+            && d.nota is string && d.nota.size() <= 300)
+          || (d.tipo == 'doc' && d.keys().hasOnly(['tipo', 'nombre', 'mime', 'size', 'data', 'at'])
+            && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 120
+            && d.mime is string && d.mime.size() <= 120
+            && d.size is number && d.size <= 665600
+            && d.data is string && d.data.size() <= 900000)
+        );
+      }
+      allow read, delete: if signedIn() && request.auth.uid == uid && isMember();
+      allow create, update: if signedIn() && request.auth.uid == uid && isMember() && perfilOk();
+    }
     // Ventas canceladas de la distribución de Andrés (o de quien tenga leadsPropios).
     // Él y su equipo (patrocinador = ese uid) las ven y las cargan. Katerine no las lee aquí
     // y ellos no leen la colección de ella.
@@ -327,10 +349,12 @@ service cloud.firestore {
           || get(memberPath(uid)).data.get('name', '').lower().matches('.*andr[eé]s mantilla.*')
         );
       }
+      // Cada quien (menos Katerine, que usa la colección de ella) carga y ve sus propias canceladas.
+      // El equipo de Andrés (o de quien tenga leadsPropios) también ve las de él, como antes.
       function enDist() {
-        return signedIn() && directorPropio() && (
+        return signedIn() && isMember() && (
           request.auth.uid == uid
-          || (hasDoc() && meData().get('upline', '') == uid)
+          || (directorPropio() && hasDoc() && meData().get('upline', '') == uid)
         );
       }
       function fichaDist() {
@@ -364,11 +388,12 @@ service cloud.firestore {
         && request.resource.data.estado_seguimiento in ['pendiente', 'contactado', 'cita', 'no_interesado']
         && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
         && request.resource.data.actualizado is number;
-      allow delete: if signedIn() && request.auth.uid == uid && directorPropio();
+      allow delete: if signedIn() && request.auth.uid == uid && isMember();
     }
     match /portallists/{id} {
       function portalImporta() { return isOwnerEmail() || isBot(); }
-      function portalVe() { return isAdmin() || isProgramTele() || isBot(); }
+      // Solo Katerine (la dueña), su cuenta de bots y las telemarketers del programa. Otros directores o distribuidores no.
+      function portalVe() { return isOwnerEmail() || isProgramTele() || isBot(); }
       function portalBase() {
         return request.resource.data.lista in ['cumple', 'filtros', 'mant']
           && request.resource.data.mes is string && request.resource.data.mes.matches('^\\d{4}-\\d{2}$')
@@ -497,8 +522,9 @@ service cloud.firestore {
     // Ventas canceladas de RoyalOne. Las carga Dirección o la cuenta de bots.
     // Las telemarketers del programa anotan el seguimiento. No las ven los distribuidores.
     match /ventascanceladas/{id} {
-      function cancelVe() { return isAdmin() || isBot() || isProgramTele(); }
-      function cancelCarga() { return isAdmin() || isBot(); }
+      // Las canceladas de Katerine: solo ella, su cuenta de bots y las telemarketers del programa
+      function cancelVe() { return isOwnerEmail() || isBot() || isProgramTele(); }
+      function cancelCarga() { return isOwnerEmail() || isBot(); }
       function cancelFicha() {
         return request.resource.data.orden == id
           && request.resource.data.orden.matches('^[A-Za-z0-9][A-Za-z0-9_\\-]{0,39}$')
@@ -524,7 +550,7 @@ service cloud.firestore {
       allow update: if cancelCarga() && cancelFicha()
         && request.resource.data.estado_seguimiento == resource.data.estado_seguimiento
         && request.resource.data.notas == resource.data.notas;
-      allow update: if (isAdmin() || isProgramTele())
+      allow update: if (isOwnerEmail() || isProgramTele())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado_seguimiento', 'notas', 'actualizado'])
         && request.resource.data.estado_seguimiento in ['pendiente', 'contactado', 'cita', 'no_interesado']
         && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
@@ -538,7 +564,7 @@ service cloud.firestore {
       function lv() { return signedIn() && (resource.data.socioId == request.auth.uid || resource.data.by == request.auth.uid
         || resource.data.get('up', '') == request.auth.uid || (isProgramTele() && resource.data.get('tv', false) == true) || teleDistDe(resource.data)
         || botVe(resource.data)); }
-      allow read: if lv() || veDe(resource.data);
+      allow read: if lv();
       // La amiga que juega (sin cuenta): teléfono completo de 10 dígitos, un registro por número y por link
       allow create: if request.resource.data.keys().hasOnly(['code', 'pid', 'name', 'tel', 'prize', 'at', 'socioId', 'up', 'tv', 'by', 'ref', 'status', 'kind', 'acepta', 'quiz'])
          && (!('quiz' in request.resource.data) || (request.resource.data.quiz is string && request.resource.data.quiz.size() <= 120))
@@ -578,7 +604,7 @@ service cloud.firestore {
 
     // Anuncios de Meta que crea cada persona con su propia cuenta (aquí solo se guarda el registro y los resultados)
     match /anuncios/{id} {
-      allow read: if isStaff() || (isMember() && resource.data.owner == request.auth.uid);
+      allow read: if isOwnerEmail() || isBot() || (isMember() && resource.data.owner == request.auth.uid);
       allow create: if isMember() && request.resource.data.owner == request.auth.uid;
       allow update: if isMember() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
       allow delete: if isMember() && resource.data.owner == request.auth.uid;
