@@ -204,25 +204,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611301102"></script>
-<script src="anuncios.js?v=202611301102"></script>
-<script src="tabla.js?v=202611301102"></script>
-<script src="historia.js?v=202611301102"></script>
-<script src="credito.js?v=202611301102"></script>
-<script src="portal-listas.js?v=202611301102"></script>
-<script src="referidos.js?v=202611301102"></script>
-<script src="origen.js?v=202611301102"></script>
-<script src="perfil.js?v=202611301102"></script>
-<script src="propio.js?v=202611301102"></script>
-<script src="juego.js?v=202611301102"></script>
-<script src="depositos.js?v=202611301102"></script>
-<script src="canceladas.js?v=202611301102"></script>
-<script src="transfer.js?v=202611301102"></script>
-<script src="inventario.js?v=202611301102"></script>
+<script src="demo.js?v=202611301116"></script>
+<script src="anuncios.js?v=202611301116"></script>
+<script src="tabla.js?v=202611301116"></script>
+<script src="historia.js?v=202611301116"></script>
+<script src="credito.js?v=202611301116"></script>
+<script src="portal-listas.js?v=202611301116"></script>
+<script src="referidos.js?v=202611301116"></script>
+<script src="origen.js?v=202611301116"></script>
+<script src="perfil.js?v=202611301116"></script>
+<script src="propio.js?v=202611301116"></script>
+<script src="juego.js?v=202611301116"></script>
+<script src="depositos.js?v=202611301116"></script>
+<script src="canceladas.js?v=202611301116"></script>
+<script src="transfer.js?v=202611301116"></script>
+<script src="inventario.js?v=202611301116"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611301102";
+const APP_VER = "202611301116";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -806,7 +806,8 @@ const startOf = t => t.startDate || (t.joinedAt ? laDate(t.joinedAt) : "2000-01-
    (o si Katerine/la asistente lo marcó a mano como trabajado). Antes de esa fecha se contaba todo día laboral. */
 const DIAS_DESDE = "2026-11-16";
 const esLaboral = d => { const [y,m,da] = d.split("-").map(Number); return new Date(Date.UTC(y,m-1,da,12)).getUTCDay() !== 0; };
-function trabajoDia(uid, d){ if (d < DIAS_DESDE) return true; const t = S.members[uid] || {}; if ((t.diasOk||[]).includes(d)) return true;
+/* La líder (Carly) trabaja todos los días laborales aunque no registre llamadas: supervisa, reparte y aprueba */
+function trabajoDia(uid, d){ if (d < DIAS_DESDE) return true; const t = S.members[uid] || {}; if (t.lider && t.role==="tele") return true; if ((t.diasOk||[]).includes(d)) return true;
   if (((S.logs||{})[`${d}_${uid}`]?.calls||[]).length) return true;
   return Object.values(S.appts||{}).some(a => (a.agendo===uid || a.teleId===uid) && a.createdAt && laDate(a.createdAt)===d); }
 function diasTrab(uid, a, b){ let n = 0; for (let d = a; d <= b; d = addDays(d,1)) if (esLaboral(d) && trabajoDia(uid, d)) n++; return n; }
