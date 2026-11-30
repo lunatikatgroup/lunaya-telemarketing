@@ -730,7 +730,7 @@ function prospectos(){ const jug = new Set(Object.values(S.leads||{}).filter(l =
 function avanceDe(code){ const j = S.juegos?.[code] || {}; const m = {refs:14, cada:4, ...(S.programs?.[j.pid]?.meta || j.meta || {})};
   const ls = refsDe(code); const jugaron = ls.filter(([,l]) => l.kind==="jugador").length;
   const amigas = Math.max(j.n||0, jugaron), visitas = ls.filter(([,l]) => l.apptId && S.appts?.[l.apptId]?.status==="hecha").length;
-  const cnt = j.modo==="cuaderno" ? "visitas" : m.cuenta; const base = cnt==="amigas" ? amigas : visitas, max = Math.floor(m.refs/m.cada); const ganados = Math.min(Math.floor(base/m.cada), max);
+  const cnt = j.modo==="cuaderno" ? "visitas" : m.cuenta; const base = cnt==="amigas" ? amigas : visitas, max = Math.floor(m.refs/m.cada); const ganados = (j.anuncio || j.sorteo) ? 0 : Math.min(Math.floor(base/m.cada), max);
   return {m: {...m, cuenta: cnt}, amigas, visitas, base, ganados, max, falta: ganados>=max ? 0 : m.cada - (base % m.cada), unidad: cnt==="amigas" ? "amigas que jugaron" : "visitas"}; }
 function msgAvance(code){ const j = S.juegos[code], a = avanceDe(code), nm = firstName(j.ref);
   const linea = a.m.cuenta==="amigas" ? `${a.amigas} amiga${a.amigas===1?"":"s"} ya jugaron con tu link` : `ya visitamos a ${a.visitas} de tus referidos`;
@@ -740,7 +740,7 @@ function msgAvance(code){ const j = S.juegos[code], a = avanceDe(code), nm = fir
 function msgReferido(code, nombre){ const j = S.juegos[code] || {}; const p = conJuego(S.programs[j.pid] || {}, j); const r = firstName(j.ref);
   return `¡Hola${nombre?" "+firstName(nombre):""}! 👋 Te escribo de parte de ${r}, que nos recomendó contigo 😊 Somos de Royal Prestige.\n\n${r} está participando por regalos para su cocina y tú también puedes ganarte uno, ¡totalmente gratis! 🎁\n\n${TI(p.tipo).cta==="Ábrela"?"Abre tu caja sorpresa":TI(p.tipo).cta==="Gira"?"Gira la ruleta":TI(p.tipo).cta} aquí 👉 ${jgLink(code)}`; }
 /* Guarda el avance en el link (lo ve el cliente en su página) y avisa cuando alguien se gana un regalo */
-function syncAvance(){ Object.entries(S.juegos||{}).forEach(([code,j]) => { if (j.kind==="campana" || !(j.by===S.uid || j.socioId===S.uid)) return; const a = avanceDe(code);
+function syncAvance(){ Object.entries(S.juegos||{}).forEach(([code,j]) => { if (j.kind==="campana" || j.anuncio || j.sorteo || !(j.by===S.uid || j.socioId===S.uid)) return; const a = avanceDe(code);
   if (a.visitas !== (j.visitas||0) || a.ganados !== (j.ganados||0)){ if (a.ganados > (j.ganados||0)) avisar("🎁 Un cliente se ganó su regalo", `${j.ref} ya tiene ${a.base} ${a.unidad}. Avísale desde Ruleta.`);
     j.visitas = a.visitas; j.ganados = a.ganados; S.db.doc("juegos/"+code).update({visitas:a.visitas, ganados:a.ganados}).catch(e => console.log("avance", e)); } }); }
 /* El mismo teléfono en otros links o programas tuyos: se avisa, pero igual queda inscrito */
@@ -762,6 +762,21 @@ function misProgramas(){ const yo = pagadorDe(S.uid);
     .sort((a,b) => (b[1].owner===S.uid) - (a[1].owner===S.uid) || esDir(b[1].owner) - esDir(a[1].owner) || (b[1].createdAt||0)-(a[1].createdAt||0)); }
 const esDir = uid => S.members?.[uid]?.role==="admin";
 const progName = pid => S.programs?.[pid]?.name || "Programa";
+/* De dónde salió el prospecto y de qué distribuidor es: se ve ANTES de agendar.
+   Meta = solo quien jugó directo en un link de anuncio. Lo demás (4 en 14, amigas, hoja, campaña) son referidos. */
+const origenLead = l => window.Origen ? Origen.tipo(l, S.juegos) : (S.juegos?.[l.code]?.anuncio ? "meta" : "cliente");
+const grupoLead = l => origenLead(l)==="meta" ? "meta" : "ref";
+const colorSoc = id => window.Origen ? Origen.colorSocio(id) : "#555";
+const nomSocio = id => { const n = memberName(id); return n && n!=="—" ? n : "Sin distribuidor asignado"; };
+const origenTag = l => { const t = origenLead(l), j = S.juegos?.[l.code] || {}; const tx = window.Origen ? Origen.etiqueta(t, j.ref || l.ref, !!j.cita) : t;
+  return `<span class="tag" style="background:${window.Origen ? Origen.color(t) : "#555"};color:#fff">${esc(tx)}</span>`; };
+const cortoSoc = id => S.members?.[id]?.name ? firstName(S.members[id].name) : "Sin distribuidor";
+const socioTag = id => `<span class="tag" style="background:#fff;color:${colorSoc(id)};border:1.5px solid ${colorSoc(id)}">👤 De ${esc(nomSocio(id))}</span>`;
+/* Solo las telemarketers escogen el perfil de un distribuidor. Los demás (Katerine, distribuidores, emprendedores) ven solo lo suyo */
+const escogeSocio = () => role()==="tele";
+const socioPropio = () => (typeof esBot==="function" && esBot() && typeof jefeBot==="function" && jefeBot()) ? jefeBot() : S.uid;
+const prospVisibles = () => escogeSocio() ? prospectos() : prospectos().filter(([,l]) => (l.socioId||"")===socioPropio());
+const viene = l => grupoLead(l)==="meta" ? "📣 Anuncio:" : origenLead(l)==="campana" ? "✉️ Campaña de" : "Referida por";
 
 /* Prospectos agrupados por el cliente dueño del link (las amigas de sus amigas también cuentan para ese cliente) */
 const INT_R = {nc:"📵 No contestó", msj:"💬 Le dejé mensaje", ok:"✅ Contestó"};
@@ -772,10 +787,10 @@ const leadInt = l => { const L = l.intentos||[]; if (!L.length) return l.status!
 /* Zona aproximada por el código de área del teléfono (es donde sacaron el número, no siempre donde viven) */
 const ZONA_TEL = {"619":"San Diego centro/sur (Chula Vista, National City, El Cajon)","858":"San Diego norte (Mira Mesa, Poway, La Jolla)","760":"Norte del condado / Imperial (Escondido, Oceanside, Vista)","442":"Norte del condado / Imperial","951":"Riverside","909":"San Bernardino","949":"Orange County","714":"Orange County","657":"Orange County","213":"Los Ángeles","323":"Los Ángeles","310":"Los Ángeles","818":"Los Ángeles","626":"Los Ángeles","562":"Los Ángeles","747":"Los Ángeles","661":"Los Ángeles (norte)"};
 var zonaTel = t => { const d = String(t||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,""); if (d.length !== 10) return ""; return ZONA_TEL[d.slice(0,3)] || "Fuera del sur de California ("+d.slice(0,3)+")"; };
-const leadItem = ([id,l]) => `<button class="item" data-lead="${id}" style="border-left:5px solid ${leadColor(l)}"><div><div class="t">${esc(l.name)} ${typeof etiquetaCita==="function"?etiquetaCita("", l.tel, "", l.name):""}</div><div class="m">${telFmt(l.tel)}${zonaTel(l.tel)?` · 📍 ${esc(zonaTel(l.tel))}`:""} · ${l.kind==="hoja" ? "📋 De la hoja" : "🎁 "+esc(l.prize)}${l.quiz?" · "+esc(l.quiz):""}</div>${otrasVeces(id).length?`<div class="m" style="color:var(--warn);font-weight:700">🔁 Ya estaba en ${otrasVeces(id).length} programa(s)</div>`:""}${l.kind==="ref" ? "" : leadInt(l)}<div class="m">${S.juegos?.[l.code]?.anuncio?"📣 Viene de":"Amiga de"} ${esc(l.ref||"—")} · aplicó ${fmt(l.at,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${l.socioId!==S.uid?" · para "+esc(memberName(l.socioId)):""}</div></div><span class="tag ${l.status==="nuevo"?"tg-warn":l.status==="cita"?"tg-good":"tg-mute"}">${JG_ST[l.status]||l.status}</span></button>`;
+const leadItem = ([id,l]) => `<button class="item" data-lead="${id}" style="border-left:5px solid ${leadColor(l)}"><div><div class="t">${esc(l.name)} ${typeof etiquetaCita==="function"?etiquetaCita("", l.tel, "", l.name):""}</div><div class="m" style="display:flex;gap:4px;flex-wrap:wrap;margin:3px 0">${origenTag(l)}${socioTag(l.socioId)}</div><div class="m">${telFmt(l.tel)}${zonaTel(l.tel)?` · 📍 ${esc(zonaTel(l.tel))}`:""} · ${l.kind==="hoja" ? "📋 De la hoja" : "🎁 "+esc(l.prize)}${l.quiz?" · "+esc(l.quiz):""}</div>${otrasVeces(id).length?`<div class="m" style="color:var(--warn);font-weight:700">🔁 Ya estaba en ${otrasVeces(id).length} programa(s)</div>`:""}${l.kind==="ref" ? "" : leadInt(l)}<div class="m">${viene(l)} ${esc(l.ref||"—")} · aplicó ${fmt(l.at,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}${l.socioId!==S.uid?" · para "+esc(memberName(l.socioId)):""}</div></div><span class="tag ${l.status==="nuevo"?"tg-warn":l.status==="cita"?"tg-good":"tg-mute"}">${JG_ST[l.status]||l.status}</span></button>`;
 function raizDe(code){ let c = code, k = 0; while (S.juegos?.[c]?.padre && S.juegos[S.juegos[c].padre] && k++ < 10) c = S.juegos[c].padre; return c; }
 function gruposLeads(leads){ const g = {};
-  leads.forEach(([id,l]) => { const r = raizDe(l.code); const j = S.juegos?.[r] || {}; const x = g[r] ||= {code:r, ref: j.ref || l.ref || "Sin cliente", prog: progName(j.pid || l.pid), socio: j.socioId || l.socioId, items:[], nuevos:0, last:0};
+  leads.forEach(([id,l]) => { const r = window.Origen ? Origen.raizRef(l.code, S.juegos) : raizDe(l.code); const j = S.juegos?.[r] || {}; const x = g[r] ||= {code:r, ref: j.ref || l.ref || "Sin cliente", prog: progName(j.pid || l.pid), socio: j.socioId || l.socioId, items:[], nuevos:0, last:0};
     x.items.push([id,l]); if (l.status==="nuevo") x.nuevos++; x.last = Math.max(x.last, l.at||0); });
   Object.values(g).forEach(x => x.items.sort((a,b) => (a[1].status==="nuevo"?0:1) - (b[1].status==="nuevo"?0:1) || (b[1].at||0) - (a[1].at||0)));
   return Object.values(g).sort((a,b) => (b.nuevos?1:0) - (a.nuevos?1:0) || b.last - a.last); }
@@ -862,55 +877,70 @@ function veLeadsOp(r){ return !!(S.isOwner || esBot() || (r==="tele" && !S.me?.u
 function viewJuego(r){
   const op = veLeadsOp(r);
   const area = S.f.leadArea || (S.f.credito && op ? "credito" : "");
-  if (op && !area) return viewLeadsAreas();
+  if (!area) return op ? viewLeadsAreas() : viewLeadsAreas(true);
   if (area==="cartucho" && op) return viewCartucho();
   if (area==="credito" && op) return viewCredito();
   if (area==="cumple" && op) return viewCumples();
   if (area==="cancel" && veCanceladas(r)) return viewCanceladas();
-  return viewLeadsMeta(r, op);
+  return viewLeadsMeta(r, true, area==="ref" ? "ref" : "meta");
 }
-function viewLeadsAreas(){
-  const meta = (typeof nuevosLeads==="function" ? nuevosLeads() : 0) || 0;
+function viewLeadsAreas(solo2){
+  const nuevosDe = g => prospVisibles().filter(([,l]) => l.status==="nuevo" && grupoLead(l)===g).length;
+  const meta = nuevosDe("meta"), refs = nuevosDe("ref");
   const cart = Object.values(S.portal||{}).filter(x => (x.lista==="filtros" || x.lista==="mant") && (!x.status || x.status==="nuevo") && !(x.quitado===true)).length;
   const cred = Object.values(S.hcredito||{}).filter(x => x.califica===true && (!x.status || x.status==="nuevo")).length;
   const card = (id, color, titulo, nota, n, etiqueta) => `<button class="card" data-leadarea="${id}" style="display:block;width:100%;text-align:left;border-left:6px solid ${color};cursor:pointer"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">${titulo}</h2><p class="note" style="margin:4px 0 0">${nota}</p></div><span class="tag ${n?"tg-warn":"tg-mute"}">${n?n+" "+etiqueta:"Al día"}</span></div></button>`;
   return `<div class="card"><h2>Leads</h2><p class="note" style="margin-top:-6px">Elige el área. Cada una conserva sus propias llamadas, notas y citas.</p></div>
-    ${card("meta","#be185d","Leads Meta","Ruleta, anuncios de Meta, el 4 en 14 y los demás programas de regalos.", meta, "nuevo(s)")}
-    ${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
+    ${card("meta","#be185d","📣 Leads de Meta","Solo los que jugaron directo en un anuncio de Facebook o Instagram. Adentro escoges el distribuidor.", meta, "nuevo(s)")}
+    ${card("ref","#15803d","👥 Programa de referencias de clientes (4 en 14)","Los juegos que mandan los clientes a sus amigas (ruleta, raspa, rompecabezas…), links desde una cita, hoja o cuaderno y campañas por mensaje. No son de Meta. Adentro escoges el distribuidor.", refs, "nuevo(s)")}
+    ${solo2 ? "" : `${card("cartucho","#0f766e","Cartucho","Filtros del mes y mantenimiento del filtro a los 6 meses.", cart, "sin llamar")}
     ${card("credito","#1d4ed8","Niveles de crédito","Clientes al día que pueden bajar a nivel 3. Cita, crédito y regalo.", cred, "sin llamar")}
     ${card("cumple","#c026d3","🎂 Cumpleaños","Clientes que cumplen años: esta semana, este mes o todo el año.", cumplesLista().filter(x => (!x[1].status || x[1].status==="nuevo")).length, "en el año")}
-    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Las de Katerine y sus emprendedores directos, y las órdenes de RoyalOne para volver a llamar.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`;
+    ${veCanceladas() ? card("cancel","#9f1239","Ventas canceladas","Las de Katerine y sus emprendedores directos, y las órdenes de RoyalOne para volver a llamar.", (typeof nCancelPend==="function" ? nCancelPend() : 0), "pendiente(s)") : ""}`}`;
 }
-function viewLeadsMeta(r, volver){
-  const f = S.f.lead || "nuevo"; const socs = [...new Set(prospectos().map(([,l]) => l.socioId))];
-  /* Cada socio por separado: nunca se mezclan los prospectos de uno con los de otro */
-  if (socs.length > 1 && !socs.includes(S.f.lsoc)) S.f.lsoc = socs.includes(S.uid) ? S.uid : socs.map(id => [id, prospectos().filter(([,l]) => l.socioId===id && l.status==="nuevo").length]).sort((a,b) => b[1]-a[1])[0][0];
-  const fs = socs.length > 1 ? S.f.lsoc : "";
-  const leads = prospectos().filter(([,l]) => (f==="todos" || l.status===f) && (!fs || l.socioId===fs)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+function viewLeadsMeta(r, volver, sec){
+  const SEC = sec || (S.f.lorig==="ref" ? "ref" : "meta"); S.f.lorig = SEC;
+  const f = S.f.lead || "nuevo"; const todos = prospVisibles(); const pick = escogeSocio(); const socs = pick ? [...new Set(todos.map(([,l]) => l.socioId||""))] : [socioPropio()];
+  const enSec = todos.filter(([,l]) => grupoLead(l)===SEC);
+  /* Un distribuidor a la vez: nunca se mezclan los prospectos de uno con los de otro */
+  const nv = (id, g) => todos.filter(([,l]) => (l.socioId||"")===id && l.status==="nuevo" && (!g || grupoLead(l)===g)).length;
+  if (!pick) S.f.lsoc = socioPropio();
+  else if (!socs.includes(S.f.lsoc)) S.f.lsoc = socs.includes(S.uid) && nv(S.uid, SEC) ? S.uid : (socs.map(id => [id, nv(id, SEC), nv(id)]).sort((a,b) => b[1]-a[1] || b[2]-a[2])[0] || [""])[0];
+  const fs = S.f.lsoc || "";
+  const tiposRef = [["cliente","👥 4 en 14"],["amiga","👭 Referidas"],["hoja","📋 Hoja / cuaderno"],["campana","✉️ Campaña"]];
+  const sub = SEC==="ref" && tiposRef.some(([k]) => k===S.f.lsub) ? S.f.lsub : "";
+  const delSoc = enSec.filter(([,l]) => (l.socioId||"")===fs);
+  const leads = delSoc.filter(([,l]) => (f==="todos" || l.status===f) && (!sub || origenLead(l)===sub)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
   const progs = misProgramas(); const mine = Object.entries(S.programs||{}).filter(([,p]) => p.owner===S.uid);
   const links = Object.entries(S.juegos||{}).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0));
-  const porAvisar = links.filter(([c,j]) => j.kind!=="campana" && avanceDe(c).ganados > (j.avisados||0));
-  const volverBtn = volver ? `<div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="la-back">← Áreas</button></div>` : "";
-  return `${volverBtn}${porAvisar.map(([c,j]) => `<div class="banner good" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>🎁 <b>${esc(j.ref)}</b> se ganó su regalo${avanceDe(c).ganados>1?" #"+avanceDe(c).ganados:""} (${avanceDe(c).base} ${avanceDe(c).unidad}). ¡Avísale!</span><button class="btn small" data-avance="${c}">Avisarle</button></div>`).join("")}
+  const porAvisar = SEC==="ref" ? links.filter(([c,j]) => j.kind!=="campana" && !j.anuncio && !j.sorteo && avanceDe(c).ganados > (j.avisados||0)) : [];
+  /* Siempre se entra por un área (Meta o Referencias): se puede volver a escoger */
+  const volverBtn = `<div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="la-back">← Áreas</button></div>`;
+  return `${volverBtn}
+    ${socs.length ? `<div class="card" style="border-left:6px solid ${colorSoc(fs)}">${pick ? `<div class="eyebrow" style="margin-bottom:6px">¿De qué distribuidor? (uno a la vez)</div>
+      <div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${socs.map(id => [id, nv(id), todos.filter(([,l]) => (l.socioId||"")===id).length]).sort((a,b) => b[1]-a[1] || b[2]-a[2]).map(([id]) => `<button class="chip ${fs===id?"on":""}" data-lsoc="${id}" style="display:inline-flex;align-items:center;gap:6px;border:2px solid ${colorSoc(id)}">${typeof av==="function"?av(id,20):""}${esc(cortoSoc(id))} <b>${nv(id,SEC)}</b> <span style="font-size:11px;opacity:.8">(📣 ${nv(id,"meta")} · 👥 ${nv(id,"ref")})</span></button>`).join("")}</div>` : ""}
+      <div style="display:flex;align-items:center;gap:10px;background:${colorSoc(fs)};color:#fff;border-radius:12px;padding:10px 12px">${typeof av==="function"?av(fs,40):""}<div><div style="font-size:18px;font-weight:800">${pick ? "Perfil de "+esc(nomSocio(fs)) : "Mis leads · "+esc(nomSocio(fs))}</div><div style="font-size:13px;opacity:.95">${SEC==="meta"?"📣 Leads de Meta":"👥 Referencias de clientes (4 en 14)"} · todo lo de abajo es solo de ${esc(cortoSoc(fs))}.</div></div></div>
+</div>` : ""}
+    ${porAvisar.filter(([,j]) => !fs || j.socioId===fs).map(([c,j]) => `<div class="banner good" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>🎁 <b>${esc(j.ref)}</b> se ganó su regalo${avanceDe(c).ganados>1?" #"+avanceDe(c).ganados:""} (${avanceDe(c).base} ${avanceDe(c).unidad}). ¡Avísale!</span><button class="btn small" data-avance="${c}">Avisarle</button></div>`).join("")}
     <div class="card"><div class="row"><button class="btn" id="jg-ins">🎁 Inscribir cliente</button><button class="btn dark" id="jg-camp">📣 Campaña por mensaje</button><button class="btn ghost" id="jg-newp">➕ Nuevo programa</button></div>
       ${progs.length?"":`<p class="note" style="margin-bottom:0">Primero crea un programa: los regalos con su foto, la probabilidad de cada uno y la meta de referidos.</p>`}</div>
-    ${plantillasCard()}
-    ${window.anunciosCard ? anunciosCard() : ""}
-    <div class="card"><h2>Prospectos que llegaron<span class="note">${nuevosLeads()} nuevo(s)</span></h2>
-      ${socs.length > 1 ? `<p class="note" style="margin:-4px 0 6px">Cada socio por separado. Toca un nombre para ver sus prospectos; el número es cuántos nuevos tiene.</p><div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${socs.map(id => [id, prospectos().filter(([,l]) => l.socioId===id && l.status==="nuevo").length, prospectos().filter(([,l]) => l.socioId===id).length]).sort((a,b) => b[1]-a[1] || b[2]-a[2]).map(([id,n]) => `<button class="chip ${fs===id?"on":""}" data-lsoc="${id}" style="display:inline-flex;align-items:center;gap:6px">${typeof av==="function"?av(id,20):""}${esc(firstName(memberName(id)))} <b>${n}</b></button>`).join("")}</div>${fs?`<p style="margin:0 0 8px"><b>Prospectos de ${esc(memberName(fs))}</b></p>`:""}` : ""}
+    ${SEC==="meta" ? plantillasCard() : ""}
+    ${SEC==="meta" && window.anunciosCard ? anunciosCard() : ""}
+    <div class="card" style="border-left:6px solid ${SEC==="meta"?"#be185d":"#15803d"}"><h2>${SEC==="meta"?"📣 Leads de Meta":"👥 Referencias de clientes (4 en 14)"}${fs?" · "+esc(cortoSoc(fs)):""}<span class="note">${delSoc.filter(([,l]) => l.status==="nuevo").length} nuevo(s)</span></h2>
+      <p class="note" style="margin:-4px 0 8px">${SEC==="meta" ? "Solo los que jugaron directo en un anuncio de Facebook o Instagram." : "Llegaron por el link de un cliente (4 en 14 o desde una cita), por una amiga que reenvió su link, por la hoja o cuaderno o por una campaña por mensaje. No son de Meta, aunque el cliente haya llegado por un anuncio."}</p>
+      ${SEC==="ref" ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${[["","Todos los referidos"], ...tiposRef].map(([k,l]) => [k, l, k ? delSoc.filter(([,x]) => origenLead(x)===k).length : delSoc.length]).filter(([k,,n]) => !k || n || sub===k).map(([k,l,n]) => `<button class="chip ${sub===k?"on":""}" data-lsub="${k}">${l} <b>${n}</b></button>`).join("")}</div>` : ""}
       <div class="row" style="margin-bottom:10px"><button class="btn small ghost" id="jg-csv">⬇️ Descargar para el Drive</button>${fs && S.drives?.[fs]?.url ? `<a class="btn small ghost" href="${esc(S.drives[fs].url)}" target="_blank" rel="noopener">📂 Drive de ${esc(firstName(memberName(fs)))}</a>` : ""}</div>
       <div class="chips" style="margin-bottom:10px">${[["nuevo","Nuevos"],["llamado","Ya se llamó"],["cita","Con cita"],["no_interesa","No le interesa"],["todos","Todos"]].map(([k,l])=>`<button class="chip ${f===k?"on":""}" data-lf="${k}">${l}</button>`).join("")}</div>
       <div class="chips" style="margin-bottom:10px">${[["cliente","👥 Por cliente"],["junto","📋 Todos juntos"]].map(([k,l])=>`<button class="chip ${(S.f.lgrp||"cliente")===k?"on":""}" data-lgrp="${k}">${l}</button>`).join("")}</div>
       ${!leads.length ? `<div class="empty">${f==="nuevo"?"No hay prospectos nuevos. Cuando alguien juegue con uno de tus links, aparece aquí solo.":"No hay prospectos aquí."}</div>`
         : (S.f.lgrp||"cliente")==="junto" ? `<div class="list">${leads.slice(0,80).map(leadItem).join("")}</div>`
         : gruposLeads(leads).map(g => `<details class="lgrp" ${g.nuevos?"open":""} style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px"><summary style="cursor:pointer;list-style:none"><div class="row" style="justify-content:space-between;gap:8px"><div><b style="font-size:16px">${esc(g.ref)}</b> <span class="note">${esc(g.prog)}${g.socio!==S.uid?" · "+esc(memberName(g.socio)):""}</span></div><div class="row" style="gap:4px">${g.nuevos?`<span class="tag tg-warn">${g.nuevos} nuevo(s)</span>`:""}<span class="tag tg-mute">${g.items.length}</span></div></div></summary>
-          <div class="list" style="margin-top:8px">${g.items.map(leadItem).join("")}</div>${g.code && S.juegos[g.code] ? `<button class="btn small ghost" data-avance="${g.code}" style="margin-top:8px">Ver avance de ${esc(firstName(g.ref))}</button>` : ""}</details>`).join("")}</div>
+          <div class="list" style="margin-top:8px">${g.items.map(leadItem).join("")}</div>${g.code && S.juegos[g.code] && !S.juegos[g.code].anuncio && !S.juegos[g.code].sorteo ? `<button class="btn small ghost" data-avance="${g.code}" style="margin-top:8px">Ver avance de ${esc(firstName(g.ref))}</button>` : ""}</details>`).join("")}</div>
     ${(() => { const rowL = ([c,j])=>{ const m = j.meta || S.programs?.[j.pid]?.meta || {refs:14,cada:4}; const venc = j.until && j.until < Date.now();
         const av = avanceDe(c); return `<div class="item" style="cursor:default"><div style="min-width:0;flex:1"><div class="t">${j.kind==="campana"?"📣 ":j.kind==="amiga"?"👭 ":""}${esc(j.ref||"")}${j.modo==="cuaderno"?` <span class="tag" style="background:#ede9fe;color:#5b21b6">📒 Cuaderno · lo llevamos nosotros</span>`:""}${av.ganados?` <span class="tag tg-good">🎁 ${av.ganados} ganado${av.ganados>1?"s":""}</span>`:""}</div>${j.sorteo ? `<div class="m">📣 ${j.sorteo.modo==="regalo"?"Participa y gana (formulario)":"Sorteo"} · ${j.n||0} participaron · creado ${fmt(j.createdAt||0,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} · <a href="${jgLink(c)}" target="_blank" rel="noopener"><b>👀 Abrir como cliente</b></a></div>` : ""}${j.anuncio && !j.sorteo && role()==="admin" && j.socioId===S.uid ? `<div class="m"><button class="btn small ${S.config?.plantillasAd?.[c] ? "" : "ghost"}" data-plt="${c}" style="padding:2px 10px">${S.config?.plantillasAd?.[c] ? "✅ Compartida con distribuidores (tocar para quitar)" : "📋 Compartir con distribuidores"}</button></div>` : ""}${j.anuncio && !j.sorteo ? `<div class="m">📣 Anuncio · 👀 <b>${j.vis||0}</b> entraron · 🎮 <b>${j.jug||0}</b> jugaron · 📝 <b>${j.n||0}</b> dejaron sus datos${j.jug && (j.n||0) <= j.jug ? ` (${Math.round((j.n||0)*100/j.jug)}%)` : ""} · <a href="${jgLink(c)}&prueba=1" target="_blank" rel="noopener"><b>👀 Abrir como cliente</b></a></div>` : ""}<div class="m" ${j.sorteo||j.anuncio?'style="display:none"':""}>${esc(progName(j.pid))} · ${av.amigas} amiga${av.amigas===1?"":"s"} · ${av.visitas} visita${av.visitas===1?"":"s"}${j.kind!=="campana"?` · faltan ${av.falta} para ${regaloDe(j,av.ganados) ? "🎁 "+esc(regaloDe(j,av.ganados)) : `el ${av.ganados?"siguiente ":""}regalo`}`:""}${venc?" · vencido":j.until?" · hasta "+fmt(j.until,{day:"numeric",month:"short"}):""}${j.socioId!==S.uid?" · "+esc(memberName(j.socioId)):""}</div><div class="bar"><i style="width:${Math.min(100, av.base*100/(av.m.refs||14))}%"></i></div></div><div class="row" style="flex-wrap:nowrap;flex:none">${j.kind!=="campana"?`<button class="btn small ghost" data-avance="${c}">Avance</button><button class="btn small ghost" data-editlink="${c}" title="Editar">✏️</button>`:""}${j.modo==="cuaderno" ? `<button class="btn small" data-avance="${c}">📋 Referidos</button>` : `<button class="btn small" data-share="${c}">Mandar</button>`}${j.by===S.uid || j.socioId===S.uid ? `<button class="btn small ghost" data-jdel="${c}" aria-label="Borrar link">🗑️</button>` : ""}</div></div>`; };
       const ads0 = links.filter(([,j]) => j.anuncio || j.sorteo);
       const ads = links.filter(([,j]) => j.anuncio || j.sorteo), cli = links.filter(([,j]) => !(j.anuncio || j.sorteo));
-      return anunciosResCard(ads0) + `<div class="card" style="border-left:6px solid #be185d"><h2>📣 Links de anuncios (Meta)<span class="note">${ads.length}</span></h2>${ads.length?`<div class="list">${ads.slice(0,40).map(rowL).join("")}</div>`:`<div class="empty">Todavía no hay links de anuncios.</div>`}</div>
-      <div class="card"><h2>👭 Links del 4 en 14 y clientes<span class="note">${cli.length}</span></h2>${cli.length?`<div class="list">${cli.slice(0,40).map(rowL).join("")}</div>`:`<div class="empty">Todavía no hay links. Toca “Inscribir cliente”.</div>`}</div>`; })()}
+      return (SEC==="meta" ? anunciosResCard(ads0) + `<div class="card" style="border-left:6px solid #be185d"><h2>📣 Links de anuncios (Meta)<span class="note">${ads.length}</span></h2>${ads.length?`<div class="list">${ads.slice(0,40).map(rowL).join("")}</div>`:`<div class="empty">Todavía no hay links de anuncios.</div>`}</div>` : "") + (SEC==="ref" ? `      <div class="card"><h2>👭 Links del 4 en 14 y clientes<span class="note">${cli.length}</span></h2>${cli.length?`<div class="list">${cli.slice(0,40).map(rowL).join("")}</div>`:`<div class="empty">Todavía no hay links. Toca “Inscribir cliente”.</div>`}</div>` : ""); })()}
     ${misProgramas().length ? `<div class="card"><h2>👀 Prueba los juegos</h2><p class="note" style="margin-top:-6px">Juégalos tú misma para ver cómo los ve el cliente. No se guarda nada.</p><div style="margin:-2px 0 8px"><button class="btn small" id="try-ad">🎬 Ver como anuncio (para grabar video)</button><span class="note"> Sale «¡Gira y gana!» sin nombre, como en Meta.</span></div><div class="opts">${juegosDe(S.programs?.[misProgramas()[0][0]]).map(([k,t])=>`<button class="opt" data-try="${k}">${t.e} ${t.n}</button>`).join("")}</div></div>` : ""}
     <div class="card"><h2>Mis programas</h2>${mine.length?`<div class="list">${mine.map(([id,p])=>`<button class="item" data-prog="${id}"><div><div class="t">${TI(p.tipo).e} ${esc(p.name)}</div><div class="m">${(p.prizes||[]).map(x=>esc(x.n)).join(" · ")}</div><div class="m">Meta: ${p.meta?.refs||14} referidos, un regalo cada ${p.meta?.cada||4}${p.activo===false?" · pausado":""}</div></div><span class="note">Editar</span></button>`).join("")}</div>`:`<div class="empty">No has creado programas.${progs.length?" Puedes usar los de tu equipo.":""}</div>`}</div>
     ${(() => { const cp = Object.entries(S.programs||{}).filter(([,p]) => p.owner!==S.uid && p.activo!==false && S.members[p.owner]?.role==="admin"); return cp.length ? `<div class="card"><h2>Diseña tu propia ruleta</h2><p class="note" style="margin-top:-6px">La ruleta de Lunaya ya está lista para usar: solo toca "Inscribir cliente". Si quieres una a tu gusto, cópiala y cámbiale lo que quieras: colores, textos, regalos, fotos y mensaje. La copia es solo tuya.</p><div class="list">${cp.map(([id,p])=>`<div class="item" style="cursor:default"><div><div class="t">${TI(p.tipo).e} ${esc(p.name)}</div><div class="m">${(p.prizes||[]).map(x=>esc(x.n)).join(" · ")}</div></div><button class="btn small" data-pcopy="${id}">Copiar y diseñar</button></div>`).join("")}</div></div>` : ""; })()}`;
@@ -975,7 +1005,10 @@ function bindJuego(){
   if (q("jg-camp")) q("jg-camp").onclick = () => openCampana();
   on("[data-lf]", b => b.onclick = () => { S.f.lead = b.dataset.lf; render(); });
   document.querySelectorAll("[data-lsoc]").forEach(b => b.onclick = () => { S.f.lsoc = b.dataset.lsoc; render(); });
-  if (q("jg-csv")) q("jg-csv").onclick = () => { const fs = S.f.lsoc || ""; const l = prospectos().filter(([,x]) => !fs || x.socioId===fs).sort((a,b) => (a[1].at||0) - (b[1].at||0));
+  document.querySelectorAll("[data-lorig]").forEach(b => b.onclick = () => { const k = b.dataset.lorig; S.f.lorig = k; S.f.lsub = "";
+    if (S.f.leadArea && window.irLugar) irLugar("juego/"+k, "replace"); else render(); });
+  document.querySelectorAll("[data-lsub]").forEach(b => b.onclick = () => { S.f.lsub = b.dataset.lsub; render(); });
+  if (q("jg-csv")) q("jg-csv").onclick = () => { const fs = S.f.lsoc || ""; const l = prospVisibles().filter(([,x]) => !fs || x.socioId===fs).sort((a,b) => (a[1].at||0) - (b[1].at||0));
     if (!l.length){ toast("No hay prospectos para descargar"); return; }
     csvDownload(`prospectos-${fs ? firstName(memberName(fs)).toLowerCase() : "todos"}-${today()}.csv`, [["Fecha","Programa","Cliente que refirió","Nombre","Teléfono","Regalo","De dónde","Socio","Estado","Notas"],
       ...l.map(([,x]) => [fmt(x.at||Date.now(),{year:"numeric",month:"2-digit",day:"2-digit"}), `${progName(x.pid)} de ${x.ref||""}`, x.ref||"", x.name||"", telFmt(x.tel), x.prize||"", x.kind==="hoja"?"Hoja de referidos":"Jugó la ruleta", memberName(x.socioId), JG_ST[x.status]||x.status||"", x.notes||""])]);
@@ -1297,7 +1330,7 @@ async function promoImg(j, p, link){
 
 function openLead(id){
   const l = S.leads[id]; if (!l) return; const t = telOk(l.tel) || l.tel;
-  openModal(`<h3>${esc(l.name)}</h3><div class="note" style="margin-top:-6px">${l.kind==="hoja" ? "📋 Contacto de la hoja (todavía no juega la ruleta)" : (esSorteoLead(l) ? `📣 Del anuncio · <b>${esc(ganoTxt(l))}</b>. Ofrécele la demostración; no le digas que ganó.` : `🎁 Ganó: <b>${esc(l.prize)}</b>${l.quiz?` · ${esc(l.quiz)}`:""}`)} · ${S.juegos?.[l.code]?.anuncio?"Viene de":"Amiga de"} ${esc(l.ref||"—")} · ${esc(progName(l.pid))} · ${fmtWhen(l.at)}${l.socioId!==S.uid?` · para ${esc(memberName(l.socioId))}`:""}</div>
+  openModal(`<h3>${esc(l.name)}</h3><div style="display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 6px">${origenTag(l)}${socioTag(l.socioId)}${l.status!=="cita" ? `<span class="tag tg-mute">Todavía no es cita</span>` : ""}</div><div class="note" style="margin-top:-6px">${l.kind==="hoja" ? "📋 Contacto de la hoja (todavía no juega la ruleta)" : (esSorteoLead(l) ? `📣 Del anuncio · <b>${esc(ganoTxt(l))}</b>. Ofrécele la demostración; no le digas que ganó.` : `🎁 Ganó: <b>${esc(l.prize)}</b>${l.quiz?` · ${esc(l.quiz)}`:""}`)} · ${viene(l)} ${esc(l.ref||"—")} · ${esc(progName(l.pid))} · ${fmtWhen(l.at)}${l.socioId!==S.uid?` · para ${esc(memberName(l.socioId))}`:""}</div>
     <div class="row"><a class="btn" href="tel:+1${t}">📞 Llamar</a><a class="btn dark" target="_blank" rel="noopener" href="https://wa.me/1${t}?text=${encodeURIComponent(`¡Hola ${firstName(l.name)}! 🎉 Te escribo de Royal Prestige por el regalo que ganaste en ${TI(S.programs[l.pid]?.tipo).una}: ${l.prize}. ¿Cuándo te queda bien para coordinar la entrega?`)}">WhatsApp</a><a class="btn ghost" href="sms:+1${t}">Mensaje</a></div>
     ${l.kind==="hoja" && S.juegos[l.code] ? `<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/1${t}?text=${encodeURIComponent(msgReferido(l.code, l.name))}">🎡 Mandarle la ruleta de ${esc(firstName(l.ref))}</a>` : ""}
     <div class="note">${telFmt(t)}${zonaTel(t)?` · 📍 ${esc(zonaTel(t))} (por el código de área)`:""}</div>
@@ -1319,8 +1352,12 @@ function openLead(id){
       if (await upd(o)){ (S.leads[id].intentos ||= []).push(it); if (o.status) S.leads[id].status = o.status; toast(r==="ok" ? "Anotado: contestó. Ahora agéndale la cita 📅" : "Anotado ✓"); openLead(id); } });
     q("ld-save").onclick = async () => { const st = q("ld-st").value; const o = {status:st, notes:q("ld-n").value.trim().slice(0,1000)}; if (!(l.intentos||[]).length && st!=="nuevo") o.intentos = firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, r:"ok"}); if (await upd(o)){ closeModal(); toast("Guardado"); } };
     q("ld-cita").onclick = () => { const para = (q("ld-para") && q("ld-para").value) || l.socioId; const own = para===S.uid; if (!own){ if (!S.members[para]){ toast("Ese socio ya no está en el equipo"); return; } S.world = para; }
-      const pre = {name:l.name, phone:telFmt(t), avisarCita:true, refBy:l.ref||"", code:l.code, notes:`${l.kind==="hoja" ? "Referido" : (esSorteoLead(l) ? "Anuncio Meta: "+ganoTxt(l) : "Ganó "+l.prize+" en "+TI(S.programs[l.pid]?.tipo).una)+(l.quiz?" · "+l.quiz:"")} · amiga de ${l.ref||""}${l.notes?" · "+l.notes:""}`, leadMeta: !!(S.juegos?.[l.code]?.anuncio) || esSorteoLead(l) || /meta|anuncio/i.test(l.ref||""), onSaved: aid => S.db.doc("leads/"+id).update({status:"cita", apptId:aid, statusAt:Date.now()}).catch(()=>{})};
-      closeModal(); openCitaForm(own ? "" : "Ruleta", own, pre); };
+      /* Anuncio de Meta: no es referida de nadie ni le suma al 4 en 14 de nadie. Referida: queda con quien la refirió */
+      const esMeta = grupoLead(l)==="meta"; const extra = (l.quiz?" · "+l.quiz:"") + (l.notes?" · "+l.notes:"");
+      const pre = {name:l.name, phone:telFmt(t), avisarCita:true, ...(esMeta ? {src:"Anuncio Meta"} : {refBy:l.ref||"", code:l.code}),
+        notes: esMeta ? `Anuncio Meta: ${ganoTxt(l)} · anuncio «${l.ref||""}»${extra}` : `${l.kind==="hoja" ? "Referido" : "Ganó "+l.prize+" en "+TI(S.programs[l.pid]?.tipo).una} · referida por ${l.ref||""}${extra}`,
+        leadMeta: esMeta, onSaved: aid => S.db.doc("leads/"+id).update({status:"cita", apptId:aid, statusAt:Date.now()}).catch(()=>{})};
+      closeModal(); openCitaForm(own ? "" : (esMeta ? "Anuncio Meta" : "Ruleta"), own, pre); };
   });
 }
 

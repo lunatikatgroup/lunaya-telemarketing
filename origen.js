@@ -1,0 +1,64 @@
+/* De dónde salió cada prospecto (Leads).
+   Regla de Katerine: es de Meta SOLO quien jugó directo en un link de anuncio (anuncio o sorteo).
+   Lo que llega por el link de un cliente (4 en 14, link desde una cita, la amiga que reenvió su link,
+   aunque esa persona haya llegado por un anuncio), la hoja/cuaderno y la campaña por mensaje son referidos, no Meta. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.Origen = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const esAd = j => !!(j && (j.anuncio || j.sorteo));
+  /* Tipo: "meta" | "cliente" | "amiga" | "hoja" | "campana" */
+  function tipo(l, juegos) {
+    if (!l) return "";
+    const J = juegos || {}, j = J[l.code];
+    if (l.kind === "hoja") return "hoja";
+    if (j) {
+      if (esAd(j)) return "meta";
+      if (j.kind === "campana") return "campana";
+      if (j.kind === "amiga") return "amiga";
+      return "cliente";
+    }
+    /* Sin el link a la mano: el sorteo solo existe en anuncios; si no, por el nombre del anuncio */
+    if (String(l.prize || "").startsWith("Sorteo:")) return "meta";
+    if (/anuncio|(^|[^a-z])meta([^a-z]|$)/i.test(String(l.ref || ""))) return "meta";
+    return "cliente";
+  }
+  const grupo = t => (t === "meta" ? "meta" : "ref");
+  /* Raíz para agrupar «por cliente»: sube por los links de amigas, pero nunca hasta un anuncio
+     (la amiga de alguien que llegó por un anuncio es referida de esa persona, no del anuncio) */
+  function raizRef(code, juegos) {
+    const J = juegos || {}; let c = code, k = 0;
+    while (J[c] && J[c].padre && J[J[c].padre] && !esAd(J[J[c].padre]) && k++ < 10) c = J[c].padre;
+    return c;
+  }
+  const ETQ = {
+    meta: { e: "📣", t: "Facebook · Anuncio Meta", c: "#be185d" },
+    cliente: { e: "👥", t: "4 en 14", c: "#15803d" },
+    amiga: { e: "👭", t: "Referida", c: "#0f766e" },
+    hoja: { e: "📋", t: "Hoja / cuaderno", c: "#7c3aed" },
+    campana: { e: "✉️", t: "Campaña por mensaje", c: "#1d4ed8" }
+  };
+  /* Texto de la etiqueta. ref = nombre del cliente o del anuncio; deCita = el link salió de una cita */
+  function etiqueta(t, ref, deCita) {
+    const x = ETQ[t] || ETQ.cliente; const r = String(ref || "").trim();
+    if (t === "meta") return x.e + " " + x.t;
+    if (t === "cliente") return x.e + " 4 en 14 de " + (r || "un cliente") + (deCita ? " · de una cita" : "");
+    if (t === "amiga") return x.e + " Referida de " + (r || "una amiga");
+    if (t === "hoja") return x.e + " Hoja / cuaderno" + (r ? " de " + r : "");
+    return x.e + " " + x.t;
+  }
+  const color = t => (ETQ[t] || ETQ.cliente).c;
+  /* Color fijo por distribuidor (sale de su id, siempre el mismo) */
+  const PAL = ["#b45309", "#0369a1", "#7c2d12", "#4d7c0f", "#6d28d9", "#be123c", "#0e7490", "#a16207", "#1e40af", "#9d174d"];
+  function colorSocio(id) { let h = 0; const s = String(id || ""); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
+  /* Cuenta por socio y por grupo: {socioId: {meta:{n,nuevos}, ref:{n,nuevos}}} */
+  function contar(leads, juegos) {
+    const o = {};
+    (leads || []).forEach(l => { const g = grupo(tipo(l, juegos)); const s = String(l.socioId || "");
+      const b = o[s] || (o[s] = { meta: { n: 0, nuevos: 0 }, ref: { n: 0, nuevos: 0 } });
+      b[g].n++; if (l.status === "nuevo") b[g].nuevos++; });
+    return o;
+  }
+  return { esAd, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
+});
