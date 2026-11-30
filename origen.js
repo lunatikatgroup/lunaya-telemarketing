@@ -73,5 +73,23 @@
     const ult = Math.max(+j.createdAt || 0, +ultimoLead || 0);
     return now - ult <= (dias || 14) * 864e5;
   }
-  return { esAd, es4en14, adActivo, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
+  /* Anuncios de Meta de UNA persona (socioId). El reporte del patrocinador no mezcla los de sus emprendedores. */
+  function adsDe(juegos, uid) {
+    return Object.entries(juegos || {}).filter(([, j]) => esAd(j) && j.socioId === uid)
+      .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+  }
+  /* El resumen ajustado de Dirección (config.adResumen) solo aplica al reporte de Katerine, nunca al de un distribuidor o emprendedor. */
+  function usarResumenAd(esDueña, vistaEmp) { return !!esDueña && !vistaEmp; }
+  function aplicarResumenAd(T, GT, RS, usar) {
+    const TS = Object.assign({}, T || {});
+    let GS = GT;
+    if (usar && RS) {
+      ["leads", "citas", "demos", "ventas", "monto", "aprob", "montoAp", "refs"].forEach(k => {
+        if (RS[k] !== undefined && RS[k] !== null && RS[k] !== "") TS[k] = +RS[k];
+      });
+      if (RS.gasto !== undefined && RS.gasto !== null && RS.gasto !== "") GS = +RS.gasto;
+    }
+    return { TS, GS };
+  }
+  return { esAd, es4en14, adActivo, adsDe, usarResumenAd, aplicarResumenAd, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
 });
