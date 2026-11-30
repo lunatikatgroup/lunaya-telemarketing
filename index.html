@@ -204,25 +204,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611301101"></script>
-<script src="anuncios.js?v=202611301101"></script>
-<script src="tabla.js?v=202611301101"></script>
-<script src="historia.js?v=202611301101"></script>
-<script src="credito.js?v=202611301101"></script>
-<script src="portal-listas.js?v=202611301101"></script>
-<script src="referidos.js?v=202611301101"></script>
-<script src="origen.js?v=202611301101"></script>
-<script src="perfil.js?v=202611301101"></script>
-<script src="propio.js?v=202611301101"></script>
-<script src="juego.js?v=202611301101"></script>
-<script src="depositos.js?v=202611301101"></script>
-<script src="canceladas.js?v=202611301101"></script>
-<script src="transfer.js?v=202611301101"></script>
-<script src="inventario.js?v=202611301101"></script>
+<script src="demo.js?v=202611301102"></script>
+<script src="anuncios.js?v=202611301102"></script>
+<script src="tabla.js?v=202611301102"></script>
+<script src="historia.js?v=202611301102"></script>
+<script src="credito.js?v=202611301102"></script>
+<script src="portal-listas.js?v=202611301102"></script>
+<script src="referidos.js?v=202611301102"></script>
+<script src="origen.js?v=202611301102"></script>
+<script src="perfil.js?v=202611301102"></script>
+<script src="propio.js?v=202611301102"></script>
+<script src="juego.js?v=202611301102"></script>
+<script src="depositos.js?v=202611301102"></script>
+<script src="canceladas.js?v=202611301102"></script>
+<script src="transfer.js?v=202611301102"></script>
+<script src="inventario.js?v=202611301102"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611301101";
+const APP_VER = "202611301102";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -3184,16 +3184,19 @@ function prodCoincide(q, texto){ const T = normProd(texto), Tc = T.replace(/[^a-
   const qc = ws.join("").replace(/[^a-z0-9]/g,""); if (qc.length >= 4 && Tc.includes(qc)) return true;
   return ws.every(w => { const wc = w.replace(/[^a-z0-9]/g,""); return T.includes(w) || (wc && Tc.includes(wc)) || (wc.length >= 5 && Tc.includes(wc.slice(0,-1))); }); }
 /* ===== Calculadora de precios y cuotas. Cada distribuidor pone sus propios valores (se guardan en su perfil). ===== */
+const CALC_COMBOS = [{k:3, ids:["a0","a1","a2"], col:"#be185d"}, {k:2, ids:["b0","b1"], col:"#1d4ed8"}, {k:1, ids:["c0"], col:"#0f766e"}];
 const CALC_DEF = {d1:400, d1t:"$", d2:20, d2t:"%", d3:30, d3t:"%", envio:5, tax:9, cuotas:[[26,5],[17,7],[11,10]]};
 const calcCfg = () => { const c = (S.me?.planEmp || {}).calc || {}; return {...CALC_DEF, ...c, cuotas: Array.isArray(c.cuotas) && c.cuotas.length ? c.cuotas : CALC_DEF.cuotas}; };
 const r2 = n => Math.round(n*100)/100;
 const m2 = n => "$" + (Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
 async function openCalc(){ try { await cargarCodigos(); } catch {} const cfg = calcCfg(); const precioDe = n => { const cod = (n.split(" · ").pop()||"").trim(); const x = (window.CODIGOS||[]).find(r => r[1]===cod || r[2]===n || r[1]===n); return x && x[3] ? +x[3] : ""; };
   openModal(`<h3>🧮 Calculadora de precios</h3>
-    ${[0,1,2].map(i => `<div style="display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px;margin-bottom:6px"><input class="i" id="cp-n${i}" placeholder="Producto ${i+1}${i?" (opcional)":""}: escribe para buscar" autocomplete="off" style="min-width:0;width:100%"><input class="i" id="cp-p${i}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Precio $" style="min-width:0;width:100%"><div id="cp-s${i}" style="grid-column:1/-1;display:none;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px"></div></div>`).join("")}
-    <div class="eyebrow" style="margin-top:6px">Descuento por combo <span id="cp-dl" class="note"></span></div>
-    ${[1,2,3].map(k => `<div id="cd-row${k}" style="display:grid;grid-template-columns:86px minmax(0,1fr) 140px;gap:6px;align-items:center;margin-bottom:6px;padding:4px 6px;border-radius:10px"><span><b>${k}</b> producto${k>1?"s":""}</span><input class="i" id="cd-v${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${cfg["d"+k]}" style="min-width:0;width:100%"><select class="i" id="cd-t${k}" style="min-width:0;width:100%"><option value="$" ${cfg["d"+k+"t"]!=="%"?"selected":""}>$ dólares</option><option value="%" ${cfg["d"+k+"t"]==="%"?"selected":""}>% por ciento</option></select></div>`).join("")}
-    <div id="cp-res" style="margin-top:8px"></div>
+    <p class="note" style="margin-top:-6px">Tres combos separados. En cada uno pones sus productos y su descuento (% o dólares); abajo de cada combo sale el total y la cuota mínima.</p>
+    ${CALC_COMBOS.map((cb,ci) => `<div style="border:2px solid ${cb.col};border-radius:14px;padding:10px;margin-bottom:12px">
+      <div style="font-weight:800;color:${cb.col};margin-bottom:6px">Combo ${ci+1} · ${cb.k} producto${cb.k>1?"s":""}</div>
+      ${cb.ids.map((id,i) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px;margin-bottom:6px"><input class="i" id="cp-n${id}" placeholder="Producto ${i+1}: escribe para buscar" autocomplete="off" style="min-width:0;width:100%"><input class="i" id="cp-p${id}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Precio $" style="min-width:0;width:100%"><div id="cp-s${id}" style="grid-column:1/-1;display:none;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px"></div></div>`).join("")}
+      <div style="display:grid;grid-template-columns:86px minmax(0,1fr) 140px;gap:6px;align-items:center;margin-bottom:6px"><span>Descuento</span><input class="i" id="cd-v${cb.k}" type="number" inputmode="decimal" min="0" step="0.01" value="${cfg["d"+cb.k]}" style="min-width:0;width:100%"><select class="i" id="cd-t${cb.k}" style="min-width:0;width:100%"><option value="$" ${cfg["d"+cb.k+"t"]!=="%"?"selected":""}>$ dólares</option><option value="%" ${cfg["d"+cb.k+"t"]==="%"?"selected":""}>% por ciento</option></select></div>
+      <div id="cp-res${cb.k}"></div></div>`).join("")}
     <details style="margin-top:8px"><summary class="note" style="cursor:pointer">⚙️ Mis valores: envío, taxes y planes de pago</summary><div class="grid2" style="margin-top:6px">
 <label class="f">Envío %<input class="i" id="cf-env" type="number" step="0.1" value="${cfg.envio}"></label>
       <label class="f">Taxes %<input class="i" id="cf-tax" type="number" step="0.01" value="${cfg.tax}"></label>
@@ -3201,25 +3204,17 @@ async function openCalc(){ try { await cargarCodigos(); } catch {} const cfg = c
       <button class="btn small" id="cf-save" style="margin-top:6px">Guardar mis valores (incluye los descuentos de arriba)</button></details>
     <div class="row" style="margin-top:10px"><button class="btn small" id="cp-copy">📋 Copiar para el cliente</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     let txt = "";
-    const calc = () => { const c = calcCfg(); const items = [0,1,2].map(i => ({n:$("#cp-n"+i).value.trim(), p:+$("#cp-p"+i).value||0})).filter(x => x.p > 0); const n = items.length;
-      [1,2,3].forEach(j => { const row = $("#cd-row"+j); const on = j <= n; row.style.background = on ? "var(--accent-soft)" : ""; row.style.fontWeight = on ? "700" : ""; });
-      $("#cp-dl").textContent = n ? `· salen ${n} combo${n>1?"s":""}` : "";
-      if (!n){ $("#cp-res").innerHTML = `<p class="note">Escribe el precio de al menos un producto.</p>`; txt = ""; return; }
-      const L = (a,b,bold) => `<div class="row" style="justify-content:space-between"><span>${a}</span>${bold?`<b>${b}</b>`:`<span>${b}</span>`}</div>`;
-      /* Combo 1 = los 3 productos con el descuento de 3 · Combo 2 = los 2 primeros con el de 2 · Combo 3 = el primero con el de 1 */
-      const combos = [3,2,1].filter(k => k <= n).map((k, idx) => { const its = items.slice(0, k); const sub = its.reduce((t,x)=>t+x.p,0);
-        const dv = +$("#cd-v"+k).value||0; const pct = $("#cd-t"+k).value==="%"; const desc = Math.min(sub, pct ? sub*dv/100 : dv); const neto = Math.max(0, sub - desc);
+    const calc = () => { const c = calcCfg(); const L = (a,b,bold) => `<div class="row" style="justify-content:space-between"><span>${a}</span>${bold?`<b>${b}</b>`:`<span>${b}</span>`}</div>`; const partes = [];
+      CALC_COMBOS.forEach((cb,ci) => { const its = cb.ids.map(id => ({n:$("#cp-n"+id).value.trim(), p:+$("#cp-p"+id).value||0})).filter(x => x.p > 0); const box = $("#cp-res"+cb.k);
+        if (!its.length){ box.innerHTML = `<p class="note" style="margin:0">Pon el precio de los productos de este combo.</p>`; return; }
+        const sub = its.reduce((t,x)=>t+x.p,0); const dv = +$("#cd-v"+cb.k).value||0; const pct = $("#cd-t"+cb.k).value==="%"; const desc = Math.min(sub, pct ? sub*dv/100 : dv); const neto = Math.max(0, sub - desc);
         const env = neto*c.envio/100, tax = (neto+env)*c.tax/100, tot = neto + env + tax; const cu = c.cuotas.map(([q,pc]) => [q, tot*pc/100]);
-        return {num:idx+1, k, its, sub, dv, pct, desc, neto, env, tax, tot, cu}; });
-      const col = ["#be185d","#1d4ed8","#0f766e"];
-      $("#cp-res").innerHTML = combos.map((x,i) => `<div style="border:2px solid ${col[i]};border-radius:12px;padding:10px;margin-bottom:10px">
-        <div style="font-weight:800;color:${col[i]};margin-bottom:4px">Combo ${x.num} · ${x.k} producto${x.k>1?"s":""}</div>
-        <div class="note" style="margin-bottom:6px">${x.its.map(it => esc(it.n || "Producto")).join(" + ")}</div>
-        ${L("Precio de lista", m2(x.sub))}${L("Descuento"+(x.pct?` (${x.dv}%)`:` ($${x.dv})`), "−"+m2(x.desc))}${L("Precio con descuento", m2(x.neto), true)}${L(`Envío (${c.envio}%)`, m2(x.env))}${L(`Taxes (${c.tax}%)`, m2(x.tax))}<hr style="border:0;border-top:1px solid var(--line)">${L("TOTAL", m2(x.tot), true)}
-        <div class="eyebrow" style="margin-top:8px">Cuota mínima mensual · semanal</div>${x.cu.map(([q,v]) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0"><span>${q} pagos</span><span style="text-align:right"><b>${m2(v)}</b> al mes<br><span class="note"><b>${m2(v/4)}</b> a la semana</span></span></div>`).join("")}</div>`).join("");
-      txt = combos.map(x => `*Combo ${x.num}*\n${x.its.map(it => `• ${it.n || "Producto"}: ${money(it.p)}`).join("\n")}\nPrecio especial: ${m2(x.neto)}\nEnvío: ${m2(x.env)}\nTaxes: ${m2(x.tax)}\n*Total: ${m2(x.tot)}*\nPlanes de pago:\n${x.cu.map(([q,v]) => `• ${q} pagos de ${m2(v)} al mes (${m2(v/4)} a la semana)`).join("\n")}`).join("\n\n"); };
+        box.innerHTML = `<div style="border-top:1px solid var(--line);padding-top:8px">${L("Suma de los productos", m2(sub))}${L("Descuento"+(pct?` (${dv}%)`:""), "−"+m2(desc))}${L("Precio con descuento", m2(neto), true)}${L(`Envío (${c.envio}%)`, m2(env))}${L(`Taxes (${c.tax}%)`, m2(tax))}<hr style="border:0;border-top:1px solid var(--line)">${L("TOTAL", m2(tot), true)}
+          <div class="eyebrow" style="margin-top:8px">Cuota mínima mensual · semanal</div>${cu.map(([q,v]) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0"><span>${q} pagos</span><span style="text-align:right"><b>${m2(v)}</b> al mes<br><span class="note"><b>${m2(v/4)}</b> a la semana</span></span></div>`).join("")}</div>`;
+        partes.push(`*Combo ${ci+1}*\n${its.map(x => `• ${x.n || "Producto"}: ${money(x.p)}`).join("\n")}\nPrecio especial: ${m2(neto)}\nEnvío: ${m2(env)}\nTaxes: ${m2(tax)}\n*Total: ${m2(tot)}*\nPlanes de pago:\n${cu.map(([q,v]) => `• ${q} pagos de ${m2(v)} al mes (${m2(v/4)} a la semana)`).join("\n")}`); });
+      txt = partes.join("\n\n"); };
     const conPrecio = (window.CODIGOS||[]).filter(r => r[3]);
-    [0,1,2].forEach(i => { const inp = $("#cp-n"+i), box = $("#cp-s"+i);
+    CALC_COMBOS.flatMap(cb => cb.ids).forEach(i => { const inp = $("#cp-n"+i), box = $("#cp-s"+i);
       const elegir = r => { inp.value = r[2]+" · "+r[1]; $("#cp-p"+i).value = +r[3]; box.style.display = "none"; calc(); };
       const sugiere = () => { const q = inp.value.trim(); if (!q){ box.style.display = "none"; return; }
         const L = conPrecio.filter(r => prodCoincide(q, r[1]+" "+r[2])).slice(0, 12);
