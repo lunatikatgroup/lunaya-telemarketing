@@ -73,3 +73,37 @@ test("anuncio activo: no terminado, no pausado y con movimiento reciente", () =>
   assert.equal(O.adActivo("A", ad, 0, { x: { code: "A", estado: "ACTIVE" } }, now, 14), true);
   assert.equal(O.adActivo("A", { kind: "cliente" }, now, {}, now, 14), false);
 });
+
+test("adsDe: el reporte de un patrocinador no mezcla los anuncios de su emprendedor", () => {
+  const J = {
+    B1: { anuncio: true, socioId: "byron", ref: "Meta Byron", createdAt: 2 },
+    B2: { sorteo: { premio: "olla" }, socioId: "byron", ref: "Sorteo Byron", createdAt: 1 },
+    S1: { anuncio: true, socioId: "sebas", ref: "Meta Sebastián", createdAt: 9 },
+    S2: { anuncio: true, socioId: "sebas", ref: "Otra de Sebastián", createdAt: 8 },
+    C1: { kind: "cliente", socioId: "byron", ref: "4 en 14 de Byron" },
+    U1: { anuncio: true, up: "byron", socioId: "sebas", ref: "Anuncio con up de Byron" }
+  };
+  const deByron = O.adsDe(J, "byron").map(([c]) => c);
+  const deSebas = O.adsDe(J, "sebas").map(([c]) => c);
+  assert.deepEqual(deByron, ["B1", "B2"]);
+  assert.deepEqual(deSebas, ["S1", "S2", "U1"]);
+  assert.equal(deByron.includes("S1") || deByron.includes("U1"), false);
+  assert.equal(O.adsDe(J, "nadie").length, 0);
+});
+
+test("adResumen solo se aplica al reporte de Katerine, no al de un distribuidor ni al de un emprendedor", () => {
+  assert.equal(O.usarResumenAd(true, false), true);
+  assert.equal(O.usarResumenAd(true, true), false);
+  assert.equal(O.usarResumenAd(false, false), false);
+  assert.equal(O.usarResumenAd(false, true), false);
+  const T = { leads: 3, citas: 1, demos: 0, ventas: 0, monto: 0, aprob: 0, montoAp: 0, refs: 0 };
+  const RS = { leads: 60, citas: 32, demos: 11, ventas: 6, monto: 13426, aprob: 2, montoAp: 1656, refs: 63, gasto: 256.03 };
+  const k = O.aplicarResumenAd(T, 10, RS, true);
+  assert.equal(k.TS.leads, 60);
+  assert.equal(k.TS.citas, 32);
+  assert.equal(k.GS, 256.03);
+  const b = O.aplicarResumenAd(T, 10, RS, false);
+  assert.equal(b.TS.leads, 3);
+  assert.equal(b.TS.citas, 1);
+  assert.equal(b.GS, 10);
+});
