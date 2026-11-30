@@ -123,6 +123,10 @@ th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.total td{font-weight:800;border-bottom:0}
+tr.tot-pag td{font-weight:800;background:var(--accent-soft);color:var(--accent);border-bottom:0}
+.tot-gen{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.tot-gen b{font-family:var(--serif);font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tot-gen small{display:block;opacity:.9;font-weight:600;font-size:12px;margin-top:3px}
 .chat{max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--bg,#efe6d8);border-radius:10px;margin-bottom:6px}.msg{background:#fff;border-radius:10px;padding:6px 10px;max-width:85%;align-self:flex-start;font-size:14px}.msg.mine{align-self:flex-end;background:#f6d9cc}.msg .mh{font-size:11px;opacity:.65;font-weight:700}.nbadge{display:inline-block;background:#c0392b;color:#fff;border-radius:9px;font-size:10px;padding:0 5px;margin-left:2px;font-weight:700}
 .tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .tg-good{background:var(--good-bg);color:var(--good)}.tg-warn{background:var(--warn-bg);color:var(--warn)}.tg-bad{background:var(--bad-bg);color:var(--bad)}.tg-mute{background:var(--soft);color:var(--muted)}
@@ -204,25 +208,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611301400"></script>
-<script src="anuncios.js?v=202611301400"></script>
-<script src="tabla.js?v=202611301400"></script>
-<script src="historia.js?v=202611301400"></script>
-<script src="credito.js?v=202611301400"></script>
-<script src="portal-listas.js?v=202611301400"></script>
-<script src="referidos.js?v=202611301400"></script>
-<script src="origen.js?v=202611301400"></script>
-<script src="perfil.js?v=202611301400"></script>
-<script src="propio.js?v=202611301400"></script>
-<script src="juego.js?v=202611301400"></script>
-<script src="depositos.js?v=202611301400"></script>
-<script src="canceladas.js?v=202611301400"></script>
-<script src="transfer.js?v=202611301400"></script>
-<script src="inventario.js?v=202611301400"></script>
+<script src="demo.js?v=202611301430"></script>
+<script src="anuncios.js?v=202611301430"></script>
+<script src="tabla.js?v=202611301430"></script>
+<script src="historia.js?v=202611301430"></script>
+<script src="credito.js?v=202611301430"></script>
+<script src="portal-listas.js?v=202611301430"></script>
+<script src="referidos.js?v=202611301430"></script>
+<script src="origen.js?v=202611301430"></script>
+<script src="perfil.js?v=202611301430"></script>
+<script src="propio.js?v=202611301430"></script>
+<script src="juego.js?v=202611301430"></script>
+<script src="depositos.js?v=202611301430"></script>
+<script src="canceladas.js?v=202611301430"></script>
+<script src="transfer.js?v=202611301430"></script>
+<script src="inventario.js?v=202611301430"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611301400";
+const APP_VER = "202611301430";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -263,21 +267,34 @@ const fmt = (ms, o) => new Intl.DateTimeFormat("es-US",{timeZone:TZ,...o}).forma
 const fmtWhen = ms => fmt(ms,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
 const today = () => laDate(Date.now());
 function mondayOf(d){ const [y,m,da] = d.split("-").map(Number); const dow = (new Date(Date.UTC(y,m-1,da,12)).getUTCDay()+6)%7; return addDays(d,-dow); }
-function range(p){
-  const t = today();
-  if (p==="hoy") return [laToMs(t,"00:00"), laToMs(addDays(t,1),"00:00")];
-  if (typeof p==="string" && p.startsWith("w:")){ const [,a,b] = p.split(":"); return [laToMs(a,"00:00"), laToMs(addDays(b,1),"00:00")]; }
-  if (p==="todo") return [laToMs("2026-01-01","00:00"), laToMs(addDays(t,1),"00:00")];
-  if (p==="semana"){ const mo = mondayOf(t); return [laToMs(mo,"00:00"), laToMs(addDays(mo,7),"00:00")]; }
-  if (p==="semant"){ const mo = addDays(mondayOf(t),-7); return [laToMs(mo,"00:00"), laToMs(addDays(mo,7),"00:00")]; }
+/* ===== PERIODO (extractado en tests/pagos-periodo.test.cjs) ===== */
+function periodBounds(p, t){
+  if (p==="hoy") return [t, addDays(t,1)];
+  if (typeof p==="string" && p.startsWith("w:")){ const [,a,b] = p.split(":"); return [a, addDays(b,1)]; }
+  if (p==="todo") return ["2026-01-01", addDays(t,1)];
+  if (p==="semana"){ const mo = mondayOf(t); return [mo, addDays(mo,7)]; }
+  if (p==="semant"){ const mo = addDays(mondayOf(t),-7); return [mo, addDays(mo,7)]; }
   if (p==="quin" || p==="quinant"){ const m1 = t.slice(0,8)+"01", m16 = t.slice(0,8)+"16", prim = t < m16;
     const cur = prim ? [m1, m16] : [m16, addMonths(m1,1)]; const ant = prim ? [addMonths(m1,-1).slice(0,8)+"16", m1] : [m1, m16];
-    const [a,b] = p==="quin" ? cur : ant; return [laToMs(a,"00:00"), laToMs(b,"00:00")]; }
-  if (p==="mesant"){ const f = addMonths(t.slice(0,8)+"01",-1); return [laToMs(f,"00:00"), laToMs(t.slice(0,8)+"01","00:00")]; }
-  const f = t.slice(0,8)+"01"; return [laToMs(f,"00:00"), laToMs(addMonths(f,1),"00:00")];
+    return p==="quin" ? cur : ant; }
+  if (p==="mesant"){ const f = addMonths(t.slice(0,8)+"01",-1); return [f, t.slice(0,8)+"01"]; }
+  const f = t.slice(0,8)+"01"; return [f, addMonths(f,1)];
 }
+function sumaMonto(rows){ return (rows||[]).reduce((t,r)=>t+(+r.m||0),0); }
+function sumaGar(gar, pct){ return (gar||[]).reduce((t,g)=>t+((+g.cobra||0)*(+pct||0)/100),0); }
+function totalGeneralApartar(tm, gar, pas){ return Math.round(((+tm||0)+(+gar||0)+(+pas||0))*100)/100; }
+/* ===== /PERIODO ===== */
+function range(p){ const [a,b] = periodBounds(p, today()); return [laToMs(a,"00:00"), laToMs(b,"00:00")]; }
 const PLABEL = {hoy:"Hoy", semana:"Esta semana", semant:"Semana pasada", quin:"Esta quincena", quinant:"Quincena anterior", mes:"Este mes", mesant:"Mes anterior"};
 const rangoTxt = p => { const [a,b] = range(p); return `${fmt(a,{day:"numeric",month:"short"})} al ${fmt(b-1,{day:"numeric",month:"short"})}`; };
+const PAG_P = {semana:"Esta semana", semant:"Semana anterior", quin:"Esta quincena", quinant:"Quincena anterior", mes:"Este mes", mesant:"Mes anterior", todo:"Todo"};
+const pagLab = p => PAG_P[p] || PLABEL[p] || "";
+const pagRango = p => !p || String(p).startsWith("w:") ? rangoTxt(p) : p==="todo" ? "desde el inicio" : rangoTxt(p);
+function pagPer(key){ const v = S.f[key]; if (PAG_P[v] || (typeof v==="string" && v.startsWith("w:"))) return v; return "quin"; }
+function pagChips(key){ const cur = pagPer(key); return `<div class="chips">${Object.entries(PAG_P).map(([v,l]) => `<button type="button" class="chip ${cur===v?"on":""}" data-pagp="${key}" data-pagv="${v}">${l}</button>`).join("")}</div>`; }
+function pagSave(key, v){ S.f[key] = v; try { const o = JSON.parse(localStorage.getItem("ly-pagp")||"{}"); o[key] = v; localStorage.setItem("ly-pagp", JSON.stringify(o)); } catch {} }
+let _pagpOn = 0;
+function pagLoad(){ if (_pagpOn) return; _pagpOn = 1; try { const o = JSON.parse(localStorage.getItem("ly-pagp")||"{}"); Object.keys(o).forEach(k => { if (PAG_P[o[k]] || String(o[k]).startsWith("w:")) S.f[k] = o[k]; }); } catch {} }
 const money = n => "$" + (Math.round((n||0)*100)/100).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2});
 const pctN = (a,b) => b ? Math.round(a*100/b) : null;
 function pctHtml(a,b,good=50,mid=30){ const p = pctN(a,b); if (p===null) return `<span class="note">—</span>`; return `<span class="${p>=good?"pct-good":p>=mid?"pct-mid":"pct-low"}">${p}%</span>`; }
@@ -859,8 +876,8 @@ function gananciasEmp(uid, r, payer){ const m = S.members[uid]; if (!esEmp(m)) r
   const tot = rows.reduce((t,x)=>t+x.com,0), pend = rows.reduce((t,x)=>t+x.pot,0);
   const byCat = ["acomp","solo","asig"].map(c => { const l = rows.filter(x=>x.c===c && x.st==="aprobada"); return {c, pct:plan[c], n:l.length, vol:l.reduce((t,x)=>t+(+x.a.amount||0),0), com:l.reduce((t,x)=>t+x.com,0)}; });
   return {plan, rows, tot, pend, byCat}; }
-function gananciasCard(uid, p){ const g = gananciasEmp(uid, range(p)); if (!g) return "";
-  return `<div class="card"><h2>${uid===S.uid?"Mis ganancias":"Ganancias de "+esc(memberName(uid))}<span class="note">${PLABEL[p]}</span></h2>
+function gananciasCard(uid, p, conPer){ const g = gananciasEmp(uid, range(p)); if (!g) return "";
+  return `<div class="card"><h2>${uid===S.uid?"Mis ganancias":"Ganancias de "+esc(memberName(uid))} ${conPer?pagChips("gnp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2>
     <div class="tiles">${g.byCat.map(x=>`<div class="tile"><b>${money(x.com)}</b><span>${x.pct}% · ${CAT_TXT[x.c]}</span><small>${x.n} venta(s) · ${money(x.vol)}</small></div>`).join("")}<div class="tile acc"><b>${money(g.tot)}</b><span>Total comisiones</span><small>solo ventas aprobadas</small></div></div>
     ${g.pend?`<p class="note">Por aprobar: ${money(g.pend)} más, cuando aprueben las ventas pendientes.</p>`:""}</div>`; }
 /* ===== Ruta a Distribuidor Junior =====
@@ -1040,14 +1057,14 @@ function openMetas(){ const mt = S.me?.metas || {};
       <label class="f">Cantidad de ventas del mes<input class="i" type="number" min="0" step="1" id="mt-mn" value="${mt.mesN||""}" placeholder="Ej.: 10"></label><label class="f">Cantidad de ventas del año<input class="i" type="number" min="0" step="1" id="mt-an" value="${mt.anioN||""}" placeholder="Ej.: 120"></label></div>
     <div class="row"><button class="btn" id="mt-ok">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`, () => {
     $("#mt-ok").onclick = async () => { try { await S.db.doc("members/"+S.uid).update({metas:{mes:Math.max(0,+$("#mt-m").value||0), anio:Math.max(0,+$("#mt-a").value||0), mesN:Math.max(0,Math.round(+$("#mt-mn").value||0)), anioN:Math.max(0,Math.round(+$("#mt-an").value||0))}}); closeModal(); toast("Metas guardadas"); } catch(e){ writeErr(e); } }; }); }
-function empPagosCard(payer, p){ const plan = planDe(payer); const rg = range(p);
+function empPagosCard(payer, p){ const own = p==null || p===""; if (own) p = pagPer("epp"); const plan = planDe(payer); const rg = range(p);
   const otros = new Set(Object.values(S.appts).filter(a => a.sale && a.pasoPor===payer && inR(a.when||0, rg)).map(a => a.socioId));
   const emps = Object.entries(S.members).filter(([id,m]) => esEmp(m) && (m.upline===payer || otros.has(id))).map(([id])=>id);
   const rows = emps.map(id => ({id, g:gananciasEmp(id, rg, payer)})).filter(x => x.g && (x.g.rows.length || S.members[x.id].upline===payer));
   const pl = plan || DEF_EMP;
   const mine = payer===S.uid;
   if (!mine && !rows.length) return "";
-  return `<div class="card"><h2>${mine?"Comisión emprendedores":"Emprendedores de "+esc(memberName(payer))}<span class="note">${PLABEL[p]}</span></h2>
+  return `<div class="card"><h2>${mine?"Comisión emprendedores":"Emprendedores de "+esc(memberName(payer))} ${own?pagChips("epp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2>
     ${mine?"":`<p class="note" style="margin-top:-6px">Plan de ${esc(memberName(payer))}: ${pl.acomp}% con entrenador · ${pl.solo}% solo · ${pl.asig}% solo con cita asignada.</p>`}
     ${mine?`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><span class="note">Tu plan:</span>
       <label class="note">Con entrenador <input class="i" type="number" min="0" step="0.5" data-pemp="acomp" value="${plan?pl.acomp:""}" placeholder="${DEF_EMP.acomp}" style="width:64px;padding:4px 6px">%</label>
@@ -1098,18 +1115,18 @@ function pagarCard(payer, p){ const o = aportes(range(p))[payer]; const monto = 
     ${!tel && !pg.venmo && !pg.cashapp ? `<p class="note">Katerine todavía no puso sus datos de pago.</p>` : ""}
 </div>`; }
 const telFmt2 = d => d.length===10 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d;
-function aporteCard(payer, p){ const o = aportes(range(p))[payer]; const pm = S.members[payer]||{}; const dist = pm.tipo===DIST;
+function aporteCard(payer, p){ const own = p==null || p===""; if (own) p = pagPer("atp"); const o = aportes(range(p))[payer]; const pm = S.members[payer]||{}; const dist = pm.tipo===DIST;
   const H = aportes(range("hoy"))[payer], W = aportes(range("semana"))[payer];
-  return `<div class="card"><h2>Comisión telemarketing<span class="note">${PLABEL[p]}</span></h2>
+  return `<div class="card"><h2>Comisión telemarketing ${own?pagChips("atp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2>
     <p class="note" style="margin-top:-6px">${dist?`Aportas el <b>${aporteDe(payer)}%</b> de las ventas aprobadas que salen de citas de telemarketing (tuyas y de tu grupo).`:`Pagas lo de cada telemarketer + ${com().liderPct}% de la líder (normalmente 3%) de las ventas aprobadas que salen de citas de telemarketing.`}</p>
     <div class="tiles"><div class="tile"><b>${money(H?.monto||0)}</b><span>Hoy</span></div><div class="tile"><b>${money(W?.monto||0)}</b><span>Esta semana</span></div><div class="tile"><b>${dist ? aporteDe(payer)+"%" : (o ? pctTxt(o) : (com().pct+com().liderPct)+"%")}</b><span>Porcentaje que pagas</span><small>${dist?"fijo, de cada venta de telemarketing":"telemarketer + líder"}</small></div><div class="tile acc"><b>${money(o?.monto||0)}</b><span>${PLABEL[p]}</span><small>${o?.ventas||0} venta(s) · ${money(o?.vol||0)}</small></div></div>
     ${o&&o.rows.length?`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Telemarketer</th><th class="n">Venta</th><th class="n">%</th><th class="n">A pagar</th></tr></thead><tbody>${o.rows.sort((x,y)=>y.a.when-x.a.when).map(x=>`<tr><td class="note">${fmt(x.a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(x.a._priv && x.a.client ? x.a.client : (x.a.nomVenta || "(nombre pendiente)"))}</b></td><td>${esc(memberName(x.a.socioId))}</td><td>${esc(memberName(x.a.teleId))}</td><td class="n">${money(x.a.amount)}</td><td class="n">${x.pct}%${x.txt && x.txt!=="fijo"?`<div class="note">${esc(x.txt)}</div>`:""}</td><td class="n"><b>${money(x.m)}</b></td></tr>`).join("")}</tbody></table></div>`:""}</div>`; }
 const pctTxt = o => { const l = [...new Set(o.rows.map(x=>x.pct))].sort((a,b)=>a-b); return l.length===1 ? `${l[0]}%` : `${l[0]}% – ${l.at(-1)}%`; };
 /* Nómina: cada venta aprobada por la que paga cada distribuidor, con el nombre del cliente y el monto */
-function aporteDetalle(p){ const ap = aportes(range(p)); const rows = Object.values(ap).filter(x => S.members[x.payer]?.role!=="admin").sort((a,b) => memberName(a.payer).localeCompare(memberName(b.payer)));
+function aporteDetalle(p){ const own = p==null || p===""; if (own) p = pagPer("vdp"); const ap = aportes(range(p)); const rows = Object.values(ap).filter(x => S.members[x.payer]?.role!=="admin").sort((a,b) => memberName(a.payer).localeCompare(memberName(b.payer)));
   if (!rows.length) return "";
   const nom = a => a._priv && a.client ? a.client : (a.nomVenta || "(nombre pendiente)");
-  return `<div class="card"><h2>Ventas aprobadas por distribuidor<span class="note">${PLABEL[p]}</span></h2><p class="note" style="margin-top:-6px">Para la nómina: cada venta de telemarketing por la que ${role()==="admin"?"te paga":"le paga a Lunaya"} cada distribuidor. Solo se ve el nombre del cliente y el monto. Si sale "nombre pendiente", se llena solo cuando el distribuidor o la telemarketer abran la app.</p>
+  return `<div class="card"><h2>Ventas aprobadas por distribuidor ${own?pagChips("vdp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2><p class="note" style="margin-top:-6px">Para la nómina: cada venta de telemarketing por la que ${role()==="admin"?"te paga":"le paga a Lunaya"} cada distribuidor. Solo se ve el nombre del cliente y el monto. Si sale "nombre pendiente", se llena solo cuando el distribuidor o la telemarketer abran la app.</p>
     ${rows.map(x => `<details style="margin-top:8px" open><summary style="cursor:pointer"><b>${esc(memberName(x.payer))}</b> · ${x.ventas} venta(s) · ${money(x.vol)} · <b>${role()==="admin"?"te paga":"paga a Lunaya"} ${money(x.monto)}</b> (${aporteDe(x.payer)}%) ${(() => { const k = pagoKey(x.payer, p), pd = (S.pagosDist||{})[k]; return pd ? (pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : `<span class="tag tg-warn">dice que pagó ${money(pd.monto)} · ${fmt(pd.at,{day:"numeric",month:"short"})}</span> <button class="btn small" data-pagook="${k}">Confirmar recibido</button>`) : `<span class="tag tg-mute">sin pagar</span> ${role()==="admin" ? `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${Math.round(x.monto*100)/100}" data-pm-p="${p}">✅ Marcar pagado</button>` : ""}`; })()}</summary>
       <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Emprendedor</th><th>Telemarketer</th><th class="n">Venta</th><th class="n">Comisión</th></tr></thead><tbody>${x.rows.sort((a,b) => a.a.when - b.a.when).map(r => `<tr><td class="note">${fmt(r.a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nom(r.a))}</b></td><td>${esc(memberName(r.a.socioId))}</td><td>${esc(memberName(r.a.teleId))}</td><td class="n">${money(+r.a.amount||0)}</td><td class="n">${money(r.m)}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}
     <button class="btn small ghost" id="ap-csv" style="margin-top:10px">⬇️ Descargar para la nómina</button></div>`; }
@@ -1156,12 +1173,12 @@ function pases(r){ const out = [];
     const pp = planPase(paga); const dm = S.members[da] || {}; const pct = pp ? (da===ownerUid() ? +pp.dir : +pp.dist) : PASE_PCT(); const m = (+a.amount||0) * pct / 100; out.push({id, a, dio:da, paga, pct, m}); });
   return out; }
 const nomCli = a => a._priv && a.client ? a.client : (a.nomVenta || "(nombre pendiente)");
-function pasesCard(p, quien){ const l = pases(range(p)).filter(x => !quien || x.paga===quien || x.dio===quien); if (!l.length && quien) return "";
+function pasesCard(p, quien){ const own = p==null || p===""; if (own) p = pagPer("psp"); const l = pases(range(p)).filter(x => !quien || x.paga===quien || x.dio===quien); if (!l.length && quien) return "";
   const g = {}; l.forEach(x => { const k = x.paga+"|"+x.dio; (g[k] ||= {paga:x.paga, dio:x.dio, n:0, vol:0, m:0, rows:[]}); g[k].n++; g[k].vol += +x.a.amount||0; g[k].m += x.m; g[k].rows.push(x); });
   const gs = Object.values(g).sort((a,b) => memberName(a.paga).localeCompare(memberName(b.paga)) || b.m - a.m);
   const titulo = quien ? "Comisiones por citas pasadas" : "Comisiones por citas pasadas (5%)";
   const linea = x => quien === x.paga ? `Tú le debes a <b>${esc(memberName(x.dio))}</b>` : quien === x.dio ? `<b>${esc(memberName(x.paga))}</b> te debe a ti` : `<b>${esc(memberName(x.paga))}</b> le debe a <b>${esc(memberName(x.dio))}</b>`;
-  return `<div class="card"><h2>${titulo}<span class="note">${PLABEL[p]||rangoTxt(p)}</span></h2><p class="note" style="margin-top:-6px">Quien pasa una cita gana el ${PASE_PCT()}% de la venta. Lo paga la compañía por donde pasó la venta (el distribuidor que vendió, o el patrocinador del emprendedor). Es aparte de la comisión de telemarketing. Solo ventas aprobadas.</p>
+  return `<div class="card"><h2>${titulo} ${own?pagChips("psp"):""}<span class="note">${pagLab(p)||PLABEL[p]||rangoTxt(p)}</span></h2><p class="note" style="margin-top:-6px">Quien pasa una cita gana el ${PASE_PCT()}% de la venta. Lo paga la compañía por donde pasó la venta (el distribuidor que vendió, o el patrocinador del emprendedor). Es aparte de la comisión de telemarketing. Solo ventas aprobadas.</p>
     ${gs.length ? gs.map(x => `<details style="margin-top:8px"><summary style="cursor:pointer">${linea(x)} <b>${money(x.m)}</b> · ${x.n} venta(s) · ${money(x.vol)}</summary>
       <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Vendió</th><th class="n">Venta</th><th class="n">Comisión</th></tr></thead><tbody>${x.rows.sort((a,b)=>a.a.when-b.a.when).map(r => `<tr data-appt="${r.id}" style="cursor:pointer"><td class="note">${fmt(r.a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(r.a))}</b>${leadTag(r.a)}</td><td>${esc(memberName(r.a.socioId))}</td><td class="n">${money(+r.a.amount||0)}</td><td class="n">${money(r.m)} <span class="note">(${r.pct}%)</span></td></tr>`).join("")}</tbody></table></div></details>`).join("") : `<div class="empty">No hay ventas aprobadas de citas pasadas en este periodo.</div>`}</div>`; }
 /* ===== Reporte de pagos de la semana (lunes a domingo). Cuenta la venta en la semana en que se APROBÓ. =====
@@ -1242,31 +1259,31 @@ function pagoBanner(){ const r = role(); if (!(isDist() || (r==="admin" && !S.is
 function semDef(cur){ const o = semOpts(); if (o.some(x => x.p===cur)) return cur; const hoyC = o.find(x => x.b===today()); if (hoyC) return hoyC.p; const fin = o.filter(x => !x.curso); return (fin.at(-1) || o.at(-1)).p; }
 const semInfo = p => semOpts().find(x => x.p===p);
 function semTxt2(p){ const x = semInfo(p); if (!x) return rangoTxt(p); return `Semana ${x.n} de ${x.mes}: del ${fCorta(x.a)} al ${fCorta(x.b)} · ${x.curso ? (x.b===today() ? "cierra hoy · " : "en curso · ") : ""}fecha límite de pago: ${diaPagoTxt(x.paga)}`; }
-function semChips2(cur, attr){ const o = semOpts(); return `<div class="chips">${o.slice(-6).map(x => `<button class="chip ${cur===x.p?"on":""}" data-${attr}="${x.p}">${x.a===x.b ? fCorta(x.a) : fCorta(x.a)+" – "+fCorta(x.b)}${x.curso?" ⏳":""}</button>`).join("")}</div>`; }
+function semChips2(cur, attr){ const o = semOpts(); return `<div class="chips">${o.slice(-6).map(x => `<button type="button" class="chip ${cur===x.p?"on":""}" data-${attr}="${x.p}" data-pagp="${attr}" data-pagv="${x.p}">${x.a===x.b ? fCorta(x.a) : fCorta(x.a)+" – "+fCorta(x.b)}${x.curso?" ⏳":""}</button>`).join("")}</div>`; }
 function semChips(cur){ return `<div class="chips">${["semana","semant"].map(v => `<button class="chip ${cur===v?"on":""}" data-semp="${v}">${PLABEL[v]}</button>`).join("")}</div>`; }
-function detDeuda(x){ if (x.tipo==="gar") return detGar(x); return `<details style="margin-top:6px" open><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.rows.length} venta(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Aprobada</th><th>Cliente</th><th>Vendió</th><th class="n">Venta</th><th class="n">%</th><th class="n">Monto</th></tr></thead><tbody>${x.rows.sort((a,b)=>aprobAt(a.a)-aprobAt(b.a)).map(r => `<tr data-appt="${r.id}" style="cursor:pointer"><td class="note">${fmt(aprobAt(r.a),{weekday:"short",day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(r.a))}</b>${leadTag(r.a)}</td><td>${esc(memberName(r.a.socioId))}${r.a.teleId && origenDe(r.a)==="tm" ? `<div class="note">📞 ${esc(memberName(r.a.teleId))}${S.members[r.a.teleId]?.lider ? " (líder)" : ""}</div>` : ""}</td><td class="n">${money(+r.a.amount||0)}</td><td class="n">${r.pct}%${x.tipo==="tm" && r.a.teleId ? `<div class="note">${pctTmTxt(r.a)}</div>` : ""}</td><td class="n">${money(r.m)}</td></tr>`).join("")}</tbody></table></div></details>`; }
+function detDeuda(x){ if (x.tipo==="gar") return detGar(x); return `<details style="margin-top:6px" open><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.rows.length} venta(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Aprobada</th><th>Cliente</th><th>Vendió</th><th class="n">Venta</th><th class="n">%</th><th class="n">Monto</th></tr></thead><tbody>${x.rows.sort((a,b)=>aprobAt(a.a)-aprobAt(b.a)).map(r => `<tr data-appt="${r.id}" style="cursor:pointer"><td class="note">${fmt(aprobAt(r.a),{weekday:"short",day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(r.a))}</b>${leadTag(r.a)}</td><td>${esc(memberName(r.a.socioId))}${r.a.teleId && origenDe(r.a)==="tm" ? `<div class="note">📞 ${esc(memberName(r.a.teleId))}${S.members[r.a.teleId]?.lider ? " (líder)" : ""}</div>` : ""}</td><td class="n">${money(+r.a.amount||0)}</td><td class="n">${r.pct}%${x.tipo==="tm" && r.a.teleId ? `<div class="note">${pctTmTxt(r.a)}</div>` : ""}</td><td class="n">${money(r.m)}</td></tr>`).join("")}${x.rows.length?`<tr class="tot-pag"><td colspan="5">Total a pagar</td><td class="n">${money(sumaMonto(x.rows))}</td></tr>`:""}</tbody></table></div></details>`; }
 /* De dónde sale el % de telemarketing de una venta: lo de la telemarketer + el 1% de la líder (si no es la líder) */
 function pctTmTxt(a){ const d = costoTMd(a); return d.lider ? `${d.pct}% ${esc(firstName(memberName(a.teleId)))} + ${d.lider}% líder` : `${d.pct}% ${esc(firstName(memberName(a.teleId)))}`; }
-function detGar(x){ return `<details style="margin-top:6px"><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.pct}% del garantizado de ${x.gar.length} telemarketer(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Sueldo al mes</th><th class="n">Días</th><th class="n">Citas / semanas cumplidas</th><th class="n">Garantizado</th><th class="n">${x.pct}%</th></tr></thead><tbody>${x.gar.map(g => `<tr><td><b>${esc(g.t.name||"")}</b></td><td class="n">${money(g.base)}</td><td class="n">${g.dias}</td><td class="n">${g.sem>1 ? `${g.semOk}/${g.sem} sem.` : `${g.citas>=g.req ? "✅" : g.cerrado ? "❌" : "⏳"} ${g.citas}/${g.req}`}</td><td class="n">${g.cobra ? money(g.cobra) : `<span class="note">no cumplió</span>`}</td><td class="n">${money(g.cobra*x.pct/100)}</td></tr>`).join("")}</tbody></table></div><p class="note">El sueldo de cada telemarketer se reparte por día laboral (lunes a sábado). Una semana se cobra si la telemarketer hizo sus ${metaSem()} citas; si la semana cerró sin cumplir, no se cobra. ⏳ = semana en curso.</p></details>`; }
+function detGar(x){ return `<details style="margin-top:6px"><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.pct}% del garantizado de ${x.gar.length} telemarketer(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Sueldo al mes</th><th class="n">Días</th><th class="n">Citas / semanas cumplidas</th><th class="n">Garantizado</th><th class="n">${x.pct}%</th></tr></thead><tbody>${x.gar.map(g => `<tr><td><b>${esc(g.t.name||"")}</b></td><td class="n">${money(g.base)}</td><td class="n">${g.dias}</td><td class="n">${g.sem>1 ? `${g.semOk}/${g.sem} sem.` : `${g.citas>=g.req ? "✅" : g.cerrado ? "❌" : "⏳"} ${g.citas}/${g.req}`}</td><td class="n">${g.cobra ? money(g.cobra) : `<span class="note">no cumplió</span>`}</td><td class="n">${money(g.cobra*x.pct/100)}</td></tr>`).join("")}${x.gar.length?`<tr class="tot-pag"><td colspan="5">Total a pagar</td><td class="n">${money(sumaGar(x.gar, x.pct))}</td></tr>`:""}</tbody></table></div><p class="note">El sueldo de cada telemarketer se reparte por día laboral (lunes a sábado). Una semana se cobra si la telemarketer hizo sus ${metaSem()} citas; si la semana cerró sin cumplir, no se cobra. ⏳ = semana en curso.</p></details>`; }
 /* Distribuidor: su reporte de la semana, separado por persona */
-function reporteSemanaCard(){ const p = semDef(S.f.semp); const rg = range(p); const d = deudasSemana(rg)[S.uid]; const K = ownerUid();
+function reporteSemanaCard(){ const p = pagPer("semp"); const rg = range(p); const d = deudasSemana(rg)[S.uid]; const K = ownerUid(); const sem = String(p).startsWith("w:");
   const items = d ? Object.values(d.a) : []; const aK = items.filter(x => x.to===K), otros = items.filter(x => x.to!==K && x.tipo!=="emp"), emps = items.filter(x => x.tipo==="emp");
   const totK = aK.reduce((t,x)=>t+x.m,0); const k = pagoKey(S.uid, p), pd = (S.pagosDist||{})[k];
   aK.forEach(x => x.titulo = `<b>${esc(memberName(K))}</b> · ${TIPO_DEU[x.tipo]}`); otros.forEach(x => x.titulo = `<b>${esc(memberName(x.to))}</b> · ${TIPO_DEU[x.tipo]}`); emps.forEach(x => x.titulo = `<b>${esc(memberName(x.to))}</b> · tu emprendedor`);
   const pg = {...(S.config.pago || {}), ...(S.config.pagoFix===1 ? {} : PAGO_KAT)}; const tel = String(pg.zelle||"").replace(/\D/g,"").slice(-10);
-  return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>🧾 Reporte de pagos de la semana ${semChips2(p, "semp")}</h2><p class="note" style="margin-top:-6px"><b>${semTxt2(p)}</b>. Cuentan las ventas <b>aprobadas</b> en esa semana.</p>
+  return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>🧾 Reporte de pagos ${semChips2(p, "semp")}${pagChips("semp")}</h2><p class="note" style="margin-top:-6px"><b>${sem ? semTxt2(p) : p==="todo" ? "Desde el inicio" : rangoTxt(p)}</b>. Cuentan las ventas <b>aprobadas</b> en ese periodo.</p>
     <div class="tiles"><div class="tile acc"><b>${money(totK)}</b><span>Total a enviar a ${esc(firstName2(memberName(K)))}</span><small>telemarketing${aK.some(x=>x.tipo==="gar")?" + garantizado":""} + citas que te pasó</small></div></div>
     ${totK ? (pd && pd.ok ? `<div class="banner good">✅ ${esc(firstName2(memberName(K)))} registró tu pago de ${money(pd.monto)}.</div>` : `<div class="banner warn">⏳ Pendiente de pago${tel ? ` · Zelle <b>${telFmt2(tel)}</b>${pg.nombre?" · "+esc(pg.nombre):""} <button class="btn small" data-copy="${tel}">📋 Copiar número</button> <button class="btn small ghost" data-copy="${Math.round(totK*100)/100}">📋 Copiar monto</button>` : ""}</div>`) : ""}
     ${aK.length ? aK.map(detDeuda).join("") : `<p class="note">No le debes nada a ${esc(firstName2(memberName(K)))} esta semana.</p>`}
     ${otros.length ? `<div class="eyebrow" style="margin-top:12px">A otros distribuidores (se lo pagas directo)</div>${otros.map(detDeuda).join("")}` : ""}
     ${emps.length ? `<div class="eyebrow" style="margin-top:12px">A tus emprendedores</div>${emps.map(detDeuda).join("")}` : ""}</div>`; }
 /* Dirección: lo que le debe cada distribuidor esta semana (solo lo que es para ella) */
-const KPER = {quin:"Esta quincena", quinant:"Quincena anterior", mes:"Este mes", mesant:"Mes anterior", todo:"Acumulado"};
-function deudasKatCard(){ const p = KPER[S.f.kdp] ? S.f.kdp : semDef(S.f.kdp); const sem = p.startsWith("w:"); const rg = range(p); const all = deudasSemana(rg); const K = ownerUid(); const yo = S.uid===K; const d0 = laDate(rg[0]), d1 = laDate(rg[1]-1);
+const KPER = PAG_P;
+function deudasKatCard(){ const p = pagPer("kdp"); const sem = String(p).startsWith("w:"); const rg = range(p); const all = deudasSemana(rg); const K = ownerUid(); const yo = S.uid===K; const d0 = laDate(rg[0]), d1 = laDate(rg[1]-1);
   const pagado = payer => Object.values(S.pagosDist||{}).filter(x => x.payer===payer && x.ok && (x.desde||"") >= d0 && (x.desde||"") <= d1).reduce((t,x)=>t+(+x.monto||0),0);
   const rows = Object.values(all).map(d => { const it = Object.values(d.a).filter(x => x.to===K); return {payer:d.payer, tm:it.filter(x=>x.tipo==="tm"||x.tipo==="esp").reduce((t,x)=>t+x.m,0), pase:it.filter(x=>x.tipo==="pase").reduce((t,x)=>t+x.m,0), gar:it.filter(x=>x.tipo==="gar").reduce((t,x)=>t+x.m,0), it}; }).filter(x => x.it.length && x.payer!==K).sort((a,b) => (b.tm+b.pase+b.gar)-(a.tm+a.pase+a.gar));
   const tot = rows.reduce((t,x)=>t+x.tm+x.pase+x.gar,0); const totP = rows.reduce((t,x)=>t+pagado(x.payer),0);
-  const chips = semChips2(p, "kdp") + `<div class="chips">${Object.entries(KPER).map(([v,l]) => `<button class="chip ${p===v?"on":""}" data-kdp="${v}">${l}</button>`).join("")}</div>`;
+  const chips = semChips2(p, "kdp") + pagChips("kdp");
   return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>🧾 ${yo ? "Lo que te deben" : "Lo que le deben a "+esc(firstName2(memberName(K)))} ${chips}</h2><p class="note" style="margin-top:-6px">${p==="todo" ? "Desde el inicio" : sem ? "<b>"+semTxt2(p)+"</b>" : rangoTxt(p)}. Por ventas aprobadas en ese periodo. Solo lo que es para ${yo?"ti":esc(firstName2(memberName(K)))}: programa de telemarketing, citas que tú pasaste y la parte del garantizado. Lo que se pagan entre ellos no sale aquí.${sem ? "" : " Los pagos se marcan por semana (toca una de las fechas de arriba); aquí ves cuánto te han pagado y cuánto falta en todo el periodo."}</p>
     <div class="tiles"><div class="tile"><b>${money(tot)}</b><span>Total generado</span></div><div class="tile"><b>${money(totP)}</b><span>Ya te pagaron</span></div><div class="tile acc"><b>${money(Math.max(0, tot-totP))}</b><span>Falta por pagar</span></div></div>
     ${rows.length ? rows.map(x => { const k = pagoKey(x.payer, p), pd = (S.pagosDist||{})[k], m = Math.round((x.tm+x.pase+x.gar)*100)/100;
@@ -1280,7 +1297,7 @@ function waCobro(payer, monto, p, items){ const m = S.members[payer] || {}; cons
   const txt = `Hola ${firstName2(m.name||"")}, te recuerdo el pago ${x ? `de la semana del ${fCorta(x.a)} al ${fCorta(x.b)}` : rangoTxt(p)}: *${money(monto)}* para ${memberName(K)}.${x ? ` Fecha límite: ${diaPagoTxt(x.paga)}.` : ""}\n\n${ords.join("\n")}\n\n${z ? `Zelle: ${telFmt2(z)}${pg.nombre?" ("+pg.nombre+")":""}\n` : ""}Cuando deposites, por favor mándame la foto del comprobante. ¡Gracias!`;
   const num = tel.length===10 ? "1"+tel : tel; return `<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(txt)}">📲 Recordar por WhatsApp</a>${tel ? "" : ' <span class="note">(no tiene teléfono en su perfil)</span>'}`; }
 /* Dirección (Katerine): lo que le toca apartar de SUS ventas y las de su grupo (ej. Rebeca), igual que el reporte de Andrés */
-function miAporteCard(){ const K = ownerUid(); if (S.uid!==K && !esAsist()) return ""; const p = KPER[S.f.mp] ? S.f.mp : semDef(S.f.mp); const sem = p.startsWith("w:"); const rg = range(p);
+function miAporteCard(){ const K = ownerUid(); if (S.uid!==K && !esAsist()) return ""; const p = pagPer("mp"); const sem = String(p).startsWith("w:"); const rg = range(p);
   const tm = []; Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(aprobAt(a), rg) || origenDe(a)!=="tm") return; const t = S.members[a.teleId]; if (t && t.upline) return;
     if (pagaVenta(a)!==K) return; const d = costoTMd(a); tm.push({a, id, pct:d.total, m:(+a.amount||0)*d.total/100}); });
   const gs = garSemana(rg); const otros = Object.keys(S.members).filter(u => u!==K).reduce((t,u)=>t+garPctDe(u),0); const miPct = Math.max(0, 100 - otros); const gar = gs.reduce((t,g)=>t+g.cobra,0)*miPct/100;
@@ -1288,27 +1305,28 @@ function miAporteCard(){ const K = ownerUid(); if (S.uid!==K && !esAsist()) retu
   const totTm = tm.reduce((t,x)=>t+x.m,0), totEmp = emps.reduce((t,x)=>t+x.m,0), totPas = pas.reduce((t,x)=>t+x.m,0), tot = totTm + gar + totPas; /* la comisión de los emprendedores va aparte (otro pago, otro día) */
   const x = {tipo:"tm", titulo:"<b>Telemarketing</b> de tus ventas y las de tu grupo", m:totTm, rows:tm};
   emps.forEach(e => e.titulo = `<b>${esc(memberName(e.to))}</b> · tu emprendedora/emprendedor`); pas.forEach(e => e.titulo = `<b>${esc(memberName(e.to))}</b> · citas que te pasó`);
-  const chips = semChips2(p, "mp") + `<div class="chips">${Object.entries(KPER).map(([v,l]) => `<button class="chip ${p===v?"on":""}" data-mp="${v}">${l}</button>`).join("")}</div>`;
+  const chips = semChips2(p, "mp") + pagChips("mp");
   return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>💼 Mi reporte de pagos ${chips}</h2><p class="note" style="margin-top:-6px"><b>${sem ? semTxt2(p) : p==="todo" ? "Desde el inicio" : rangoTxt(p)}</b>. Lo que te toca apartar de tus ventas y las de tu grupo, igual que el reporte de cada distribuidor. Solo ventas aprobadas.</p>
     <div class="tiles"><div class="tile acc"><b>${money(tot)}</b><span>Total a apartar</span></div><div class="tile"><b>${money(totTm)}</b><span>Telemarketing (${tm.length} venta/s)</span><small>% de la telemarketer + 1% de la líder</small></div><div class="tile"><b>${money(gar)}</b><span>Tu parte del garantizado</span><small>${miPct}% del garantizado</small></div>${totPas ? `<div class="tile"><b>${money(totPas)}</b><span>Citas que te pasaron</span></div>` : ""}</div>
     ${tm.length ? detDeuda(x) : `<p class="note">No hay ventas de telemarketing tuyas o de tu grupo aprobadas en este periodo.</p>`}
     ${gar ? detGar({titulo:"<b>Tu parte del garantizado</b>", m:gar, pct:miPct, gar:gs, rows:[]}) : ""}${pas.map(detDeuda).join("")}
-    ${totEmp ? `<p class="note" style="margin-top:8px">La comisión de tus emprendedores (${money(totEmp)}) no está aquí: va aparte, en <b>“Comisión emprendedores”</b> más abajo.</p>` : ""}</div>`; }
+    ${(totTm||gar||totPas) ? `<div class="tot-gen"><div><b style="display:block;font-size:13px;font-family:var(--body);letter-spacing:.04em;text-transform:uppercase;opacity:.95">Total general a apartar</b><small>Telemarketing ${money(totTm)} + garantizado ${money(gar)} + citas que te pasaron ${money(totPas)}</small></div><b>${money(totalGeneralApartar(totTm, gar, totPas))}</b></div>` : ""}
+    <p class="note" style="margin-top:8px">La comisión de tus emprendedores${totEmp?` (${money(totEmp)})`:""} no está aquí: va aparte, en <b>“Comisión emprendedores”</b> más abajo.</p></div>`; }
 /* Pago semanal a los emprendedores: ventas aprobadas de lunes a domingo, se pagan el día que escoja cada patrocinador (por defecto martes) */
 const DIAS_SEM = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 function empSemanaCard(payer){ const pe = (S.members[payer]||{}).planEmp || {}; const dia = pe.pagoDia ?? 2; const t = today(); const mo0 = mondayOf(t);
   const ops = [0,1,2,3,4,5].map(k => { const a = addDays(mo0, -7*k), b = addDays(a,6); return {p:`w:${a}:${b}`, a, b, paga: addDays(b, dia===0 ? 7 : dia), curso: b >= t}; }).reverse();
-  const cur = ops.find(o => o.p===S.f.esp) || ops.filter(o => !o.curso).at(-1); const d = deudasSemana(range(cur.p))[payer];
+  const p = pagPer("esp"); const cur = ops.find(o => o.p===p); const rg = range(p); const d = deudasSemana(rg)[payer];
   const it = d ? Object.values(d.a).filter(x => x.tipo==="emp") : []; it.forEach(x => x.titulo = `<b>${esc(memberName(x.to))}</b>`); const tot = it.reduce((s,x)=>s+x.m,0);
-  return `<div class="card"><h2>💜 Pago a tus emprendedores <div class="chips">${ops.map(o => `<button class="chip ${o.p===cur.p?"on":""}" data-esp="${o.p}">${fCorta(o.a)} – ${fCorta(o.b)}${o.curso?" ⏳":""}</button>`).join("")}</div></h2>
-    <p class="note" style="margin-top:-6px">Ventas <b>aprobadas</b> del ${fCorta(cur.a)} al ${fCorta(cur.b)} (lunes a domingo). ${cur.curso ? "Semana en curso. " : ""}Se pagan el <b>${DIAS_SEM[dia]} ${fCorta(cur.paga)}</b>. Es aparte de los pagos del programa de telemarketing.</p>
+  return `<div class="card"><h2>💜 Pago a tus emprendedores <div class="chips">${ops.map(o => `<button type="button" class="chip ${o.p===p?"on":""}" data-esp="${o.p}" data-pagp="esp" data-pagv="${o.p}">${fCorta(o.a)} – ${fCorta(o.b)}${o.curso?" ⏳":""}</button>`).join("")}</div>${pagChips("esp")}</h2>
+    <p class="note" style="margin-top:-6px">Ventas <b>aprobadas</b> ${cur ? `del ${fCorta(cur.a)} al ${fCorta(cur.b)} (lunes a domingo). ${cur.curso ? "Semana en curso. " : ""}Se pagan el <b>${DIAS_SEM[dia]} ${fCorta(cur.paga)}</b>.` : (p==="todo" ? "desde el inicio." : "del "+rangoTxt(p)+".")} Es aparte de los pagos del programa de telemarketing.</p>
     <div class="row" style="gap:6px;align-items:center;margin-bottom:8px"><span class="note">Tu día de pago a emprendedores:</span><select class="i" id="emp-dia" style="width:auto;padding:4px 8px">${DIAS_SEM.map((n,i) => `<option value="${i}" ${i===dia?"selected":""}>${n}</option>`).join("")}</select></div>
     <div class="tiles"><div class="tile acc"><b>${money(tot)}</b><span>Total a pagar a emprendedores</span><small>${it.length} emprendedor(es)</small></div></div>
     ${it.length ? it.map(detDeuda).join("") : `<p class="note">No hay ventas aprobadas de tus emprendedores en esa semana.</p>`}</div>`; }
 /* Pestaña de la asistente de pagos: lo que le deben a Katerine, cuadre y nómina de las telemarketers */
 function viewCobros(){ if (!esAsist() && role()!=="admin") return `<div class="card empty">Esta pantalla es solo para la asistente de pagos.</div>`;
-  const p = ["quin","quinant","mes","mesant"].includes(S.f.period) ? S.f.period : "mes";
-  return nominaCard() + `<div class="card"><p class="note" style="margin:0">Aquí ves lo que cada distribuidor le debe a ${esc(memberName(ownerUid()))} cada semana, con los clientes de cada orden. Usa <b>📲 Recordar por WhatsApp</b> para cobrar y, cuando te manden la foto del depósito y confirmes que llegó, toca <b>✅ Marcar pagado</b>.</p></div>` + deudasKatCard() + recibidosCard() + cuadreCard() + nominaTeleCard(p) + comCard(p) + empSemanaCard(ownerUid()).replace("PAGO A TUS EMPRENDEDORES","PAGO A LOS EMPRENDEDORES DE "+esc(firstName2(memberName(ownerUid())).toUpperCase())).replace(/Tu día de pago/g,"Día de pago") + empPagosCard(ownerUid(), p) + porDistribucionCard() + aporteResumen(p) + aporteDetalle(p); }
+  pagLoad();
+  return nominaCard() + `<div class="card"><p class="note" style="margin:0">Aquí ves lo que cada distribuidor le debe a ${esc(memberName(ownerUid()))} cada semana, con los clientes de cada orden. Usa <b>📲 Recordar por WhatsApp</b> para cobrar y, cuando te manden la foto del depósito y confirmes que llegó, toca <b>✅ Marcar pagado</b>.</p></div>` + deudasKatCard() + recibidosCard() + cuadreCard() + nominaTeleCard() + comCard() + empSemanaCard(ownerUid()).replace("PAGO A TUS EMPRENDEDORES","PAGO A LOS EMPRENDEDORES DE "+esc(firstName2(memberName(ownerUid())).toUpperCase())).replace(/Tu día de pago/g,"Día de pago") + empPagosCard(ownerUid()) + porDistribucionCard() + aporteResumen() + aporteDetalle(); }
 /* Cuadre del programa de telemarketing: lo que pagan los distribuidores por telemarketing (+ la parte del garantizado de Andrés) contra la nómina de las telemarketers */
 /* Nómina de telemarketers con el detalle de cada orden (para la asistente que prepara la nómina) */
 /* orden de los socios: Katerine, luego la otra dirección (Andrés), luego los demás por nombre */
@@ -1316,9 +1334,9 @@ function viewCobros(){ if (!esAsist() && role()!=="admin") return `<div class="c
 const grupoPago = a => pagaVenta(a) || pagadorDe(a.socioId) || a.socioId;
 const socioOrden = id => { const m = S.members[id] || {}; return (id===ownerUid() ? "0" : m.role==="admin" ? "1" : "2") + (m.name||"").toLowerCase(); };
 function nominaVentas(t, rg){ return Object.values(S.appts).filter(a => a.teleId===t.id && a.tipoVisita!=="servicio" && a.sale && ((a.saleStatus==="aprobada" && enCorte(a, rg)) || (a.status==="hecha" && (a.saleStatus||"pendiente")==="pendiente" && (a.when||0) < rg[1]))).sort((x,y) => socioOrden(grupoPago(x)).localeCompare(socioOrden(grupoPago(y))) || (x.socioId===grupoPago(x) ? 0 : 1) - (y.socioId===grupoPago(y) ? 0 : 1) || memberName(x.socioId).localeCompare(memberName(y.socioId)) || x.when-y.when); }
-function nominaTeleCard(p){ if (S.uid!==ownerUid() && !esAsist() && role()!=="admin") return ""; const rg = range(p); const rows = commissions(rg, "").filter(x => x.total || x.ventas || x.pend || x.citasReq);
+function nominaTeleCard(p){ const own = p==null || p===""; if (own) p = pagPer("ntp"); if (S.uid!==ownerUid() && !esAsist() && role()!=="admin") return ""; const rg = range(p); const rows = commissions(rg, "").filter(x => x.total || x.ventas || x.pend || x.citasReq);
   const tot = rows.reduce((t,x)=>t+x.total,0); const st = a => a.saleStatus || "pendiente";
-  return `<div class="card"><h2>🧾 Nómina de telemarketers<span class="note">${PLABEL[p]||""}</span></h2><p class="note" style="margin-top:-6px">Sueldo + comisión de cada una, con el detalle de sus órdenes. La comisión se paga solo sobre ventas <b>aprobadas</b>.</p>
+  return `<div class="card"><h2>🧾 Nómina de telemarketers ${own?pagChips("ntp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2><p class="note" style="margin-top:-6px">Sueldo + comisión de cada una, con el detalle de sus órdenes. La comisión se paga solo sobre ventas <b>aprobadas</b>.</p>
     ${rows.length ? rows.map(x => { const vs = nominaVentas(x.t, rg); return `<details style="margin-top:6px"><summary style="cursor:pointer"><b>${esc(x.t.name)}</b> · ${money(x.total)} <span class="note">(sueldo ${money(x.sueldo)}${x.ajustado ? " ✏️" : ""}${x.base && !x.cumple && x.cerrado ? " · no llegó a la meta "+x.citasReq+"/"+x.req : ""} + comisión ${money(x.comision)})</span></summary>
       <div class="tbl-wrap"><table><thead><tr><th>Fecha cita</th><th>Cliente</th><th>Vendió</th><th>Estado</th><th class="n">Venta</th><th class="n">Comisión ${x.pct}%</th></tr></thead><tbody>${vs.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td>${esc(nomCli(a))}${leadTag(a)}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}</td><td>${st(a)==="aprobada"?'<span style="color:#15803d;font-weight:700">aprobada</span>':st(a)==="cancelada"?'<span class="note">cancelada</span>':'<span style="color:#7e22ce">en verificación</span>'}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${st(a)==="aprobada"?money((+a.amount||0)*x.pct/100):"—"}</td></tr>`).join("") || `<tr><td colspan="6" class="note">Sin ventas en este periodo.</td></tr>`}</tbody></table></div>
       <p class="note">Citas: ${x.citasReq}${x.base?" de "+x.req+" requeridas":""} · días trabajados ${x.dias}/${x.diasMes}${x.lead?" · 1% de líder "+money(x.lead):""}</p>${S.isOwner ? `<div class="row" style="gap:6px;align-items:center;margin:4px 0"><span class="note">Sueldo de esta quincena: <b>${money(x.sueldo)}</b>${x.ajustado ? ` (puesto a mano · el cálculo daba ${money(x.sueldoAuto)})` : ""}</span><button class="btn small ghost" style="padding:2px 10px" data-sueldoaj="${x.t.id}|${x.kq}|${Math.round(x.sueldoAuto*100)/100}">✏️ Editar sueldo</button></div>` : ""}${x.sinRep && x.sinRep.length ? `<div class="banner warn" style="margin-top:6px">📵 <b>${x.sinRep.length} día(s) sin llamadas reportadas</b> (no cuentan para el sueldo): ${x.sinRep.map(d => `<span style="white-space:nowrap">${fmt(laToMs(d,"12:00"),{weekday:"short",day:"numeric",month:"short"})}${role()==="admin" ? ` <button class="btn small ghost" style="padding:1px 8px" data-dok="${x.t.id}|${d}">✅ Sí trabajó</button>` : ""}</span>`).join(" · ")}</div>` : ""}</details>`; }).join("") : `<div class="empty">No hay nómina en este periodo.</div>`}
@@ -1331,7 +1349,7 @@ function nominaCsv(p){ const rg = range(p); const L = [["Telemarketer","Fecha ci
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nomcsv]"); if (b) nominaCsv(b.dataset.nomcsv); });
 
 /* ===== Nómina: botón que abre un documento con el pago de cada telemarketer (por telemarketer o por socio) + cuánto pone Katerine ===== */
-const NOM_P = {quin:"Esta quincena", quinant:"Quincena anterior", mes:"Este mes", mesant:"Mes anterior"};
+const NOM_P = PAG_P;
 /* Lo que entra a Katerine por citas de telemarketing: el % del programa, la comisión especial, y las citas de telemarketing que le pasó con plan propio (ej. Jhojanna) */
 const tmAKat = x => x.tipo==="tm" ? x.m : (x.tipo==="esp" || x.tipo==="pase") ? (x.rows||[]).filter(r => origenDe(r.a)==="tm").reduce((t,r)=>t+r.m,0) : 0;
 /* Jhojanna (Nueva York) va aparte: lo que paga es de Katerine y no entra al cuadre con Andrés (solo California) */
@@ -1362,8 +1380,8 @@ function repartoHtml(r){ const L = (t, v, cls) => `<tr${cls?` class="${cls}"`:""
     ${r.c.ny ? L("🗽 Aparte: lo que paga Jhojanna (Nueva York) es tuyo, no entra en este cuadre. Las comisiones de sus ventas las pagas tú", money(r.c.ny)) : ""}
   </table>
   <p class="note" style="margin-top:6px">Aparte, cada director paga la comisión de las telemarketers por sus propias ventas (y las de sus emprendedores): Katerine ${money(r.com.K)} · ${esc(firstName(memberName(r.A)||"Andrés"))} ${money(r.com.A)}.</p>`; }
-function nominaCard(){ if (role()!=="admin" && !esAsist() && !esLiderTM()) return ""; const p = NOM_P[S.f.nomp] ? S.f.nomp : "quinant"; const rg = range(p); const c = cuadreDatos(rg);
-  return `<div class="card"><h2>🧾 Nómina <div class="chips">${Object.entries(NOM_P).map(([v,l]) => `<button class="chip ${p===v?"on":""}" data-nomp="${v}">${l}</button>`).join("")}</div></h2>
+function nominaCard(){ if (role()!=="admin" && !esAsist() && !esLiderTM()) return ""; const p = pagPer("nomp"); const rg = range(p); const c = cuadreDatos(rg);
+  return `<div class="card"><h2>🧾 Nómina ${pagChips("nomp")}</h2>
     <p class="note" style="margin-top:-6px">${rangoTxt(p)}. Abre el documento con el pago de cada telemarketer: cada cliente, quién vendió, la venta, la comisión, el sueldo y el total.${esLiderTM() ? " Revísalo y confírmale a la asistente si está correcto." : ""}</p>
     <div class="tiles"><div class="tile"><b>${money(c.totNom)}</b><span>Total de la nómina</span><small>${money(c.sueldos)} sueldos · ${money(c.coms)} comisiones</small></div>${esLiderTM() ? "" : `<div class="tile"><b>${money(c.totIng)}</b><span>Entran de comisiones</span><small>distribuidores y directores</small></div>`}${role()==="admin" ? `${(() => { const r = repartoDatos(rg), res = r.ingD - r.com.D - r.c.sueldos; return `<div class="tile ${res<0?"warn":"acc"}"><b>${money(Math.abs(res))}</b><span>${res<0 ? "Falta (lo ponen los directores)" : "A favor de Dirección"}</span></div>`; })()}` : ""}</div>
     ${role()==="admin" ? (() => { const r = repartoDatos(rg); return `<details style="margin-top:8px" open><summary style="cursor:pointer"><b>⚖️ Cuadre de la quincena</b></summary><div class="tbl-wrap">${repartoHtml(r)}</div></details>`; })() : ""}
@@ -1396,39 +1414,39 @@ ${esLiderTM() || solo ? "" : `    <h2>¿De dónde sale el dinero?</h2><table><tr
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-minom]"); if (b) nominaDoc(b.dataset.minom, "tele", S.uid); });
 document.addEventListener("click", async e => { const q = e.target.closest && e.target.closest("[data-sinnom]"); if (q){ const [id, v] = q.dataset.sinnom.split("|"); try { await S.db.doc("members/"+id).update({sinNomina: v==="1"}); if (S.members[id]) S.members[id].sinNomina = v==="1"; toast(v==="1" ? "Quitada de la nómina" : "Vuelve a estar en la nómina"); render(); } catch(err){ writeErr(err); } } });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nomdoc]"); if (b){ const [p, m] = b.dataset.nomdoc.split("|"); nominaDoc(p, m); }
-  const c = e.target.closest && e.target.closest("[data-nomp]"); if (c){ S.f.nomp = c.dataset.nomp; render(); } });
-function cuadreCard(){ if (S.uid!==ownerUid()) return ""; const P = {quin:"Esta quincena", quinant:"Quincena anterior", mes:"Este mes", mesant:"Mes anterior"}; const p = P[S.f.cdp] ? S.f.cdp : "quinant"; const rg = range(p); const K = ownerUid();
+  const c = e.target.closest && e.target.closest("[data-nomp]"); if (c){ pagSave("nomp", c.dataset.nomp); render(); } });
+function cuadreCard(){ if (S.uid!==ownerUid()) return ""; const p = pagPer("cdp"); const rg = range(p); const K = ownerUid();
   const ing = {}; Object.values(deudasSemana(rg)).forEach(d => Object.values(d.a).forEach(x => { if (x.to!==K) return; const o0 = ing[d.payer] || {tm:0, gar:0}; if (x.tipo==="gar") o0.gar += x.m; else { const m = tmAKat(x); if (!m) return; o0.tm += m; } ing[d.payer] = o0; }));
   const ingRows = Object.entries(ing).sort((a,b) => (b[1].tm+b[1].gar)-(a[1].tm+a[1].gar)); const totTm = ingRows.reduce((t,[,o])=>t+o.tm,0), totGar = ingRows.reduce((t,[,o])=>t+o.gar,0), totIng = totTm + totGar;
   const nom = commissions(rg, ""); const sueldos = nom.reduce((t,x)=>t+x.sueldo,0), coms = nom.reduce((t,x)=>t+x.comision,0), totEg = sueldos + coms; const res = totIng - totEg;
-  return `<div class="card"><h2>⚖️ Cuadre del telemarketing <div class="chips">${Object.entries(P).map(([v,l]) => `<button class="chip ${p===v?"on":""}" data-cdp="${v}">${l}</button>`).join("")}</div></h2>
+  return `<div class="card"><h2>⚖️ Cuadre del telemarketing ${pagChips("cdp")}</h2>
     <p class="note" style="margin-top:-6px">${rangoTxt(p)}. Lo que te pagan los distribuidores por el programa de telemarketing (su % de las ventas + la parte del garantizado), contra lo que tú pagas a las telemarketers (garantizado + comisiones). No incluye el 5% de las citas que tú pasas.</p>
     <div class="tiles"><div class="tile"><b>${money(totIng)}</b><span>Te pagan los distribuidores</span><small>${money(totTm)} comisión · ${money(totGar)} garantizado</small></div><div class="tile"><b>${money(totEg)}</b><span>Pagas a las telemarketers</span><small>${money(sueldos)} garantizado · ${money(coms)} comisiones</small></div><div class="tile ${res>=0?"acc":"warn"}"><b>${res<0?"−":""}${money(Math.abs(res))}</b><span>${res>=0 ? "Te queda" : "Pones tú"}</span></div></div>
     <details style="margin-top:8px"><summary style="cursor:pointer">Detalle: quién paga</summary><div class="tbl-wrap"><table><thead><tr><th>Distribuidor</th><th class="n">Comisión telemarketing</th><th class="n">Garantizado</th><th class="n">Total</th></tr></thead><tbody>${ingRows.map(([id,o]) => `<tr><td><b>${esc(memberName(id))}</b></td><td class="n">${money(o.tm)}</td><td class="n">${money(o.gar)}</td><td class="n"><b>${money(o.tm+o.gar)}</b></td></tr>`).join("") || `<tr><td colspan="4" class="note">Nada en este periodo.</td></tr>`}</tbody></table></div></details>
     <details style="margin-top:6px"><summary style="cursor:pointer">Detalle: nómina de las telemarketers</summary><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Garantizado</th><th class="n">Comisión</th><th class="n">Total</th></tr></thead><tbody>${nom.filter(x => x.total).map(x => `<tr><td><b>${esc(x.t.name||"")}</b>${x.t.lider?' <span class="note">líder</span>':""}</td><td class="n">${money(x.sueldo)}</td><td class="n">${money(x.comision)}</td><td class="n"><b>${money(x.total)}</b></td></tr>`).join("") || `<tr><td colspan="4" class="note">Nada en este periodo.</td></tr>`}</tbody></table></div></details>
     <p class="note">Lo de los distribuidores cuenta por la fecha en que se aprobó la venta; la comisión de las telemarketers, por el mes de la demostración. Por eso, en una quincena puede no cuadrar al centavo; en el mes sale más parejo. El garantizado que no se ganó (sin sus citas) no se cuenta.</p></div>`; }
 /* Pagos recibidos (marcados como pagados) y cuánto falta por sacar del banco */
-function recibidosCard(){ if (S.uid!==ownerUid() && !esAsist()) return ""; const P = {mes:"Este mes", mesant:"Mes anterior", todo:"Todo"}; const p = P[S.f.recp] ? S.f.recp : "mes"; const rg = range(p);
+function recibidosCard(){ if (S.uid!==ownerUid() && !esAsist()) return ""; const p = pagPer("recp"); const rg = range(p);
   const all = Object.entries(S.pagosDist||{}).filter(([,x]) => x.ok).map(([id,x]) => ({id, ...x, t:x.okAt||x.at||0})).sort((a,b) => b.t - a.t);
   const L = all.filter(x => inR(x.t, rg)); const sum = l => l.reduce((t,x)=>t+(+x.monto||0),0);
   const pend = all.filter(x => !x.retirado); const totP = sum(pend);
-  return `<div class="card"><h2>💰 Pagos recibidos <div class="chips">${Object.entries(P).map(([k,l]) => `<button class="chip ${p===k?"on":""}" data-recp="${k}">${l}</button>`).join("")}</div></h2>
+  return `<div class="card"><h2>💰 Pagos recibidos ${pagChips("recp")}</h2>
     <p class="note" style="margin-top:-6px">Los pagos que se marcaron como pagados. Cuando saques el dinero del banco, marca “Ya lo saqué” para llevar la cuenta.</p>
-    <div class="tiles"><div class="tile"><b>${money(sum(L))}</b><span>Recibido · ${P[p].toLowerCase()}</span><small>${L.length} pago(s)</small></div><div class="tile acc"><b>${money(totP)}</b><span>Falta por sacar</span><small>${pend.length} pago(s) en total</small></div></div>
+    <div class="tiles"><div class="tile"><b>${money(sum(L))}</b><span>Recibido · ${(pagLab(p)||"").toLowerCase()}</span><small>${L.length} pago(s)${p==="todo"?"":" · "+rangoTxt(p)}</small></div><div class="tile acc"><b>${money(totP)}</b><span>Falta por sacar</span><small>${pend.length} pago(s) en total, de todos los periodos</small></div></div>
     ${L.length ? `<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Quién pagó</th><th>Semana</th><th class="n">Monto</th><th>Banco</th></tr></thead><tbody>${L.map(x => `<tr><td class="note">${fmt(x.t,{day:"numeric",month:"short"})}</td><td><b>${esc(memberName(x.payer))}</b></td><td class="note">${x.desde && x.hasta ? fCorta(x.desde)+" – "+fCorta(x.hasta) : ""}</td><td class="n">${money(+x.monto||0)}</td><td>${x.retirado ? `<span class="tag tg-good">✅ sacado ${x.retiradoAt?fmt(x.retiradoAt,{day:"numeric",month:"short"}):""}</span> <button data-retiro="${x.id}" data-v="0" style="background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer">deshacer</button>` : `<button class="btn small ghost" data-retiro="${x.id}" data-v="1">Ya lo saqué</button>`}</td></tr>`).join("")}</tbody></table></div>
       ${pend.length ? `<button class="btn small" data-retiro-todo="1" style="margin-top:8px">✅ Ya saqué todo (${money(totP)})</button>` : ""}` : `<div class="empty">No hay pagos marcados en este periodo.</div>`}</div>`; }
 /* Dirección: lo que ella le debe a otros esta semana por citas que le pasaron (ej. Andrés le pasa una cita a Katerine) */
-function yoDeboCard(){ if (S.uid!==ownerUid()) return ""; const p = S.f.kdp && String(S.f.kdp).startsWith("w:") ? S.f.kdp : semDef(""); const d = deudasSemana(range(p))[S.uid]; const it = d ? Object.values(d.a).filter(x => x.tipo==="pase") : []; if (!it.length) return "";
+function yoDeboCard(){ if (S.uid!==ownerUid()) return ""; const p = pagPer("ydp"); const d = deudasSemana(range(p))[S.uid]; const it = d ? Object.values(d.a).filter(x => x.tipo==="pase") : []; if (!it.length) return "";
   const me = deudasSemana(range(p)); it.forEach(x => { x.titulo = `<b>${esc(memberName(x.to))}</b> · citas que te pasó`; });
-  return `<div class="card"><h2>💸 Lo que tú debes <span class="note">${semTxt2(p)}</span></h2><p class="note" style="margin-top:-6px">Citas que otros te pasaron y vendiste (${PASE_PCT()}% de la venta aprobada).</p>
+  return `<div class="card"><h2>💸 Lo que tú debes ${pagChips("ydp")}<span class="note">${String(p).startsWith("w:")?semTxt2(p):(pagLab(p)+" · "+pagRango(p))}</span></h2><p class="note" style="margin-top:-6px">Citas que otros te pasaron y vendiste (${PASE_PCT()}% de la venta aprobada).</p>
     ${it.map(x => { const ellos = Object.values((me[x.to]||{a:{}}).a).filter(y => y.to===S.uid).reduce((t,y)=>t+y.m,0); return detDeuda(x) + (ellos ? `<p class="note" style="margin:2px 0 8px">${esc(firstName2(memberName(x.to)))} te debe ${money(ellos)} esta semana → neto: ${ellos >= x.m ? `te debe <b>${money(ellos - x.m)}</b>` : `le debes <b>${money(x.m - ellos)}</b>`}.</p>` : ""); }).join("")}</div>`; }
 /* Ventas aprobadas por distribución: lo del distribuidor + lo de sus emprendedores (o la distribución por donde pasó la venta) */
 const distNombre = id => (S.members[id] || {}).distNombre || (id===ownerUid() ? "Lunatikat Group" : "Distribución de " + firstName2(memberName(id)));
-function porDistribucionCard(){ const p = ["semana","semant","mes","mesant"].includes(S.f.dper) ? S.f.dper : "mes"; const rg = range(p); const g = {};
+function porDistribucionCard(){ const p = pagPer("dper"); const rg = range(p); const g = {};
   Object.values(S.appts).forEach(a => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(aprobAt(a), rg)) return; const sm = S.members[a.socioId] || {}; const dist = pagaVenta(a); if (!dist) return;
     const x = (g[dist] ||= {n:0, vol:0, propias:0, emp:0, l:[]}); x.l.push(a); x.n++; x.vol += +a.amount||0; if (a.socioId===dist) x.propias += +a.amount||0; else x.emp += +a.amount||0; });
   const rows = Object.entries(g).sort((a,b) => b[1].vol - a[1].vol); const tot = rows.reduce((t,[,x])=>t+x.vol,0);
-  return `<div class="card"><h2>🏢 Ventas aprobadas por distribución <div class="chips">${["semana","mes","mesant"].map(v => `<button class="chip ${p===v?"on":""}" data-dper="${v}">${PLABEL[v]}</button>`).join("")}</div></h2><p class="note" style="margin-top:-6px">Lo que vende cada distribuidor más lo de sus emprendedores (o la distribución por donde pasó la venta). Cuentan en la fecha en que se aprobó la orden.</p>
+  return `<div class="card"><h2>🏢 Ventas aprobadas por distribución ${pagChips("dper")}</h2><p class="note" style="margin-top:-6px">Lo que vende cada distribuidor más lo de sus emprendedores (o la distribución por donde pasó la venta). Cuentan en la fecha en que se aprobó la orden.</p>
     ${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Distribución</th><th class="n">Ventas</th><th class="n">Volumen aprobado</th><th class="n">Del distribuidor</th><th class="n">De sus emprendedores</th></tr></thead><tbody>${rows.map(([id,x]) => `<tr><td><b>${esc(distNombre(id))}</b><div class="note">${esc(memberName(id))}</div></td><td class="n">${x.n}</td><td class="n"><b>${money(x.vol)}</b></td><td class="n">${money(x.propias)}</td><td class="n">${money(x.emp)}</td></tr>`).join("")}<tr class="total"><td>Total</td><td class="n">${rows.reduce((t,[,x])=>t+x.n,0)}</td><td class="n">${money(tot)}</td><td></td><td></td></tr></tbody></table></div>` : `<div class="empty">No hay ventas aprobadas en este periodo.</div>`}
     ${rows.map(([id,x]) => `<details style="margin-top:6px"><summary style="cursor:pointer">📄 Órdenes de <b>${esc(distNombre(id))}</b> · ${x.n} · ${money(x.vol)}</summary><div class="tbl-wrap"><table><thead><tr><th>Aprobada</th><th>Cliente</th><th>Vendió</th><th>Cita de</th><th class="n">Venta</th></tr></thead><tbody>${x.l.sort((a,b) => aprobAt(a)-aprobAt(b)).map(a => `<tr><td class="note">${fmt(aprobAt(a),{day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(a))}</b>${leadTag(a)}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}</td><td class="note">${deQuienCita(a)}</td><td class="n">${money(+a.amount||0)}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}
     ${rows.some(([,x]) => x.l.some(a => !a._priv && !a.nomVenta)) ? `<p class="note">“(nombre pendiente)”: el nombre del cliente se llena solo cuando el socio que tiene esa cita abre la app.</p>` : ""}</div>`; }
@@ -1436,8 +1454,8 @@ function aporteCsv(p){ const ap = aportes(range(p)); const L = [["Distribuidor",
   Object.values(ap).filter(x => S.members[x.payer]?.role!=="admin").forEach(x => x.rows.forEach(r => L.push([memberName(x.payer), laDate(r.a.when), r.a._priv && r.a.client ? r.a.client : (r.a.nomVenta||""), memberName(r.a.socioId), memberName(r.a.teleId), +r.a.amount||0, r.pct+"%", Math.round(r.m*100)/100])));
   const cell = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t; };
   const url = URL.createObjectURL(new Blob(["\ufeff" + L.map(r => r.map(cell).join(",")).join("\r\n")], {type:"text/csv;charset=utf-8"})); const a = document.createElement("a"); a.href = url; a.download = `nomina-distribuidores-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove(); }
-function aporteResumen(p){ const ap = aportes(range(p)); const rows = Object.values(ap).sort((a,b)=>b.monto-a.monto);
-  return `<div class="card"><h2>Comisión de telemarketing por pagar<span class="note">${PLABEL[p]}</span></h2>
+function aporteResumen(p){ const own = p==null || p===""; if (own) p = pagPer("tpp"); const ap = aportes(range(p)); const rows = Object.values(ap).sort((a,b)=>b.monto-a.monto);
+  return `<div class="card"><h2>Comisión de telemarketing por pagar ${own?pagChips("tpp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2>
     <p class="note" style="margin-top:-6px">Distribuidores: ${com().distPct}% de sus ventas de telemarketing (con su grupo), o el porcentaje propio que le pusiste. Dirección: lo de cada telemarketer + ${com().liderPct}% de la líder (normalmente 3%; en las citas de la líder, solo su %). Emprendedores no pagan: cuenta para su director o distribuidor. Solo ventas aprobadas.</p>
     ${rows.length?`<div class="tbl-wrap"><table><thead><tr><th>Quién paga</th><th class="n">Ventas de telemarketing</th><th class="n">Volumen</th><th class="n">Porcentaje</th><th class="n">A pagar</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(memberName(x.payer))}</b><div class="note">${S.members[x.payer]?.tipo===DIST?"distribuidor":"dirección"}</div></td><td class="n">${x.ventas}</td><td class="n">${money(x.vol)}</td><td class="n"><b>${pctTxt(x)}</b><div class="note">${S.members[x.payer]?.tipo===DIST?"fijo":[...new Set(x.rows.map(r=>`${r.txt} = ${r.pct}%`))].join("<br>")}</div></td><td class="n"><b>${money(x.monto)}</b></td></tr>`).join("")}<tr class="total"><td>Total</td><td class="n">${rows.reduce((t,x)=>t+x.ventas,0)}</td><td class="n">${money(rows.reduce((t,x)=>t+x.vol,0))}</td><td></td><td class="n">${money(rows.reduce((t,x)=>t+x.monto,0))}</td></tr></tbody></table></div>`:`<div class="empty">No hay ventas aprobadas de telemarketing en este periodo.</div>`}</div>`; }
 /* Plan de comisiones: el general de Dirección, o el propio del distribuidor para SUS telemarketers */
@@ -1480,6 +1498,7 @@ function setTemaApp(t){ try { localStorage.setItem("ly-tema", t); } catch {} con
   if (t==="crema"){ h.removeAttribute("data-apptema"); h.removeAttribute("data-theme"); } else { h.setAttribute("data-apptema", t); h.setAttribute("data-theme", ["negro","azul","verde"].includes(t) ? "dark" : "light"); }
   const bg = (TEMAS_APP.find(x => x[0]===t)||[])[2]; const m = document.querySelector('meta[name="theme-color"]'); if (m && bg) m.setAttribute("content", bg); }
 function render(){
+  pagLoad();
   if (S.publicGame) return;
   { const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && $("#main")?.contains(ae) && Date.now() - (S.userAct||0) > 200){ S.pendingRender = true; return; } }
   S.pendingRender = false;
@@ -2532,24 +2551,24 @@ function openAppt(id, o0={}){
 
 /* ===== PAGOS (directora) ===== */
 function viewPagos(){
-  const p = ["hoy","semana","quin","quinant","mes","mesant"].includes(S.f.period) ? S.f.period : "mes"; const rg = range(p);
+  const p = pagPer("vtp"); const rg = range(p);
   const sales = Object.entries(S.appts).filter(([,a]) => a.sale && inR(a.when||0, rg)).sort((a,b)=>a[1].when-b[1].when);
   const live = sales.filter(([,a]) => (a.saleStatus||"pendiente")!=="cancelada");
   const total = live.reduce((s,[,a])=>s+(+a.amount||0),0);
   const aprob = sales.filter(([,a]) => a.saleStatus==="aprobada"); const tAprob = aprob.reduce((s,[,a])=>s+(+a.amount||0),0);
-  let h = `<div class="card"><h2>Ventas del territorio ${periodChips(["hoy","semana","quin","quinant","mes","mesant"])}</h2><div class="tiles"><div class="tile"><b>${live.length}</b><span>Cantidad de ventas</span><small>${sales.length-live.length} canceladas</small></div><div class="tile"><b>${aprob.length}</b><span>Ventas aprobadas</span><small>${money(tAprob)}</small></div><div class="tile"><b>${live.length-aprob.length}</b><span>Pendientes de aprobación</span></div><div class="tile acc"><b>${money(total)}</b><span>Volumen de ventas</span><small>sin canceladas</small></div></div></div>`;
-  if (p!=="hoy"){ const dias = {}; Object.values(S.appts).filter(a => inR(a.when||0, rg) && a.when <= Date.now()).forEach(a => { const d = laDate(a.when); const x = dias[d] ||= {citas:0, demos:0, ventas:0, aprob:0, monto:0};
+  let h = `<div class="card"><h2>Ventas del territorio ${pagChips("vtp")}</h2><div class="tiles"><div class="tile"><b>${live.length}</b><span>Cantidad de ventas</span><small>${sales.length-live.length} canceladas</small></div><div class="tile"><b>${aprob.length}</b><span>Ventas aprobadas</span><small>${money(tAprob)}</small></div><div class="tile"><b>${live.length-aprob.length}</b><span>Pendientes de aprobación</span></div><div class="tile acc"><b>${money(total)}</b><span>Volumen de ventas</span><small>sin canceladas</small></div></div></div>`;
+  const dias = {}; Object.values(S.appts).filter(a => inR(a.when||0, rg) && a.when <= Date.now()).forEach(a => { const d = laDate(a.when); const x = dias[d] ||= {citas:0, demos:0, ventas:0, aprob:0, monto:0};
       x.citas++; if (a.status==="hecha") x.demos++; if (a.sale && (a.saleStatus||"pendiente")!=="cancelada"){ x.ventas++; x.monto += +a.amount||0; if (a.saleStatus==="aprobada") x.aprob++; } });
     const ds = Object.entries(dias).sort((a,b) => b[0].localeCompare(a[0]));
-    h += `<div class="card"><h2>Ventas por día<span class="note">${PLABEL[p]}</span></h2>${ds.length ? `<div class="tbl-wrap"><table><thead><tr><th>Día</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th><th class="n">Aprobadas</th><th class="n">% cierre</th><th class="n">Volumen</th></tr></thead><tbody>${ds.map(([d,x]) => `<tr><td><b>${fmt(laToMs(d,"12:00"),{weekday:"short",day:"numeric",month:"short"})}</b></td><td class="n">${x.citas}</td><td class="n">${x.demos}</td><td class="n"><b>${x.ventas}</b></td><td class="n">${x.aprob}</td><td class="n">${x.demos?Math.round(x.ventas*100/x.demos)+"%":"—"}</td><td class="n">${money(x.monto)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Sin citas en este periodo.</div>`}</div>`; }
-  h += `<div class="card"><h2>Detalle de ventas</h2>${sales.length?`<div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Telemarketer</th><th>Estado</th><th class="n">Monto</th></tr></thead><tbody>${sales.map(([id,a])=>{ const st=a.saleStatus||"pendiente"; return `<tr data-appt="${id}" style="cursor:pointer"><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(cName(a))}</b>${a.city?`<div class="note">${esc(a.city)}</div>`:""}</td><td>${esc(memberName(a.socioId))}</td><td>${esc(memberName(a.teleId))}</td><td><span class="tag ${st==="aprobada"?"tg-good":st==="cancelada"?"tg-mute":"tg-warn"}">${SALE_ST[st]}</span></td><td class="n">${money(a.amount)}</td></tr>`; }).join("")}<tr class="total"><td colspan="5">Total sin canceladas</td><td class="n">${money(total)}</td></tr></tbody></table></div><p class="note">Toca una venta para marcarla como aprobada o cancelada.</p>`:`<div class="empty">No hay ventas registradas en este periodo.</div>`}</div>`;
+    h += `<div class="card"><h2>Ventas por día<span class="note">${pagLab(p)}</span></h2>${ds.length ? `<div class="tbl-wrap"><table><thead><tr><th>Día</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th><th class="n">Aprobadas</th><th class="n">% cierre</th><th class="n">Volumen</th></tr></thead><tbody>${ds.map(([d,x]) => `<tr><td><b>${fmt(laToMs(d,"12:00"),{weekday:"short",day:"numeric",month:"short"})}</b></td><td class="n">${x.citas}</td><td class="n">${x.demos}</td><td class="n"><b>${x.ventas}</b></td><td class="n">${x.aprob}</td><td class="n">${x.demos?Math.round(x.ventas*100/x.demos)+"%":"—"}</td><td class="n">${money(x.monto)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Sin citas en este periodo.</div>`}</div>`;
+  h += `<div class="card"><h2>Detalle de ventas<span class="note">${pagLab(p)}</span></h2>${sales.length?`<div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Telemarketer</th><th>Estado</th><th class="n">Monto</th></tr></thead><tbody>${sales.map(([id,a])=>{ const st=a.saleStatus||"pendiente"; return `<tr data-appt="${id}" style="cursor:pointer"><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(cName(a))}</b>${a.city?`<div class="note">${esc(a.city)}</div>`:""}</td><td>${esc(memberName(a.socioId))}</td><td>${esc(memberName(a.teleId))}</td><td><span class="tag ${st==="aprobada"?"tg-good":st==="cancelada"?"tg-mute":"tg-warn"}">${SALE_ST[st]}</span></td><td class="n">${money(a.amount)}</td></tr>`; }).join("")}<tr class="total"><td colspan="5">Total sin canceladas</td><td class="n">${money(total)}</td></tr></tbody></table></div><p class="note">Toca una venta para marcarla como aprobada o cancelada.</p>`:`<div class="empty">No hay ventas registradas en este periodo.</div>`}</div>`;
   const ss = socios().map(s => { const e = teleEval(null, rg, s.id); return {s, e}; });
-  h += `<div class="card"><h2>Por socio</h2><div class="tbl-wrap"><table><thead><tr><th>Socio</th><th class="n">Citas</th><th class="n">Demostraciones</th><th class="n">Cant. de ventas</th><th class="n">Volumen de ventas</th></tr></thead><tbody>${ss.map(x=>`<tr><td><b>${esc(x.s.name)}</b></td><td class="n">${x.e.citas}</td><td class="n">${x.e.demos}</td><td class="n">${x.e.ventas}</td><td class="n">${money(x.e.monto)}</td></tr>`).join("")}</tbody></table></div></div>`;
-  h += comCard(p);
-  h += aporteResumen(p) + aporteDetalle(p) + pasesCard(p);
+  h += `<div class="card"><h2>Por socio<span class="note">${pagLab(p)}</span></h2><div class="tbl-wrap"><table><thead><tr><th>Socio</th><th class="n">Citas</th><th class="n">Demostraciones</th><th class="n">Cant. de ventas</th><th class="n">Volumen de ventas</th></tr></thead><tbody>${ss.map(x=>`<tr><td><b>${esc(x.s.name)}</b></td><td class="n">${x.e.citas}</td><td class="n">${x.e.demos}</td><td class="n">${x.e.ventas}</td><td class="n">${money(x.e.monto)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  h += comCard();
+  h += aporteResumen() + aporteDetalle() + pasesCard();
   h = nominaCard() + (S.uid!==ownerUid() ? reporteSemanaCard() : miAporteCard()) + deudasKatCard() + recibidosCard() + cuadreCard() + yoDeboCard() + porDistribucionCard() + h;
   /* Dirección ve las comisiones de los emprendedores de los dos directores (Katerine y Andrés) */
-  h += empSemanaCard(S.uid) + empPagosCard(S.uid, p) + rutaGrupoCard(S.uid); byRole("admin").filter(m => m.id!==S.uid).forEach(m => { h += empPagosCard(m.id, p); });
+  h += empSemanaCard(S.uid) + empPagosCard(S.uid) + rutaGrupoCard(S.uid); byRole("admin").filter(m => m.id!==S.uid).forEach(m => { h += empPagosCard(m.id); });
   return pagosConDepositos(h);
 }
 function pagosConDepositos(nomina){
@@ -2561,14 +2580,65 @@ function pagosConDepositos(nomina){
   return chips + nomina;
 }
 function comCard(p, up=""){
+  const own = p==null || p==="";
+  if (own) p = pagPer("cmp");
   const c = planTeleDe(up);
-  if (p==="semana" || p==="hoy") return `<div class="card"><h2>Comisiones</h2><p class="note">Las comisiones se calculan por mes. Elige “Este mes” o “Mes anterior”.</p></div>`;
   const rows = commissions(range(p), up); const tot = rows.reduce((s,x)=>s+x.total,0);
   const ed = up && up===S.uid ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><span class="note">Tu plan para tus telemarketers:</span><label class="note">Sueldo $<input class="i" type="number" min="0" data-ptele="sueldo" value="${c.sueldo}" style="width:80px;padding:4px 6px"></label><label class="note">% de sus ventas <input class="i" type="number" min="0" step="0.5" data-ptele="pct" value="${c.pct}" style="width:64px;padding:4px 6px"></label><label class="note">% extra líder <input class="i" type="number" min="0" step="0.5" data-ptele="liderPct" value="${c.liderPct}" style="width:64px;padding:4px 6px"></label></div>
     <div class="tbl-wrap" style="margin-bottom:8px"><table><thead><tr><th>Telemarketer</th><th>Plan propio (opcional)</th></tr></thead><tbody>${grupoDe(S.uid).filter(m=>m.role==="tele").map(t=>`<tr><td><b>${esc(t.name)}</b></td><td><div class="row" style="gap:4px;flex-wrap:nowrap"><label class="note">Sueldo $<input class="i" type="number" min="0" data-plan="${t.id}|sueldo" value="${t.sueldo??""}" placeholder="${c.sueldo}" style="width:72px;padding:4px 6px"></label><label class="note">%<input class="i" type="number" min="0" step="0.5" data-plan="${t.id}|pct" value="${t.pct??""}" placeholder="${c.pct}" style="width:56px;padding:4px 6px"></label><label class="note">Inicio<input class="i" type="date" data-start="${t.id}" value="${startOf(t)}" style="padding:4px 6px"></label></div></td></tr>`).join("")}</tbody></table></div>` : "";
-  return `<div class="card"><h2>Comisiones de ${up && up===S.uid ? "mis telemarketers" : "telemarketing"}<span class="note">${PLABEL[p]}</span></h2>${ed}${rows.length?`<div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Ventas aprobadas</th><th class="n">Volumen aprobado</th><th class="n">Pendientes</th><th class="n">Canceladas</th><th class="n">Comisión propia</th><th class="n">${c.liderPct}% líder (de las demás)</th><th class="n">Total comisión</th><th class="n">Sueldo garantizado (aparte)</th><th class="n">Total a pagar</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(x.t.name)}</b>${x.t.lider?' <span class="tag tg-warn">líder</span>':""}</td><td class="n">${x.ventas}</td><td class="n">${money(x.monto)}</td><td class="n">${x.pend}</td><td class="n">${x.cancel}</td><td class="n">${money(x.own)}<div class="note">${x.pct}% de sus ventas</div></td><td class="n">${x.t.lider?money(x.lead):"—"}</td><td class="n"><b>${money(x.comision)}</b></td><td class="n">${x.base?`${money(x.sueldo)}<div class="note">${x.dias}/${x.diasMes} días</div><div class="note" style="color:${x.cumple?"var(--good)":"var(--bad,#b3261e)"}">${x.cumple?"✅":"⚠️"} ${x.citasReq}/${x.req} citas${!x.cumple && x.cerrado ? " · no cumplió: sin sueldo" : !x.cumple ? " · aún no cumple" : ""}</div>`:`—<div class="note">sin sueldo</div>`}</td><td class="n"><b>${money(x.total)}</b></td></tr>`).join("")}<tr class="total"><td colspan="7">Totales</td><td class="n">${money(rows.reduce((s,x)=>s+x.comision,0))}</td><td class="n">${money(rows.reduce((s,x)=>s+x.sueldo,0))}</td><td class="n">${money(tot)}</td></tr></tbody></table></div>
-    <p class="note">Plan general: sueldo de ${money(c.sueldo)} al mes, que se va acumulando por cada día laboral (lunes a sábado) desde su fecha de inicio; el mes completo da ${money(c.sueldo)}. Más ${c.pct}% de las ventas aprobadas que salieron de sus citas. La líder suma ${c.liderPct}% de las ventas aprobadas de las demás telemarketers (de las suyas solo cobra su %). La venta cuenta en el mes de la demostración. Quien tiene un plan propio se calcula con su sueldo y su %.</p>`:`<div class="empty">Aún no hay telemarketers aprobadas.</div>`}</div>`;
+  return `<div class="card"><h2>Comisiones de ${up && up===S.uid ? "mis telemarketers" : "telemarketing"} ${own?pagChips("cmp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}${p==="todo"?"":" · "+rangoTxt(p)}</span></h2>${ed}${rows.length?`<div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Ventas aprobadas</th><th class="n">Volumen aprobado</th><th class="n">Pendientes</th><th class="n">Canceladas</th><th class="n">Comisión propia</th><th class="n">${c.liderPct}% líder (de las demás)</th><th class="n">Total comisión</th><th class="n">Sueldo garantizado (aparte)</th><th class="n">Total a pagar</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(x.t.name)}</b>${x.t.lider?' <span class="tag tg-warn">líder</span>':""}</td><td class="n">${x.ventas}</td><td class="n">${money(x.monto)}</td><td class="n">${x.pend}</td><td class="n">${x.cancel}</td><td class="n">${money(x.own)}<div class="note">${x.pct}% de sus ventas</div></td><td class="n">${x.t.lider?money(x.lead):"—"}</td><td class="n"><b>${money(x.comision)}</b></td><td class="n">${x.base?`${money(x.sueldo)}<div class="note">${x.dias}/${x.diasMes} días</div><div class="note" style="color:${x.cumple?"var(--good)":"var(--bad,#b3261e)"}">${x.cumple?"✅":"⚠️"} ${x.citasReq}/${x.req} citas${!x.cumple && x.cerrado ? " · no cumplió: sin sueldo" : !x.cumple ? " · aún no cumple" : ""}</div>`:`—<div class="note">sin sueldo</div>`}</td><td class="n"><b>${money(x.total)}</b></td></tr>`).join("")}<tr class="total"><td colspan="7">Totales</td><td class="n">${money(rows.reduce((s,x)=>s+x.comision,0))}</td><td class="n">${money(rows.reduce((s,x)=>s+x.sueldo,0))}</td><td class="n">${money(tot)}</td></tr></tbody></table></div>
+    <p class="note">Plan general: sueldo de ${money(c.sueldo)} al mes, que se va acumulando por cada día laboral (lunes a sábado) desde su fecha de inicio; el mes completo da ${money(c.sueldo)}. Más ${c.pct}% de las ventas aprobadas que salieron de sus citas. La líder suma ${c.liderPct}% de las ventas aprobadas de las demás telemarketers (de las suyas solo cobra su %). La venta cuenta en el mes de la demostración. Quien tiene un plan propio se calcula con su sueldo y su %. El sueldo y las comisiones se prorratean al periodo que elijas; la fórmula no cambia.</p>`:`<div class="empty">Aún no hay telemarketers aprobadas.</div>`}<div class="row" style="margin-top:10px"><button type="button" class="btn" data-comrep="${p}" data-comup="${up||""}">📄 Ver reporte</button></div></div>`;
 }
+function comReporte(p, up){
+  p = p || pagPer("cmp"); up = up || "";
+  const rg = range(p); const c = planTeleDe(up); const rows = commissions(rg, up);
+  const totCom = rows.reduce((s,x)=>s+x.comision,0), totSue = rows.reduce((s,x)=>s+x.sueldo,0), totPag = rows.reduce((s,x)=>s+x.total,0);
+  const totVen = rows.reduce((s,x)=>s+x.ventas,0), totVol = rows.reduce((s,x)=>s+x.monto,0);
+  const pc = (a,b) => b ? Math.round(a*100/b)+"%" : "—";
+  const acts = rows.map(x => ({x, e:teleEval(x.t.id, rg)}));
+  const T = {calls:0,contacts:0,citas:0,demos:0,ventas:0,aprob:0,cancel:0,pasadas:0,monto:0,montoAprob:0};
+  acts.forEach(r => Object.keys(T).forEach(k => T[k] += +r.e[k]||0));
+  const per = (pagLab(p)||"Periodo") + (p==="todo" ? " · desde el inicio" : " · " + rangoTxt(p));
+  const gen = fmt(Date.now(),{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit"});
+  const R = v => `<td class="n">${v}</td>`;
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comisión de telemarketing · ${esc(per)}</title>
+<style>@page{size:letter;margin:16mm 14mm 18mm;@bottom-center{content:"Página " counter(page);font-size:9px;color:#888;font-family:-apple-system,Helvetica,Arial,sans-serif}}
+*{box-sizing:border-box}body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#222;margin:0;padding:0 4px 24px;background:#fff}
+header{border-bottom:3px solid #7a2840;padding:0 0 14px;margin:0 0 18px}
+.brand{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#7a2840;font-weight:800;margin:0 0 4px}
+h1{font-family:Georgia,serif;color:#7a2840;font-size:26px;margin:0 0 4px;font-weight:700}
+.sub{color:#7a2840;font-weight:700;margin:0}.meta{color:#8a6a20;margin:4px 0 0;font-size:13px}
+.t{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.t div{border:1px solid #e8d6dc;border-radius:10px;padding:10px 12px;min-width:130px;background:#fbf6f0}
+.t b{display:block;font-size:20px;color:#7a2840;font-family:Georgia,serif}
+.t span{font-size:11px;color:#7a5a30;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:11.5px}
+th{background:#7a2840;color:#fff;padding:7px 6px;text-align:right;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+th:first-child,td:first-child{text-align:left}td{padding:6px;border-bottom:1px solid #eee;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}tr:nth-child(even) td{background:#fbf8f4}
+tr.tot td{font-weight:800;background:#f4e9ec;color:#7a2840;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h2{font-family:Georgia,serif;color:#7a2840;font-size:16px;margin:18px 0 6px}
+.big{margin:18px 0 8px;padding:14px 16px;border-radius:12px;background:#7a2840;color:#fff;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.big b{font-family:Georgia,serif;font-size:24px}.foot{color:#888;font-size:11px;margin-top:16px}
+.btn{position:fixed;right:14px;top:14px;padding:10px 14px;border:0;border-radius:10px;background:#7a2840;color:#fff;font-weight:700;font-size:15px;z-index:2}
+.hint{margin:8px 0 0;font-size:12px;color:#7a5a30}@media print{.btn,.hint{display:none}header{break-after:avoid}tr,h2,.big{break-inside:avoid}}</style></head><body>
+<button class="btn" onclick="print()">🖨️ Imprimir / Guardar PDF</button>
+<header><p class="brand">Lunaya</p><h1>Comisión de telemarketing</h1>
+<p class="sub">Distribución de Katerine Luna · Lunatikat Group</p>
+<p class="meta">${esc(per)} · Generado el ${esc(gen)}</p>
+<p class="hint">En el iPhone o iPad: toca el botón y elige «Guardar como PDF» o «Compartir».</p></header>
+<div class="t"><div><b>${money(totPag)}</b><span>Total a pagar</span></div><div><b>${money(totCom)}</b><span>Comisiones</span></div><div><b>${money(totSue)}</b><span>Sueldos</span></div><div><b>${totVen}</b><span>Ventas aprobadas</span></div><div><b>${money(totVol)}</b><span>Volumen aprobado</span></div></div>
+<h2>Pago de cada telemarketer</h2>
+<table><thead><tr><th>Telemarketer</th><th class="n">Días</th><th class="n">Ventas aprobadas</th><th class="n">Volumen aprobado</th><th class="n">Pendientes</th><th class="n">Canceladas</th><th class="n">Comisión propia</th><th class="n">${c.liderPct}% líder</th><th class="n">Total comisión</th><th class="n">Sueldo garantizado</th><th class="n">Total a pagar</th></tr></thead><tbody>
+${rows.map(x => `<tr><td><b>${esc(x.t.name||"")}</b>${x.t.lider?" · líder":""}${x.base?`<div style="color:#7a5a30;font-size:10px">${x.dias}/${x.diasMes} días · ${x.citasReq}/${x.req} citas ${x.cumple?"✓":(x.cerrado?"no cumplió":"aún no cumple")}</div>`:""}</td>${R(x.base?x.dias+"/"+x.diasMes:"—")}${R(x.ventas)}${R(money(x.monto))}${R(x.pend)}${R(x.cancel)}${R(money(x.own)+" ("+x.pct+"%)")}${R(x.t.lider?money(x.lead):"—")}${R("<b>"+money(x.comision)+"</b>")}${R(x.base?money(x.sueldo):"—")}${R("<b>"+money(x.total)+"</b>")}</tr>`).join("")}
+<tr class="tot"><td>Totales</td>${R("")}${R(totVen)}${R(money(totVol))}${R(rows.reduce((s,x)=>s+x.pend,0))}${R(rows.reduce((s,x)=>s+x.cancel,0))}${R(money(rows.reduce((s,x)=>s+x.own,0)))}${R(money(rows.reduce((s,x)=>s+x.lead,0)))}${R(money(totCom))}${R(money(totSue))}${R(money(totPag))}</tr></tbody></table>
+<h2>Actividad y efectividades</h2>
+<table><thead><tr><th>Telemarketer</th><th class="n">Llamadas</th><th class="n">Contactos</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th><th class="n">Aprobadas</th><th class="n">Canceladas</th><th class="n">Contacto→cita</th><th class="n">Cita→demo</th><th class="n">Demo→venta</th><th class="n">% aprobadas</th></tr></thead><tbody>
+${acts.map(r => `<tr><td><b>${esc(r.x.t.name||"")}</b></td>${R(r.e.calls||0)}${R(r.e.contacts||0)}${R(r.e.citas||0)}${R(r.e.demos||0)}${R(r.e.ventas||0)}${R(r.e.aprob||0)}${R(r.e.cancel||0)}${R(pc(r.e.citas,r.e.contacts))}${R(pc(r.e.demos,r.e.pasadas||r.e.citas))}${R(pc(r.e.ventas,r.e.demos))}${R(pc(r.e.aprob,(r.e.ventas||0)+(r.e.cancel||0)))}</tr>`).join("")}
+<tr class="tot"><td>Total</td>${R(T.calls)}${R(T.contacts)}${R(T.citas)}${R(T.demos)}${R(T.ventas)}${R(T.aprob)}${R(T.cancel)}${R(pc(T.citas,T.contacts))}${R(pc(T.demos,T.pasadas||T.citas))}${R(pc(T.ventas,T.demos))}${R(pc(T.aprob,T.ventas+T.cancel))}</tr></tbody></table>
+<div class="big"><span>TOTAL A PAGAR · ${esc((pagLab(p)||"").toUpperCase())}</span><b>${money(totPag)}</b></div>
+<p class="foot">Lunaya · Distribución de Katerine Luna · Lunatikat Group · ${esc(gen)}. El sueldo y las comisiones se muestran para el periodo elegido; la fórmula de cálculo no cambia.</p>
+</body></html>`;
+  const w = window.open(URL.createObjectURL(new Blob([html], {type:"text/html"})), "_blank"); if (!w) toast("Permite abrir ventanas para ver el reporte"); }
 /* ===== RANKING (todos) ===== */
 /* Perfil de una persona: sus citas (también las que le pasaron) y sus ventas en el periodo */
 const puedePerfil = id => role()==="admin" || id===S.uid || (S.me?.lider && !S.me?.upline) || (isDist() && grupoDe(S.uid).some(m => m.id===id));
@@ -2990,13 +3060,13 @@ function viewGrupo(){
 }
 /* ===== PAGOS del distribuidor: lo que aporta a telemarketing, lo que paga a sus emprendedores y a sus telemarketers ===== */
 function viewPagosDist(){
-  const p = ["quin","quinant","mes","mesant"].includes(S.f.period) ? S.f.period : "quinant";
-  let h = `<div class="card"><h2>Mis pagos ${periodChips(["quin","quinant","mes","mesant"])}</h2><p class="note" style="margin-top:-6px">Lo que te toca pagar en el periodo, calculado solo sobre ventas aprobadas.</p></div>`;
-  if (!isDist()){ const sp = pagadorDe(S.uid); return `<div class="card"><h2>Mis pagos</h2><div class="banner good">Como emprendedor tú no pagas comisiones. Las comisiones de telemarketing y de citas pasadas de tus ventas las paga ${sp && sp!==S.uid ? "tu patrocinador, <b>"+esc(memberName(sp))+"</b>" : "tu patrocinador"}.</div></div>` + gananciasCard(S.uid, S.f.period==="mesant" ? "mesant" : "mes"); }
+  pagLoad();
+  let h = `<div class="card"><h2>Mis pagos</h2><p class="note" style="margin-top:-6px">Lo que te toca pagar, calculado solo sobre ventas aprobadas. Cada sección tiene su propio periodo; por defecto se abre en esta quincena.</p></div>`;
+  if (!isDist()){ const sp = pagadorDe(S.uid); return `<div class="card"><h2>Mis pagos</h2><div class="banner good">Como emprendedor tú no pagas comisiones. Las comisiones de telemarketing y de citas pasadas de tus ventas las paga ${sp && sp!==S.uid ? "tu patrocinador, <b>"+esc(memberName(sp))+"</b>" : "tu patrocinador"}.</div></div>` + gananciasCard(S.uid, pagPer("gnp"), true); }
   h = reporteSemanaCard() + h;
-  h += aporteCard(S.uid, p) + pasesCard(p, S.uid);
-  h += empSemanaCard(S.uid) + empPagosCard(S.uid, p);
-  if (grupoDe(S.uid).some(m => m.role==="tele")) h += comCard(p, S.uid);
+  h += aporteCard(S.uid) + pasesCard(null, S.uid);
+  h += empSemanaCard(S.uid) + empPagosCard(S.uid);
+  if (grupoDe(S.uid).some(m => m.role==="tele")) h += comCard(null, S.uid);
   return h;
 }
 
@@ -3457,7 +3527,7 @@ function bindCommon(){
   document.querySelectorAll("[data-tacc]").forEach(c => c.onchange = async () => { const [did, tid] = c.dataset.tacc.split("|"); const cur = new Set(S.members[did]?.teleNo || []); if (c.checked) cur.delete(tid); else cur.add(tid);
     try { await S.db.doc("members/"+did).update({teleNo:[...cur]}); toast(c.checked ? `${memberName(tid)} ya tiene acceso` : `${memberName(tid)} ya no tiene acceso`); } catch(e){ c.checked = !c.checked; writeErr(e); } });
   bindRefTipo(m);
-  const apc = m.querySelector("#ap-csv"); if (apc) apc.onclick = () => aporteCsv(["semana","quin","quinant","mes","mesant"].includes(S.f.period) ? S.f.period : "mes");
+  const apc = m.querySelector("#ap-csv"); if (apc) apc.onclick = () => aporteCsv(pagPer("vdp"));
   all("[data-copy]", b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copiado"); } catch { toast(b.dataset.copy); } });
   all("[data-yapague]", b => b.onclick = async () => { const p = b.dataset.yapague; const o = aportes(range(p))[S.uid]; const monto = Math.round((o?.monto||0)*100)/100;
     if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = `Toca otra vez para confirmar que pagaste ${money(monto)}`; return; }
@@ -3479,26 +3549,28 @@ function bindCommon(){
   all("[data-mag]", b => b.onclick = () => { S.f.mag = b.dataset.mag; render(); });
   { const af = m.querySelector("#act-form"); if (af) af.onsubmit = async e => { e.preventDefault(); const t = $("#act-t").value.trim(), d = $("#act-d").value, h = timeVal("act-h"); if (!t){ toast("Escribe qué vas a hacer"); return; } if (!d || !h){ toast("Escoge el día y la hora"); return; }
       try { await S.db.collection("recordatorios").add({owner:S.uid, tipo:"actividad", nombre:t.slice(0,80), tel:"", when:laToMs(d,h), nota:$("#act-x").value.trim().slice(0,200), hecho:false, at:Date.now()}); S.f.mag = d; toast("Agregado a tu agenda"); } catch(err){ writeErr(err); } }; }
-  all("[data-semp]", b => b.onclick = () => { S.f.semp = b.dataset.semp; render(); });
+  all("[data-pagp]", b => b.onclick = () => { pagSave(b.dataset.pagp, b.dataset.pagv); render(); });
+  all("[data-comrep]", b => b.onclick = () => comReporte(b.dataset.comrep, b.dataset.comup||""));
+  all("[data-semp]", b => b.onclick = () => { pagSave("semp", b.dataset.semp); render(); });
   all("[data-go]", b => b.onclick = () => go(b.dataset.go));
   all("[data-hrp]", b => b.onclick = () => { S.f.hrp = b.dataset.hrp; render(); });
   all("[data-rrp]", b => b.onclick = () => { S.f.rrp = b.dataset.rrp; render(); });
   all("[data-tqp]", b => b.onclick = () => { S.f.tqp = b.dataset.tqp; render(); });
   all("[data-tqsel]", b => b.onchange = () => { S.f.tqp = b.value; render(); });
-  all("[data-cdp]", b => b.onclick = () => { S.f.cdp = b.dataset.cdp; render(); });
+  all("[data-cdp]", b => b.onclick = () => { pagSave("cdp", b.dataset.cdp); render(); });
   all("[data-rdp]", b => b.onclick = () => { S.f.rdp = b.dataset.rdp; render(); });
   all("[data-rdm]", b => b.onclick = () => { S.f.rdm = b.dataset.rdm; render(); });
   all("[data-estm]", b => b.onclick = () => { S.f.estm = b.dataset.estm; S.f.esti = ""; render(); });
   all("[data-estp]", b => b.onclick = () => { S.f.estp = b.dataset.estp; render(); });
   { const es = document.getElementById("est-sel"); if (es) es.onchange = () => { S.f.esti = es.value; render(); }; }
-  all("[data-esp]", b => b.onclick = () => { S.f.esp = b.dataset.esp; render(); });
+  all("[data-esp]", b => b.onclick = () => { pagSave("esp", b.dataset.esp); render(); });
   { const ed = document.getElementById("emp-dia"); if (ed) ed.onchange = async () => { const cur = {...(S.me?.planEmp || planDe(S.uid) || DEF_EMP), pagoDia: +ed.value}; try { await S.db.doc("members/"+S.uid).update({planEmp:cur}); toast("Día de pago guardado: "+DIAS_SEM[+ed.value]); } catch(e){ writeErr(e); } }; }
-  all("[data-recp]", b => b.onclick = () => { S.f.recp = b.dataset.recp; render(); });
+  all("[data-recp]", b => b.onclick = () => { pagSave("recp", b.dataset.recp); render(); });
   all("[data-retiro]", b => b.onclick = () => { const on = b.dataset.v==="1"; S.db.doc("pagosdist/"+b.dataset.retiro).update(on ? {retirado:true, retiradoAt:Date.now()} : {retirado:false}).then(() => toast(on ? "Marcado como sacado" : "Listo"), writeErr); });
   all("[data-retiro-todo]", b => b.onclick = async () => { if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Toca otra vez para confirmar"; return; } const ids = Object.entries(S.pagosDist||{}).filter(([,x]) => x.ok && !x.retirado).map(([id]) => id); try { const bt = S.db.batch(); ids.forEach(id => bt.update(S.db.doc("pagosdist/"+id), {retirado:true, retiradoAt:Date.now()})); await bt.commit(); toast("Todo marcado como sacado"); } catch(e){ writeErr(e); } });
-  all("[data-mp]", b => b.onclick = () => { S.f.mp = b.dataset.mp; render(); });
-  all("[data-kdp]", b => b.onclick = () => { S.f.kdp = b.dataset.kdp; render(); });
-  all("[data-dper]", b => b.onclick = () => { S.f.dper = b.dataset.dper; render(); });
+  all("[data-mp]", b => b.onclick = () => { pagSave("mp", b.dataset.mp); render(); });
+  all("[data-kdp]", b => b.onclick = () => { pagSave("kdp", b.dataset.kdp); render(); });
+  all("[data-dper]", b => b.onclick = () => { pagSave("dper", b.dataset.dper); render(); });
   bindPreCitas();
   { const rf = m.querySelector("#rec-form"); if (rf) rf.onsubmit = async e => { e.preventDefault(); const n = $("#rec-n").value.trim(), t = telOkX($("#rec-t").value), d = $("#rec-d").value, h = timeVal("rec-h");
       if (!n && !t){ toast("Escribe el nombre o el teléfono"); return; } if (!d || !h){ toast("Escoge el día y la hora"); return; }
