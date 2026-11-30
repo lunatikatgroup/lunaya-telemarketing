@@ -321,6 +321,7 @@ async function startJuego(code, avance){
   if (J.sorteo) return showSorteo();
   if (J.until && J.until < Date.now() && !saved.done){ box.innerHTML = `<div class="jg-top">Juega y gana</div><div class="jg-h">Esta promoción ya terminó</div><p class="jg-p">Pídele a ${esc(ref)} que te mande un link nuevo.</p>`; return; }
   if (saved.done) return showDone();
+  if (saved.propio && saved.prize !== undefined) return showPropio();
   if (saved.prize !== undefined) return showForm(saved.prize);
   showIntro();
 
@@ -548,6 +549,8 @@ async function startJuego(code, avance){
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
       if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; return; }
       if (!t){ err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
+      /* La dueña del link no se puede referir a sí misma: no se guarda ni suma (pedido de Katerine, 30 nov 2026) */
+      if (window.Propio && Propio.esDuena(J, name, t)){ saved.propio = name.slice(0,60); save(); return showPropio(); }
       err.textContent = ""; const b = document.getElementById("jg-send"); b.disabled = true; b.textContent = "Guardando…";
       const lid = code + "_" + t;
       if (demo || prueba){ saved.done = true; saved.name = name; showDone(); return; }
@@ -648,6 +651,19 @@ async function startJuego(code, avance){
         try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "¡Participar!"; return document.getElementById("jg-send").click(); } } catch {}
         b.disabled = false; b.textContent = "¡Participar!"; err.textContent = "Ese número ya está registrado en esta promoción."; } };
   }
+  /* «Este es tu propio enlace»: la clienta jugó su mismo link. No se guarda como referida ni suma a su 4 en 14 */
+  function showPropio(){ setTimeout(musicStop, 1500); const nm = firstName(shownName || saved.propio);
+    const linkAmigas = location.href.split("#")[0].replace(/[?&]a=1\b/,"").replace(/[?&]prueba=1\b/,"");
+    box.innerHTML = `<div style="font-size:64px;text-align:center">💌</div><h1 class="jg-h">¡Hola${nm?", "+esc(nm):""}!</h1>
+      <div class="jg-card" style="text-align:center"><h3>Este es tu propio enlace</h3>
+        <p style="margin:0;color:#555">Tú no puedes jugar tu propio 4 en 14: si lo juegas tú, se repite y no suma. <b>Compártelo con tus amigas para sumar.</b> Cada amiga que juega con tu link te acerca a tu regalo. 🎁</p>
+        <button class="jg-btn" id="jg-pr-sh">Compartir mi link con mis amigas</button>
+        <button class="jg-btn alt" id="jg-pr-av">Ver mi avance</button></div>
+      <p class="jg-small"><a href="#" id="jg-pr-no" style="color:inherit">No soy ${esc(nm || "la dueña del link")}: volver</a></p>`;
+    document.getElementById("jg-pr-sh").onclick = async () => { const msg = fillMsg(P.msg || defMsg(tipo), {link:linkAmigas}); try { if (navigator.share) await navigator.share({text:msg}); else location.href = "https://wa.me/?text="+encodeURIComponent(msg); } catch {} };
+    document.getElementById("jg-pr-av").onclick = () => { location.href = linkAmigas + (linkAmigas.includes("?") ? "&" : "?") + "a=1"; };
+    document.getElementById("jg-pr-no").onclick = e => { e.preventDefault(); delete saved.propio; save(); showForm(saved.prize ?? 0); };
+  }
   function showDone(){
     setTimeout(musicStop, 2500);
     const i = saved.prize ?? 0; const mine = saved.child;
@@ -714,14 +730,17 @@ function subJuegos(){ if (window.subAnuncios) setTimeout(subAnuncios, 0);
 function jgSub(f, v){ const k = f+"|"+v;
   const u1 = S.db.collection("juegos").where(f, "==", v).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.jl[k] = m; S.juegos = Object.assign({}, ...Object.values(S.jl)); linksSiempre(m); if (S.view==="juego") render(); }, e => console.log("juegos", k, e));
   const u2 = S.db.collection("leads").where(f, "==", v).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.ll[k] = m; const prev = S.leads; S.leads = Object.assign({}, ...Object.values(S.ll));
-      if (S.leadsReady){ Object.entries(S.leads).forEach(([id,l]) => { if (!prev[id] && l.kind==="jugador" && (toast(`📣 Llegó un prospecto nuevo: ${l.name}`), (()=>{ try { jgTick(880,.25,.15); setTimeout(()=>jgTick(1175,.25,.2),180); } catch {} })(), true)) avisar(`${S.juegos?.[l.code]?.anuncio ? "📣 Prospecto nuevo" : "🎁 Prospecto nuevo"}: ${l.name}`, `${ganoTxt(l)}${l.ref && !S.juegos?.[l.code]?.anuncio?" · amiga de "+l.ref:""}${otrasVeces(id).length?" · 🔁 ya estaba en otro programa":""}`, () => { go("juego"); setTimeout(() => window.openLead && openLead(id), 300); }); }); }
+      if (S.leadsReady){ Object.entries(S.leads).forEach(([id,l]) => { if (!prev[id] && l.kind==="jugador" && !propioLead(l) && (toast(`📣 Llegó un prospecto nuevo: ${l.name}`), (()=>{ try { jgTick(880,.25,.15); setTimeout(()=>jgTick(1175,.25,.2),180); } catch {} })(), true)) avisar(`${S.juegos?.[l.code]?.anuncio ? "📣 Prospecto nuevo" : "🎁 Prospecto nuevo"}: ${l.name}`, `${ganoTxt(l)}${l.ref && !S.juegos?.[l.code]?.anuncio?" · amiga de "+l.ref:""}${otrasVeces(id).length?" · 🔁 ya estaba en otro programa":""}`, () => { go("juego"); setTimeout(() => window.openLead && openLead(id), 300); }); }); }
       render(); }, e => console.log("leads", k, e));
   return [u1, u2, () => { delete S.jl[k]; delete S.ll[k]; S.juegos = Object.assign({}, ...Object.values(S.jl)); S.leads = Object.assign({}, ...Object.values(S.ll)); }];
 }
 /* Avance de un cliente: amigas que jugaron y visitas hechas (citas de esas amigas marcadas "Demostración hecha") */
 /* Referidos de un cliente: los que jugaron la ruleta y los de la hoja (uno por teléfono; si jugó, cuenta como jugó) */
 const esProsp = l => l.kind==="jugador" || l.kind==="hoja";
-function refsDe(code){ const by = {}; Object.entries(S.leads||{}).forEach(([id,l]) => { if (!esProsp(l) || l.code!==code) return; const k = l.tel || id; const cur = by[k];
+/* La clienta jugó su propio link (mismo teléfono o mismo nombre que la dueña): se ve, pero no suma */
+const propioLead = l => !!(window.Propio && Propio.esPropio(l, S.juegos, S.leads));
+const propiosDe = code => Object.entries(S.leads||{}).filter(([,l]) => esProsp(l) && l.code===code && propioLead(l));
+function refsDe(code){ const by = {}; Object.entries(S.leads||{}).forEach(([id,l]) => { if (!esProsp(l) || l.code!==code || propioLead(l)) return; const k = l.tel || id; const cur = by[k];
     if (!cur || (cur[1].kind==="hoja" && l.kind==="jugador")) by[k] = [id, {...l, apptId: l.apptId || cur?.[1]?.apptId, enviado: l.enviado || cur?.[1]?.enviado}]; else if (!cur[1].apptId && l.apptId) cur[1].apptId = l.apptId; });
   return Object.values(by); }
 /* Prospectos para llamar: si un contacto de la hoja después jugó, se muestra una sola vez */
@@ -729,7 +748,8 @@ function prospectos(){ const jug = new Set(Object.values(S.leads||{}).filter(l =
   return Object.entries(S.leads||{}).filter(([,l]) => l.kind==="jugador" || (l.kind==="hoja" && !jug.has(l.code+"|"+l.tel))); }
 function avanceDe(code){ const j = S.juegos?.[code] || {}; const m = {refs:14, cada:4, ...(S.programs?.[j.pid]?.meta || j.meta || {})};
   const ls = refsDe(code); const jugaron = ls.filter(([,l]) => l.kind==="jugador").length;
-  const amigas = Math.max(j.n||0, jugaron), visitas = ls.filter(([,l]) => l.apptId && S.appts?.[l.apptId]?.status==="hecha").length;
+  const propJug = new Set(propiosDe(code).filter(([,l]) => l.kind==="jugador").map(([id,l]) => l.tel || id)).size;
+  const amigas = Math.max((j.n||0) - propJug, jugaron), visitas = ls.filter(([,l]) => l.apptId && S.appts?.[l.apptId]?.status==="hecha").length;
   const cnt = j.modo==="cuaderno" ? "visitas" : m.cuenta; const base = cnt==="amigas" ? amigas : visitas, max = Math.floor(m.refs/m.cada); const ganados = (j.anuncio || j.sorteo) ? 0 : Math.min(Math.floor(base/m.cada), max);
   return {m: {...m, cuenta: cnt}, amigas, visitas, base, ganados, max, falta: ganados>=max ? 0 : m.cada - (base % m.cada), unidad: cnt==="amigas" ? "amigas que jugaron" : "visitas"}; }
 function msgAvance(code){ const j = S.juegos[code], a = avanceDe(code), nm = firstName(j.ref);
@@ -754,7 +774,7 @@ function otrasVeces(id){ const l = S.leads[id]; if (!l || !l.tel) return [];
   return Object.entries(S.leads).filter(([k,x]) => k!==id && esProsp(x) && x.tel===l.tel && !(x.code===l.code)).map(([,x]) => x).sort((a,b) => (a.at||0) - (b.at||0)); }
 function repetidoHtml(id){ const o = otrasVeces(id); if (!o.length) return "";
   return `<div class="banner warn">🔁 <b>Este número ya estaba</b>${o.slice(0,5).map(x => `<div class="note" style="color:inherit;margin-top:3px">• ${fmt(x.at||Date.now(),{day:"numeric",month:"short",year:"numeric"})} · ${esc(progName(x.pid))} de ${esc(x.ref||"")} · ${x.kind==="hoja"?"de la hoja":"jugó"}${x.prize?" ("+esc(x.prize)+")":""} · ${esc(JG_ST[x.status]||x.status||"")}${x.socioId!==S.uid?" · "+esc(memberName(x.socioId)):""}</div>`).join("")}<div class="note" style="color:inherit;margin-top:4px">Igual quedó inscrito aquí.</div></div>`; }
-const nuevosLeads = () => prospectos().filter(([,l]) => l.status==="nuevo").length;
+const nuevosLeads = () => prospectos().filter(([,l]) => l.status==="nuevo" && !propioLead(l)).length;
 /* Programas que puede usar: los suyos, los de su director o distribuidor y los de Dirección (son para todo el mundo, ya listos con sus fotos) */
 function misProgramas(){ const yo = pagadorDe(S.uid);
   /* cada quien ve solo sus ruletas + la principal de Katerine (y el emprendedor, también las de su patrocinador) */
@@ -768,7 +788,7 @@ const origenLead = l => window.Origen ? Origen.tipo(l, S.juegos) : (S.juegos?.[l
 const grupoLead = l => origenLead(l)==="meta" ? "meta" : "ref";
 const colorSoc = id => window.Origen ? Origen.colorSocio(id) : "#555";
 const nomSocio = id => { const n = memberName(id); return n && n!=="—" ? n : "Sin distribuidor asignado"; };
-const origenTag = l => { const t = origenLead(l), j = S.juegos?.[l.code] || {}; const tx = window.Origen ? Origen.etiqueta(t, j.ref || l.ref, !!j.cita) : t;
+const origenTag = l => { if (propioLead(l)) return `<span class="tag" style="background:#6b7280;color:#fff">🔁 ${esc(Propio.ETIQUETA)}</span>`; const t = origenLead(l), j = S.juegos?.[l.code] || {}; const tx = window.Origen ? Origen.etiqueta(t, j.ref || l.ref, !!j.cita) : t;
   return `<span class="tag" style="background:${window.Origen ? Origen.color(t) : "#555"};color:#fff">${esc(tx)}</span>`; };
 const cortoSoc = id => S.members?.[id]?.name ? firstName(S.members[id].name) : "Sin distribuidor";
 const socioTag = id => `<span class="tag" style="background:#fff;color:${colorSoc(id)};border:1.5px solid ${colorSoc(id)}">👤 De ${esc(nomSocio(id))}</span>`;
@@ -780,7 +800,7 @@ const adOn = code => { if (!window.Origen) return true; const j = S.juegos?.[cod
   return Origen.adActivo(code, j, ult, S.anuncios, Date.now(), 14); };
 const prospVisibles = () => { const on = {}; const ok = l => S.f.adFin || grupoLead(l)!=="meta" || !S.juegos?.[l.code] || (on[l.code] ??= adOn(l.code));
   return (escogeSocio() ? prospectos() : prospectos().filter(([,l]) => (l.socioId||"")===socioPropio())).filter(([,l]) => ok(l)); };
-const viene = l => grupoLead(l)==="meta" ? "📣 Anuncio:" : origenLead(l)==="campana" ? "✉️ Campaña de" : "Referida por";
+const viene = l => propioLead(l) ? "🔁 Jugó su propio 4 en 14 (no suma) · link de" : grupoLead(l)==="meta" ? "📣 Anuncio:" : origenLead(l)==="campana" ? "✉️ Campaña de" : "Referida por";
 
 /* Prospectos agrupados por el cliente dueño del link (las amigas de sus amigas también cuentan para ese cliente) */
 const INT_R = {nc:"📵 No contestó", msj:"💬 Le dejé mensaje", ok:"✅ Contestó"};
@@ -795,7 +815,7 @@ const leadItem = ([id,l]) => `<button class="item" data-lead="${id}" style="bord
 function raizDe(code){ let c = code, k = 0; while (S.juegos?.[c]?.padre && S.juegos[S.juegos[c].padre] && k++ < 10) c = S.juegos[c].padre; return c; }
 function gruposLeads(leads){ const g = {};
   leads.forEach(([id,l]) => { const r = window.Origen ? Origen.raizRef(l.code, S.juegos) : raizDe(l.code); const j = S.juegos?.[r] || {}; const x = g[r] ||= {code:r, ref: j.ref || l.ref || "Sin cliente", prog: progName(j.pid || l.pid), socio: j.socioId || l.socioId, items:[], nuevos:0, last:0};
-    x.items.push([id,l]); if (l.status==="nuevo") x.nuevos++; x.last = Math.max(x.last, l.at||0); });
+    x.items.push([id,l]); if (l.status==="nuevo" && !propioLead(l)) x.nuevos++; x.last = Math.max(x.last, l.at||0); });
   Object.values(g).forEach(x => x.items.sort((a,b) => (a[1].status==="nuevo"?0:1) - (b[1].status==="nuevo"?0:1) || (b[1].at||0) - (a[1].at||0)));
   return Object.values(g).sort((a,b) => (b.nuevos?1:0) - (a.nuevos?1:0) || b.last - a.last); }
 /* ===== Resultados de los anuncios (Meta): de cada link, cuántos entraron, jugaron, dejaron datos, citas, demos, ventas y referidos ===== */
@@ -1211,6 +1231,7 @@ function openAvance(code){ const j = S.juegos[code]; if (!j) return; const a = a
     ${regalosVacios(j) ? `<button class="btn small ghost" id="av-rg" style="justify-self:start">🎁 Poner por qué regalo participa</button>` : `<div class="list">${[...Array(a.max)].map((_,i) => regaloDe(j,i) ? `<div class="item ${i<a.ganados?"":""}" style="cursor:default;padding:8px 12px"><span>${i<a.ganados?"✅":"🎁"} <b>${esc(regaloDe(j,i))}</b> <span class="note">a las ${(i+1)*a.m.cada} ${a.m.cuenta==="amigas"?"amigas":"visitas"}</span></span><span class="note">${i<a.ganados?"ganado":i===a.ganados?`le faltan ${a.falta}`:""}</span></div>` : "").join("")}</div>`}
     ${a.falta?`<p class="note" style="margin:0">Le faltan <b>${a.falta}</b> ${a.m.cuenta==="amigas"?"amigas":"visitas"} para el ${a.ganados?"siguiente ":""}regalo.</p>`:`<div class="banner good">🏆 Llegó a la meta.</div>`}
     <div class="eyebrow">Referidos de ${esc(firstName(j.ref))}</div>
+    ${propiosDe(code).length ? `<div class="banner warn">🔁 ${esc(firstName(j.ref))} jugó su propio link (${propiosDe(code).map(([,l]) => esc(l.name||"")).join(", ")}): <b>no suma</b> a su 4 en 14. Queda en Leads como «${esc(Propio.ETIQUETA)}».</div>` : ""}
     ${ls.length?`<div class="list">${ls.map(l => { const ap = l.apptId && S.appts?.[l.apptId]; const t = telOk(l.tel); return `<div class="item" style="cursor:default"><div style="min-width:0"><div class="t">${esc(l.name||"Sin nombre")} <span class="note">${l.kind==="jugador"?"🎡 jugó":"📋 hoja"}</span></div><div class="m">${telFmt(l.tel)} · ${ap ? (ap.status==="hecha" ? "✅ Visita hecha" : ap.status==="agendada" ? "📅 Cita "+fmtWhen(ap.when) : APPT_ST[ap.status]||ap.status) : (JG_ST[l.status]||l.status)}${l.enviado?" · mensaje enviado":""}</div></div>${t && l.kind==="hoja" && !ap ? `<a class="btn small ${l.enviado?"ghost":""}" target="_blank" rel="noopener" data-envia="${l._id}" href="https://wa.me/1${t}?text=${encodeURIComponent(msgReferido(code, l.name))}">${l.enviado?"Reenviar":"Mandar ruleta"}</a>` : ""}</div>`; }).join("")}</div>`:`<div class="empty">Todavía no hay referidos. Agrégalos de la hoja aquí abajo.</div>`}
     <details ${ls.length?"":"open"}><summary class="btn small ghost" style="display:inline-flex">📋 Agregar contactos de la hoja</summary>
       <label class="f" style="margin-top:8px">Uno por línea: nombre y teléfono<textarea class="i" id="av-hoja" style="min-height:120px" placeholder="Rosa Linares 619 555 1234&#10;Claudia (858) 555-9876"></textarea></label>
@@ -1229,7 +1250,7 @@ function openAvance(code){ const j = S.juegos[code]; if (!j) return; const a = a
     if (q("av-del")) q("av-del").onclick = async function(){ if (!this.dataset.sure){ this.dataset.sure = "1"; this.textContent = "Toca otra vez: se borra el link de "+firstName(j.ref)+" y sus "+ls.length+" referido(s)"; this.classList.add("danger"); return; }
       try { const ids = Object.keys(S.leads).filter(k => S.leads[k].code===code || k===code+"_ref"); for (const k of ids){ await S.db.doc("leads/"+k).delete().catch(() => {}); delete S.leads[k]; }
         await S.db.doc("juegos/"+code).delete(); delete S.juegos[code]; closeModal(); toast("Link borrado"); render(); } catch(e){ writeErr(e); } };
-    q("av-add").onclick = async () => { const nuevos = []; const ya = new Set(refsDe(code).map(([,l]) => l.tel));
+    q("av-add").onclick = async () => { const nuevos = []; const ya = new Set(refsDe(code).map(([,l]) => l.tel)); { const td = window.Propio ? Propio.telDueno(j, S.leads[code+"_ref"]) : ""; if (td) ya.add(td); }
       q("av-hoja").value.split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(line => { const t = telOk((line.match(/[\d\s().+-]{10,}/)||[""])[0]) || telOk(line.replace(/[^\d]/g,"")); const nm = line.replace(/[\d().+-]/g,"").replace(/[,;:]+/g," ").replace(/\s+/g," ").trim();
         if (t && !ya.has(t) && !nuevos.some(x => x.tel===t)) nuevos.push({tel:t, name:nm.slice(0,60)}); });
       if (!nuevos.length){ toast("No encontré teléfonos nuevos de 10 dígitos"); return; } q("av-add").disabled = true;
