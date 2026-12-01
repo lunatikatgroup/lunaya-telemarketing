@@ -214,26 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612082043"></script>
-<script src="anuncios.js?v=202612082043"></script>
-<script src="tabla.js?v=202612082043"></script>
-<script src="historia.js?v=202612082043"></script>
-<script src="credito.js?v=202612082043"></script>
-<script src="portal-listas.js?v=202612082043"></script>
-<script src="referidos.js?v=202612082043"></script>
-<script src="origen.js?v=202612082043"></script>
-<script src="perfil.js?v=202612082043"></script>
-<script src="propio.js?v=202612082043"></script>
-<script src="juego.js?v=202612082043"></script>
-<script src="depositos.js?v=202612082043"></script>
-<script src="canceladas.js?v=202612082043"></script>
-<script src="transfer.js?v=202612082043"></script>
-<script src="inventario.js?v=202612082043"></script>
-<script src="ideas.js?v=202612082043"></script>
+<script src="demo.js?v=202612011130"></script>
+<script src="anuncios.js?v=202612011130"></script>
+<script src="tabla.js?v=202612011130"></script>
+<script src="historia.js?v=202612011130"></script>
+<script src="credito.js?v=202612011130"></script>
+<script src="portal-listas.js?v=202612011130"></script>
+<script src="referidos.js?v=202612011130"></script>
+<script src="origen.js?v=202612011130"></script>
+<script src="lecturas.js?v=202612011130"></script>
+<script src="perfil.js?v=202612011130"></script>
+<script src="propio.js?v=202612011130"></script>
+<script src="juego.js?v=202612011130"></script>
+<script src="depositos.js?v=202612011130"></script>
+<script src="canceladas.js?v=202612011130"></script>
+<script src="transfer.js?v=202612011130"></script>
+<script src="inventario.js?v=202612011130"></script>
+<script src="ideas.js?v=202612011130"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612082043";
+const APP_VER = "202612011130";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -475,7 +476,23 @@ function undoCall(at){
 
 /* ===== Arranque (Firebase) ===== */
 const onErr = e => { console.log(e); if (e && e.code === "permission-denied") return; S.timedOut = true; render(); };
-function teardown(){ S.unsub.forEach(u => { try { u(); } catch {} }); S.unsub = []; S.tdSubs = {}; S.ldSubs = {}; S.subscribed = false; S.cancelSub = false; S.pdSub = null; S.pdAll = null; S.invSub = false;
+/* ===== Lecturas perezosas (lecturas.js): lo que solo sirve en una pantalla se escucha solo mientras esa pantalla está abierta ===== */
+const LZ = Lecturas.crear();
+const LZ_ABRIR = {
+  presencia: () => S.db.collection("presencia").onSnapshot(s => { S.presencia = {}; s.docs.forEach(d => S.presencia[d.id] = d.data()); render(); }, e => console.log("presencia", e)),
+  inventario: () => { const us = [
+    S.db.collection("inventario").onSnapshot(s => { S.inventario = {}; s.docs.forEach(d => S.inventario[d.id] = d.data()); render(); }, e => console.log("inventario", e.code||e)),
+    S.db.collection("inventarioMov").onSnapshot(s => { S.invMov = {}; s.docs.forEach(d => S.invMov[d.id] = d.data()); render(); }, e => console.log("inventarioMov", e.code||e)),
+    S.db.collection("inventarioPed").onSnapshot(s => { S.invPed = {}; s.docs.forEach(d => S.invPed[d.id] = d.data()); render(); }, e => console.log("inventarioPed", e.code||e)),
+    S.db.collection("inventarioPrestamo").onSnapshot(s => { S.invPre = {}; s.docs.forEach(d => S.invPre[d.id] = d.data()); render(); }, e => console.log("inventarioPrestamo", e.code||e))];
+    return () => us.forEach(u => { try { u(); } catch {} }); }
+};
+function sincLecturas(){
+  if (!S.subscribed || !S.db || !S.uid) return;
+  const quieren = Lecturas.quiere({ view:S.view, role:S.me?.role, isOwner:S.isOwner, bot:esBot(), veInventario: typeof veInventario==="function" && veInventario() });
+  LZ.sync(quieren, LZ_ABRIR, cerrada => { if (cerrada==="presencia") S.presencia = {}; });
+}
+function teardown(){ S.unsub.forEach(u => { try { u(); } catch {} }); S.unsub = []; LZ.cerrarTodo(cerrada => { if (cerrada==="presencia") S.presencia = {}; }); S.tdSubs = {}; S.ldSubs = {}; S.subscribed = false; S.cancelSub = false; S.pdSub = null; S.pdAll = null; S.invSub = false;
   S.members = {}; S.appts = {}; S.logs = {}; S.config = {}; S.cconfig = null; S.cconfigTried = false; S.invites = {}; S.drives = {}; S.me = null; S.loaded = {me:false, members:false, appts:false, logs:false}; S.portalSub = false; S.portalPropio = false; S.credSub = false; inviteDone = false; ownerDone = false; }
 function leerCconfig(){
   if (!S.db || !S.uid || S.cconfigTried) return;
@@ -630,14 +647,10 @@ function subscribeAll(){
   if (S.email) S.unsub.push(S.db.collection("cagenda").where("asignada", "==", S.email).onSnapshot(s => { S.cag = {}; s.docs.forEach(d => S.cag[d.id] = d.data()); render(); }, e => { S.cag = {}; console.log("cagenda", e.code||e); }));
   if (typeof cargarIdeas==="function") { S.ideasSub = false; cargarIdeas(); }
   S.unsub.push(S.db.collection("recordatorios").where("owner", "==", S.uid).onSnapshot(s => { S.recs = {}; s.docs.forEach(d => S.recs[d.id] = d.data()); render(); }, e => console.log("recordatorios", e)));
-  if (S.me?.role === "tele" || S.me?.role === "admin" || S.isOwner || esBot()){ S.unsub.push(S.db.collection("presencia").onSnapshot(s => { S.presencia = {}; s.docs.forEach(d => S.presencia[d.id] = d.data()); render(); }, e => console.log("presencia", e))); if (S.me?.role==="tele") setTimeout(marcarPresencia, 1500); }
+  /* "En vivo" (presencia) se escucha solo en Registrar y Citas: ver sincLecturas(). Aquí solo se avisa en qué base trabaja la telemarketer. */
+  if (S.me?.role === "tele") setTimeout(marcarPresencia, 1500);
   if (S.isOwner || esBot() || S.me?.role === "admin") S.unsub.push(S.db.collection("depositospendientes").onSnapshot(s => { S.depositos = {}; s.docs.forEach(d => S.depositos[d.id] = d.data()); render(); }, e => console.log("depositos", e.code||e)));
-  if (typeof veInventario === "function" && veInventario()) {
-    S.unsub.push(S.db.collection("inventario").onSnapshot(s => { S.inventario = {}; s.docs.forEach(d => S.inventario[d.id] = d.data()); render(); }, e => console.log("inventario", e.code||e)));
-    S.unsub.push(S.db.collection("inventarioMov").onSnapshot(s => { S.invMov = {}; s.docs.forEach(d => S.invMov[d.id] = d.data()); render(); }, e => console.log("inventarioMov", e.code||e)));
-    S.unsub.push(S.db.collection("inventarioPed").onSnapshot(s => { S.invPed = {}; s.docs.forEach(d => S.invPed[d.id] = d.data()); render(); }, e => console.log("inventarioPed", e.code||e)));
-    S.unsub.push(S.db.collection("inventarioPrestamo").onSnapshot(s => { S.invPre = {}; s.docs.forEach(d => S.invPre[d.id] = d.data()); render(); }, e => console.log("inventarioPrestamo", e.code||e)));
-  }
+  /* Inventario (4 colecciones) se escucha solo en la pestaña Inventario: ver sincLecturas(). */
   asegurarCanceladas();
   if (typeof esEmp==="function" && esEmp(S.me)) S.unsub.push(S.db.collection("ctransfer").where("emprendedorId","==",S.uid).onSnapshot(s => { S.ctrans = {}; s.docs.forEach(d => S.ctrans[d.id] = d.data()); render(); }, e => console.log("ctransfer", e.code||e)));
   asegurarListasLeads();
@@ -883,7 +896,7 @@ function setWorld(id){ S.world = id || ""; try { localStorage.setItem("ly-world"
 let presT = null;
 function marcarPresencia(){ if (role()!=="tele" || !S.db || !S.uid) return; clearInterval(presT);
   const put = () => { if (document.hidden) return; S.db.doc("presencia/"+S.uid).set({socio:S.world||"", at:Date.now(), name:S.me?.name||""}).catch(e => console.log("presencia", e)); };
-  put(); if (S.world) presT = setInterval(put, 60e3); }
+  put(); if (S.world) presT = setInterval(put, Lecturas.LATIDO_MS); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && role()==="tele") marcarPresencia(); });
 /* Tarjeta "En vivo": todas las telemarketers que están llamando ahora y en qué base */
 const PRES_MS = 60*60e3;
@@ -1710,6 +1723,7 @@ function render(){
   if (S.view==="depositos") { S.view = "pagos"; S.f.pagSec = "depositos"; }
   if (!tabs.some(t => t[0]===S.view)) { S.view = tabs.some(t => t[0]==="hoy") ? "hoy" : (tabs[0] ? tabs[0][0] : "hoy"); S.f.leadArea = ""; S.f.credito = false; }
   sincronizarHistoria();
+  sincLecturas();
   $("#nav").hidden = false;
   $("#nav").classList.toggle("many", tabs.length > 5); $("#nav").classList.toggle("mas", tabs.length > 7);
   pintarAtras();
