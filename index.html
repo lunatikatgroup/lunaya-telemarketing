@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202611301510"></script>
-<script src="anuncios.js?v=202611301510"></script>
-<script src="tabla.js?v=202611301510"></script>
-<script src="historia.js?v=202611301510"></script>
-<script src="credito.js?v=202611301510"></script>
-<script src="portal-listas.js?v=202611301510"></script>
-<script src="referidos.js?v=202611301510"></script>
-<script src="origen.js?v=202611301510"></script>
-<script src="perfil.js?v=202611301510"></script>
-<script src="propio.js?v=202611301510"></script>
-<script src="juego.js?v=202611301510"></script>
-<script src="depositos.js?v=202611301510"></script>
-<script src="canceladas.js?v=202611301510"></script>
-<script src="transfer.js?v=202611301510"></script>
-<script src="inventario.js?v=202611301510"></script>
+<script src="demo.js?v=202611301710"></script>
+<script src="anuncios.js?v=202611301710"></script>
+<script src="tabla.js?v=202611301710"></script>
+<script src="historia.js?v=202611301710"></script>
+<script src="credito.js?v=202611301710"></script>
+<script src="portal-listas.js?v=202611301710"></script>
+<script src="referidos.js?v=202611301710"></script>
+<script src="origen.js?v=202611301710"></script>
+<script src="perfil.js?v=202611301710"></script>
+<script src="propio.js?v=202611301710"></script>
+<script src="juego.js?v=202611301710"></script>
+<script src="depositos.js?v=202611301710"></script>
+<script src="canceladas.js?v=202611301710"></script>
+<script src="transfer.js?v=202611301710"></script>
+<script src="inventario.js?v=202611301710"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202611301510";
+const APP_VER = "202611301710";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -290,9 +290,37 @@ function sumaMonto(rows){ return (rows||[]).reduce((t,r)=>t+(+r.m||0),0); }
 function sumaGar(gar, pct){ return (gar||[]).reduce((t,g)=>t+((+g.cobra||0)*(+pct||0)/100),0); }
 function totalGeneralApartar(tm, gar, pas){ return Math.round(((+tm||0)+(+gar||0)+(+pas||0))*100)/100; }
 function r2n(n){ return Math.round((+n||0)*100)/100; }
+/* Comisión especial (pctDir): de un % total (ej. 15), el % de telemarketing entra a la nómina y el resto es ingreso personal (aparte). */
+function repartoPctDir(pctDir, tmPct, esTM){ const pct = Math.max(0, +pctDir||0); const t0 = esTM ? Math.max(0, +tmPct||0) : 0; const tm = Math.min(pct, t0); return {tmPct:tm, restPct:Math.round((pct-tm)*100)/100}; }
+/* Pagos que Dirección ya marcó como recibidos (ok) cuyo «desde» cae en [d0, d1] (fechas inclusive, YYYY-MM-DD).
+   Cada pago se guarda por semana en pagosdist, no por quincena: al ver una quincena hay que sumar las semanas de ese rango. */
+function pagosOkDe(pagos, payer, d0, d1){
+  return r2n(Object.values(pagos||{}).filter(x => x.payer===payer && x.ok && (x.desde||"") >= d0 && (x.desde||"") <= d1).reduce((t,x)=>t+(+x.monto||0),0));
+}
+/* Lo que le queda al socio por pagar a Dirección en el periodo, restando lo ya registrado. */
+function pendienteSocioRes(total, pagado){
+  const tot = r2n(total), pag = r2n(pagado);
+  const pend = r2n(Math.max(0, tot - pag));
+  const favor = r2n(Math.max(0, pag - tot));
+  let tipo;
+  if (tot < 0.005) tipo = "nada";
+  else if (pend < 0.005) tipo = "pagado";
+  else if (pag < 0.005) tipo = "pendiente";
+  else tipo = "parcial";
+  return {tot, pag, pend, favor, tipo, lab: pend > 0.005 ? "Pendiente por pagar" : (tipo==="pagado" ? "Pago registrado" : "")};
+}
 function cuadreNominaRes(ing, eg){ const d = r2n((+ing||0)-(+eg||0)); if (Math.abs(d)<0.005) return {tipo:"cuadra", lab:"Cuadra en este periodo", monto:0, res:0}; if (d>0) return {tipo:"sobra", lab:"Sobra · a favor", monto:d, res:d}; return {tipo:"falta", lab:"Falta por poner Katerine y Andrés", monto:r2n(-d), res:d}; }
-/* Pagos de un periodo (monto único por semana): primero cubren la nómina (telemarketing + comisión de citas de telemarketers + garantizado),
-   lo que sobra cubre la comisión personal por cita pasada, y si aún sobra es saldo a favor. Así un pago viejo que incluía las dos partes no se cuenta dos veces. */
+/* Cuadre que ven solo Katerine y Andrés: comisiones recolectadas (socios + 2%/3% de Dirección) contra comisiones a pagar a las telemarketers + garantizado (aparte). Si falta, se parte a la mitad. */
+function cuadreDirRes(ingD, comK, comA, coms, sueldos){ const rec = r2n((+ingD||0)+(+comK||0)+(+comA||0)); const comPagar = r2n(+coms||0); const gar = r2n(+sueldos||0); const totPagar = r2n(comPagar+gar); const d = r2n(rec-totPagar);
+  if (Math.abs(d)<0.005) return {tipo:"cuadra", lab:"Cuadra", monto:0, rec, comPagar, gar, totPagar, ponK:0, ponA:0};
+  if (d>0) return {tipo:"sobra", lab:"Sobra · a favor", monto:d, rec, comPagar, gar, totPagar, ponK:0, ponA:0};
+  const falta = r2n(-d), ponK = r2n(falta/2); return {tipo:"falta", lab:"Falta por poner Katerine y Andrés", monto:falta, rec, comPagar, gar, totPagar, ponK, ponA:r2n(falta-ponK)}; }
+/* Garantizado en el cuadre de Dirección (por ahora): se paga completo aunque no hayan cumplido la meta de citas.
+   Solo suma quien tiene garantizado asignado (sueldo > 0; vacío usa el plan general; 0 = no tiene). El ajuste manual de la quincena, si lo hay, manda. */
+function baseGarantizado(t, planSueldo){ const raw = t && t.sueldo; const v = (raw ?? "") === "" ? +planSueldo||0 : +raw; return v > 0 ? v : 0; }
+function sueldoCuadreDirDe(base, sdSueldo, aj){ if (!(+base > 0)) return 0; if (aj!==undefined && aj!==null && aj!=="") return +aj||0; return +sdSueldo||0; }
+/* Pagos de un periodo (monto único por semana): primero cubren la nómina (telemarketing + garantizado),
+   lo que sobra cubre la comisión personal por cita (pase o el resto de un pctDir), y si aún sobra es saldo a favor. Así un pago viejo que incluía las dos partes no se cuenta dos veces. */
 function deudasKatResumen(filas){
   let totN=0, totPase=0, pagNom=0, pagPase=0, falta=0, favor=0, pagadoTot=0;
   const det = (filas||[]).map(x => {
@@ -307,6 +335,24 @@ function deudasKatResumen(filas){
     return {nomina, pase, total:r2n(nomina+pase), pagado, pagNom:aNom, pagPase:aPase, falta:fNom, faltaPase:fPase, favor:fav};
   });
   return {totN:r2n(totN), totPase:r2n(totPase), pagNom:r2n(pagNom), pagPase:r2n(pagPase), falta:r2n(falta), favor:r2n(favor), pagadoTot:r2n(pagadoTot), det};
+}
+/* Vista del socio: un % especial (pctDir) se muestra entero como «Comisión de citas», igual que antes. El cuadre de Dirección sí lo parte (telemarketing a la nómina, el resto aparte). */
+function deudasVistaSocio(items){
+  const L = (items||[]).map(x => ({...x, m:+x.m||0, rows:(x.rows||[]).map(r => ({...r}))}));
+  const porId = {};
+  L.forEach(x => { if (x.tipo!=="tm" && x.tipo!=="esp") return; (x.rows||[]).forEach(r => { if (!(r.a && r.a.pctDir)) return; const k = (r.id||"")+"|"+(x.to||""); (porId[k] ||= {a:r.a, id:r.id, to:x.to, pct:0, m:0}); porId[k].pct += +r.pct||0; porId[k].m += +r.m||0; }); });
+  if (!Object.keys(porId).length) return L;
+  L.forEach(x => { if (x.tipo!=="tm" && x.tipo!=="esp") return; x.rows = (x.rows||[]).filter(r => !(r.a && r.a.pctDir)); x.m = r2n((x.rows||[]).reduce((s,r)=>s+(+r.m||0),0)); });
+  const espAdd = {};
+  Object.values(porId).forEach(rec => { const e = (espAdd[rec.to] ||= {to:rec.to, tipo:"esp", m:0, rows:[]}); e.m = r2n(e.m + rec.m); e.rows.push({a:rec.a, id:rec.id, pct:r2n(rec.pct), m:r2n(rec.m)}); });
+  const out = [], seen = {};
+  L.forEach(x => {
+    if (x.tipo==="esp"){ if (espAdd[x.to]){ out.push(espAdd[x.to]); seen[x.to]=1; } else if ((x.rows&&x.rows.length) || x.m) out.push(x); return; }
+    if (x.tipo==="tm" && !(x.rows&&x.rows.length) && !x.m) return;
+    out.push(x);
+  });
+  Object.keys(espAdd).forEach(to => { if (!seen[to]) out.push(espAdd[to]); });
+  return out;
 }
 /* ===== /PERIODO ===== */
 function range(p){ const [a,b] = periodBounds(p, today()); return [laToMs(a,"00:00"), laToMs(b,"00:00")]; }
@@ -1107,7 +1153,7 @@ function costoTMd(a){ const c = com(); const t = S.members[a.teleId] || {}; cons
   return {pct, lider, total:pct+lider, txt: lider ? `${pct}% ${t.name||"telemarketer"} + ${lider}% líder` : `${pct}% ${t.name||"telemarketer"}${t.lider?" (líder)":""}`}; }
 function costoTM(a){ return costoTMd(a).total; }
 function aportes(r){ const c = com(); const out = {};
-  Object.values(S.appts).forEach(a => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(a.when||0, r) || origenDe(a)!=="tm" || a.pctDir) return;
+  Object.values(S.appts).forEach(a => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(a.when||0, r) || origenDe(a)!=="tm") return;
     const t = S.members[a.teleId]; if (t && t.upline) return; /* telemarketers propias de un distribuidor: no es el programa */
     const p = pagaVenta(a); if (!p) return; const pm = S.members[p] || {};
     if (planPase(p)){ const da = quienDio(a); if (da && da !== p && da !== a.socioId && da === ownerUid()) return; } /* plan especial: la cita que le dieron se cobra solo con su % de cita pasada */ const otroDir = pm.role==="admin" && p!==ownerUid(); const d = pm.role==="admin" ? costoTMd(a) : null; const pct = d ? d.total : aporteDe(p); /* Dirección: % real de la telemarketer + 1% de la líder (Carly en sus propias citas: solo su %) */
@@ -1140,8 +1186,10 @@ function pagarCard(payer, p){ const o = aportes(range(p))[payer]; const monto = 
     ${!tel && !pg.venmo && !pg.cashapp ? `<p class="note">Katerine todavía no puso sus datos de pago.</p>` : ""}
 </div>`; }
 const telFmt2 = d => d.length===10 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d;
-function aporteCard(payer, p){ const own = p==null || p===""; if (own) p = pagPer("atp"); const o = aportes(range(p))[payer]; const pm = S.members[payer]||{}; const dist = pm.tipo===DIST;
-  const H = aportes(range("hoy"))[payer], W = aportes(range("semana"))[payer];
+/* En el panel del socio no se listan las ventas con % especial (pctDir): esas ya salen enteras como «Comisión de citas» en su reporte. El cuadre de Dirección sí cuenta el % de telemarketing. */
+function aportesSinEspecial(o){ if (!o) return o; const rows = (o.rows||[]).filter(x => !x.a?.pctDir); if (rows.length===(o.rows||[]).length) return o; return {payer:o.payer, rows, ventas:rows.length, vol:rows.reduce((s,x)=>s+(+x.a.amount||0),0), monto:rows.reduce((s,x)=>s+(+x.m||0),0)}; }
+function aporteCard(payer, p){ const own = p==null || p===""; if (own) p = pagPer("atp"); const o = aportesSinEspecial(aportes(range(p))[payer]); const pm = S.members[payer]||{}; const dist = pm.tipo===DIST;
+  const H = aportesSinEspecial(aportes(range("hoy"))[payer]), W = aportesSinEspecial(aportes(range("semana"))[payer]);
   return `<div class="card"><h2>Comisión telemarketing ${own?pagChips("atp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2>
     <p class="note" style="margin-top:-6px">${dist?`Aportas el <b>${aporteDe(payer)}%</b> de las ventas aprobadas que salen de citas de telemarketing (tuyas y de tu grupo).`:`Pagas lo de cada telemarketer + ${com().liderPct}% de la líder (normalmente 3%) de las ventas aprobadas que salen de citas de telemarketing.`}</p>
     <div class="tiles"><div class="tile"><b>${money(H?.monto||0)}</b><span>Hoy</span></div><div class="tile"><b>${money(W?.monto||0)}</b><span>Esta semana</span></div><div class="tile"><b>${dist ? aporteDe(payer)+"%" : (o ? pctTxt(o) : (com().pct+com().liderPct)+"%")}</b><span>Porcentaje que pagas</span><small>${dist?"fijo, de cada venta de telemarketing":"telemarketer + líder"}</small></div><div class="tile acc"><b>${money(o?.monto||0)}</b><span>${PLABEL[p]}</span><small>${o?.ventas||0} venta(s) · ${money(o?.vol||0)}</small></div></div>
@@ -1218,10 +1266,13 @@ function deudasSemana(rg){ const out = {}; const D = p => (out[p] ||= {payer:p, 
   Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(aprobAt(a), rg)) return; const amt = +a.amount||0; const sm = S.members[a.socioId] || {};
     const paga = pagaVenta(a); if (!paga) return; const pm = S.members[paga] || {}; 
     const da = quienDio(a);
-    /* Comisión especial que puso Dirección en esta venta (ej. cita con una emprendedora nueva: 15% en total). Reemplaza el telemarketing y la cita pasada */
-    if (a.pctDir && paga!==ownerUid()){ const pct = +a.pctDir; add(paga, ownerUid(), "esp", a, id, pct, amt*pct/100); return; }
-    /* programa de telemarketing (solo distribuidores; Dirección paga directo a sus telemarketers) */
     const t = S.members[a.teleId]; const esTM = origenDe(a)==="tm" && !(t && t.upline);
+    /* Comisión especial (pctDir): Dirección pone un % total (ej. 15% con una emprendedora nueva). Reemplaza el telemarketing y la cita pasada.
+       De ese total, el % de telemarketing entra a la nómina; el resto es ingreso personal (aparte) y no entra al cuadre. */
+    if (a.pctDir && paga!==ownerUid()){ const pct = +a.pctDir; let tmPct = 0;
+      if (esTM && !(planPase(paga) && da && da!==paga && da!==a.socioId && da===ownerUid())){ const ppT = planPase(paga), pasadaOtro = ppT && da && da!==paga && da!==a.socioId && da!==ownerUid(); tmPct = pm.role==="admin" ? costoTM(a) : (pasadaOtro ? +(ppT.tmOtro ?? 5) : aporteDe(paga)); }
+      const rp = repartoPctDir(pct, tmPct, esTM); if (rp.tmPct) add(paga, ownerUid(), "tm", a, id, rp.tmPct, amt*rp.tmPct/100); if (rp.restPct) add(paga, ownerUid(), "esp", a, id, rp.restPct, amt*rp.restPct/100); return; }
+    /* programa de telemarketing (solo distribuidores; Dirección paga directo a sus telemarketers) */
     if (esTM && paga!==ownerUid() && !(planPase(paga) && da && da!==paga && da!==a.socioId && da===ownerUid())){ const ppT = planPase(paga), pasadaOtro = ppT && da && da!==paga && da!==a.socioId && da!==ownerUid(); const pct = pm.role==="admin" ? costoTM(a) : (pasadaOtro ? +(ppT.tmOtro ?? 5) : aporteDe(paga)); add(paga, ownerUid(), "tm", a, id, pct, amt*pct/100); } /* plan especial: cita que le pasa Andrés u otro distribuidor = acuerdo de ellos (10%) + 5% de telemarketing */
     /* cita pasada */
     if (da && da!==a.socioId && da!==paga && !sinPaseDir(a, da, paga)){ const pp = planPase(paga), dm = S.members[da] || {}; const pct = pp ? (da===ownerUid() ? +pp.dir : +pp.dist) : PASE_PCT(); const m = amt*pct/100;
@@ -1292,13 +1343,17 @@ function pctTmTxt(a){ const d = costoTMd(a); return d.lider ? `${d.pct}% ${esc(f
 function detGar(x){ return `<details style="margin-top:6px"><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.pct}% del garantizado de ${x.gar.length} telemarketer(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Sueldo al mes</th><th class="n">Días</th><th class="n">Citas / semanas cumplidas</th><th class="n">Garantizado</th><th class="n">${x.pct}%</th></tr></thead><tbody>${x.gar.map(g => `<tr><td><b>${esc(g.t.name||"")}</b></td><td class="n">${money(g.base)}</td><td class="n">${g.dias}</td><td class="n">${g.sem>1 ? `${g.semOk}/${g.sem} sem.` : `${g.citas>=g.req ? "✅" : g.cerrado ? "❌" : "⏳"} ${g.citas}/${g.req}`}</td><td class="n">${g.cobra ? money(g.cobra) : `<span class="note">no cumplió</span>`}</td><td class="n">${money(g.cobra*x.pct/100)}</td></tr>`).join("")}${x.gar.length?`<tr class="tot-pag"><td colspan="5">Total a pagar</td><td class="n">${money(sumaGar(x.gar, x.pct))}</td></tr>`:""}</tbody></table></div><p class="note">El sueldo de cada telemarketer se reparte por día laboral (lunes a sábado). Una semana se cobra si la telemarketer hizo sus ${metaSem()} citas; si la semana cerró sin cumplir, no se cobra. ⏳ = semana en curso.</p></details>`; }
 /* Distribuidor: su reporte de la semana, separado por persona */
 function reporteSemanaCard(){ const p = pagPer("semp"); const rg = range(p); const d = deudasSemana(rg)[S.uid]; const K = ownerUid(); const sem = String(p).startsWith("w:");
-  const items = d ? Object.values(d.a) : []; const aK = items.filter(x => x.to===K), otros = items.filter(x => x.to!==K && x.tipo!=="emp"), emps = items.filter(x => x.tipo==="emp");
-  const totK = aK.reduce((t,x)=>t+x.m,0); const k = pagoKey(S.uid, p), pd = (S.pagosDist||{})[k];
+  const items = d ? deudasVistaSocio(Object.values(d.a)) : []; const aK = items.filter(x => x.to===K), otros = items.filter(x => x.to!==K && x.tipo!=="emp"), emps = items.filter(x => x.tipo==="emp");
+  const totK = aK.reduce((t,x)=>t+x.m,0); const st = pendienteSocioRes(totK, pagosOkDe(S.pagosDist, S.uid, laDate(rg[0]), laDate(rg[1]-1)));
   aK.forEach(x => x.titulo = `<b>${esc(memberName(K))}</b> · ${TIPO_DEU[x.tipo]}`); otros.forEach(x => x.titulo = `<b>${esc(memberName(x.to))}</b> · ${TIPO_DEU[x.tipo]}`); emps.forEach(x => x.titulo = `<b>${esc(memberName(x.to))}</b> · tu emprendedor`);
   const pg = {...(S.config.pago || {}), ...(S.config.pagoFix===1 ? {} : PAGO_KAT)}; const tel = String(pg.zelle||"").replace(/\D/g,"").slice(-10);
+  const katN = esc(firstName2(memberName(K))); const tileMonto = st.pend > 0.005 ? st.pend : st.tot;
+  const tileLab = st.pend > 0.005 ? `Pendiente por pagar a ${katN}` : `Total a enviar a ${katN}`;
+  const tileSmall = st.pag > 0.005 ? `De ${money(st.tot)} en este periodo · ya quedó registrado ${money(st.pag)}${st.favor>0.005?` · saldo a favor ${money(st.favor)}`:""}` : `telemarketing${aK.some(x=>x.tipo==="gar")?" + garantizado":""} + citas que te pasó`;
+  const banner = !st.tot ? "" : st.pend < 0.005 ? `<div class="banner good">✅ ${katN} registró tu pago de ${money(st.pag)}.</div>` : `<div class="banner warn">⏳ Pendiente por pagar <b>${money(st.pend)}</b>${tel ? ` · Zelle <b>${telFmt2(tel)}</b>${pg.nombre?" · "+esc(pg.nombre):""} <button class="btn small" data-copy="${tel}">📋 Copiar número</button> <button class="btn small ghost" data-copy="${st.pend}">📋 Copiar monto</button>` : ""}</div>`;
   return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>🧾 Reporte de pagos ${semChips2(p, "semp")}${pagChips("semp")}</h2><p class="note" style="margin-top:-6px"><b>${sem ? semTxt2(p) : p==="todo" ? "Desde el inicio" : rangoTxt(p)}</b>. Cuentan las ventas <b>aprobadas</b> en ese periodo.</p>
-    <div class="tiles"><div class="tile acc"><b>${money(totK)}</b><span>Total a enviar a ${esc(firstName2(memberName(K)))}</span><small>telemarketing${aK.some(x=>x.tipo==="gar")?" + garantizado":""} + citas que te pasó</small></div></div>
-    ${totK ? (pd && pd.ok ? `<div class="banner good">✅ ${esc(firstName2(memberName(K)))} registró tu pago de ${money(pd.monto)}.</div>` : `<div class="banner warn">⏳ Pendiente de pago${tel ? ` · Zelle <b>${telFmt2(tel)}</b>${pg.nombre?" · "+esc(pg.nombre):""} <button class="btn small" data-copy="${tel}">📋 Copiar número</button> <button class="btn small ghost" data-copy="${Math.round(totK*100)/100}">📋 Copiar monto</button>` : ""}</div>`) : ""}
+    <div class="tiles"><div class="tile acc"><b>${money(tileMonto)}</b><span>${tileLab}</span><small>${tileSmall}</small></div></div>
+    ${banner}
     ${aK.length ? aK.map(detDeuda).join("") : `<p class="note">No le debes nada a ${esc(firstName2(memberName(K)))} esta semana.</p>`}
     ${otros.length ? `<div class="eyebrow" style="margin-top:12px">A otros distribuidores (se lo pagas directo)</div>${otros.map(detDeuda).join("")}` : ""}
     ${emps.length ? `<div class="eyebrow" style="margin-top:12px">A tus emprendedores</div>${emps.map(detDeuda).join("")}` : ""}</div>`; }
@@ -1306,25 +1361,25 @@ function reporteSemanaCard(){ const p = pagPer("semp"); const rg = range(p); con
 const KPER = PAG_P;
 function deudasKatCard(){ const p = pagPer("kdp"); const sem = String(p).startsWith("w:"); const rg = range(p); const all = deudasSemana(rg); const K = ownerUid(); const yo = S.uid===K; const d0 = laDate(rg[0]), d1 = laDate(rg[1]-1);
   const pagado = payer => Object.values(S.pagosDist||{}).filter(x => x.payer===payer && x.ok && (x.desde||"") >= d0 && (x.desde||"") <= d1).reduce((t,x)=>t+(+x.monto||0),0);
-  const rows0 = Object.values(all).map(d => { const it = Object.values(d.a).filter(x => x.to===K); return {payer:d.payer, tm:it.filter(x=>x.tipo==="tm"||x.tipo==="esp").reduce((t,x)=>t+x.m,0), pase:it.filter(x=>x.tipo==="pase").reduce((t,x)=>t+x.m,0), gar:it.filter(x=>x.tipo==="gar").reduce((t,x)=>t+x.m,0), it}; }).filter(x => x.payer!==K && (x.tm || x.gar || x.pase)).sort((a,b) => (b.tm+b.gar)-(a.tm+a.gar) || b.pase-a.pase);
+  const rows0 = Object.values(all).map(d => { const it = Object.values(d.a).filter(x => x.to===K); return {payer:d.payer, tm:it.filter(x=>x.tipo==="tm").reduce((t,x)=>t+x.m,0), pase:it.filter(x=>x.tipo==="pase"||x.tipo==="esp").reduce((t,x)=>t+x.m,0), gar:it.filter(x=>x.tipo==="gar").reduce((t,x)=>t+x.m,0), it}; }).filter(x => x.payer!==K && (x.tm || x.gar || x.pase)).sort((a,b) => (b.tm+b.gar)-(a.tm+a.gar) || b.pase-a.pase);
   const R = deudasKatResumen(rows0.map(x => ({nomina:x.tm+x.gar, pase:x.pase, pagado:pagado(x.payer)})));
   const chips = semChips2(p, "kdp") + pagChips("kdp");
   const nomRows = rows0.filter(x => x.tm || x.gar);
   const paseRows = rows0.filter(x => x.pase);
   const paraTiLab = yo ? "Para ti · aparte" : "Para "+esc(firstName2(memberName(K)))+" · aparte";
   const citaLab = yo ? "Tu comisión por cita · aparte" : "Comisión por cita de "+esc(firstName2(memberName(K)))+" · aparte";
-  return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>🧾 ${yo ? "Lo que te deben" : "Lo que le deben a "+esc(firstName2(memberName(K)))} ${chips}</h2><p class="note" style="margin-top:-6px">${p==="todo" ? "Desde el inicio" : sem ? "<b>"+semTxt2(p)+"</b>" : rangoTxt(p)}. El cuadre (total generado, lo pagado y lo que falta) es solo lo de la <b>nómina</b>: lo que cada distribuidor paga de telemarketing y de comisión de citas de las telemarketers${yo?"":" a "+esc(firstName2(memberName(K)))}, que ${yo?"juntas":"juntan"} con Andrés. La comisión por haber dado una cita es ingreso personal y va <b>aparte</b>: no entra a este cuadre. Lo que se pagan entre ellos no sale aquí.${sem ? "" : " Los pagos se marcan por semana (toca una de las fechas de arriba). Un pago ya registrado se aplica primero a la nómina y, si sobra, a la comisión por cita."}</p>
+  return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>🧾 ${yo ? "Lo que te deben" : "Lo que le deben a "+esc(firstName2(memberName(K)))} ${chips}</h2><p class="note" style="margin-top:-6px">${p==="todo" ? "Desde el inicio" : sem ? "<b>"+semTxt2(p)+"</b>" : rangoTxt(p)}. El cuadre (total generado, lo pagado y lo que falta) es solo lo de la <b>nómina</b>: lo que cada distribuidor paga de telemarketing${yo?"":" a "+esc(firstName2(memberName(K)))}, que ${yo?"juntas":"juntan"} con Andrés. Si en una venta pusiste un % especial (por ejemplo 15%), solo entra a la nómina el % de telemarketing; el resto es ingreso personal y va <b>aparte</b>, igual que la comisión por haber dado una cita. Eso no entra a este cuadre. Lo que se pagan entre ellos no sale aquí.${sem ? "" : " Los pagos se marcan por semana (toca una de las fechas de arriba). Un pago ya registrado se aplica primero a la nómina y, si sobra, a la comisión por cita."}</p>
     <div class="tiles"><div class="tile"><b>${money(R.totN)}</b><span>Total generado</span><small>para la nómina</small></div><div class="tile"><b>${money(R.pagNom)}</b><span>${yo?"Ya te pagaron":"Ya le pagaron"}</span><small>aplicado a la nómina</small></div><div class="tile acc"><b>${money(R.falta)}</b><span>Falta por pagar</span><small>suma de lo que falta cada uno, de la nómina</small></div>${R.favor>0.005?`<div class="tile"><b>${money(R.favor)}</b><span>Saldo a favor</span><small>de más, no reduce lo que otros deben</small></div>`:""}</div>
     ${nomRows.length ? nomRows.map((x,i) => { const k = pagoKey(x.payer, p), pd = (S.pagosDist||{})[k], d = R.det[rows0.indexOf(x)];
-      x.it.forEach(i => i.titulo = i.tipo==="pase" ? citaLab : i.tipo==="gar" ? "Su parte del garantizado" : TIPO_DEU[i.tipo]);
-      const itNom = x.it.filter(i => i.tipo!=="pase"), itPase = x.it.filter(i => i.tipo==="pase");
+      x.it.forEach(i => i.titulo = i.tipo==="pase" || i.tipo==="esp" ? (i.tipo==="esp" ? (yo ? "Resto de la comisión de cita · aparte" : "Resto de la comisión de cita de "+esc(firstName2(memberName(K)))+" · aparte") : citaLab) : i.tipo==="gar" ? "Su parte del garantizado" : TIPO_DEU[i.tipo]);
+      const itNom = x.it.filter(i => i.tipo!=="pase" && i.tipo!=="esp"), itPase = x.it.filter(i => i.tipo==="pase" || i.tipo==="esp");
       return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px"><div class="row" style="justify-content:space-between;background:var(--accent);color:#fff;border-radius:10px;padding:10px 12px;margin:-4px -4px 8px"><b style="font-size:19px;display:flex;align-items:center;gap:8px">${av(x.payer,30)}${esc(memberName(x.payer))}</b><b style="font-size:19px">${money(d.total)}</b></div>
         <div style="display:grid;gap:4px;margin:8px 0 6px"><div class="row" style="justify-content:space-between;gap:8px"><span><b>Para la nómina</b><div class="note">telemarketing${x.gar?" + garantizado":""} · entra al cuadre</div></span><b>${money(d.nomina)}</b></div>${d.pase?`<div class="row" style="justify-content:space-between;gap:8px;background:var(--accent-soft);border-radius:10px;padding:8px 10px"><span><b>${paraTiLab}</b><div class="note">comisión por cita · no entra al cuadre</div></span><b>${money(d.pase)}</b></div>`:""}</div>
         ${sem ? (pd && pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : (semInfo(p) && !semInfo(p).curso && today() > semInfo(p).paga ? `<span class="tag tg-bad">⛔ vencido (límite ${diaPagoTxt(semInfo(p).paga)})</span> ` : "") + `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${d.nomina}" data-pm-p="${p}">✅ Marcar pagado (nómina ${money(d.nomina)})</button> ${waCobro(x.payer, d.nomina, p, itNom)}`) : `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag tg-good">nómina pagada ${money(d.pagNom)}</span>${d.falta>0.005?`<span class="tag tg-bad">falta ${money(d.falta)}</span>`:`<span class="tag tg-good">✅ nómina al día</span>`}${d.favor>0.005?`<span class="tag tg-good">saldo a favor ${money(d.favor)}</span>`:""}</div>`}
         ${itNom.map(detDeuda).join("")}${itPase.map(z => detDeuda(z)).join("")}</div>`; }).join("") : `<div class="empty">Nadie te debe de la nómina en este periodo.</div>`}</div>
-    ${R.totPase>0.005?`<div class="card"><h2>💜 ${paraTiLab}<span class="note">comisión por cita</span></h2><p class="note" style="margin-top:-6px">El 5% (o el de su plan) por haber dado una cita. Es ingreso personal, no entra al cuadre de la nómina (sueldo y comisiones de las telemarketers, que cubren los distribuidores y, si falta, Katerine y Andrés).</p>
+    ${R.totPase>0.005?`<div class="card"><h2>💜 ${paraTiLab}<span class="note">comisión por cita</span></h2><p class="note" style="margin-top:-6px">El 5% (o el de su plan) por haber dado una cita, y el resto de un % especial (por ejemplo, de un 15%, el 10% que no es telemarketing). Es ingreso personal, no entra al cuadre de la nómina (sueldo y comisiones de las telemarketers, que cubren los distribuidores y, si falta, Katerine y Andrés).</p>
       <div class="tiles"><div class="tile acc"><b>${money(R.totPase)}</b><span>Tu comisión por cita</span><small>no entra al cuadre</small></div>${R.pagPase>0.005?`<div class="tile"><b>${money(R.pagPase)}</b><span>Ya cubierto</span><small>del pago, después de la nómina</small></div>`:""}${r2n(R.totPase-R.pagPase)>0.005?`<div class="tile"><b>${money(R.totPase-R.pagPase)}</b><span>Pendiente para ti</span><small>aparte de la falta de la nómina</small></div>`:""}</div>
-      ${paseRows.map(x => { const d = R.det[rows0.indexOf(x)]; const itPase = x.it.filter(i => i.tipo==="pase"); itPase.forEach(i => i.titulo = citaLab); return `<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>${esc(memberName(x.payer))}</b><b>${money(d.pase)}</b></div>${d.pagPase>0.005||d.faltaPase>0.005?`<div class="note">${d.pagPase>0.005?`cubierto ${money(d.pagPase)}`:""}${d.pagPase&&d.faltaPase?" · ":""}${d.faltaPase>0.005?`pendiente ${money(d.faltaPase)}`:""}</div>`:""}${itPase.map(detDeuda).join("")}</div>`; }).join("")}</div>`:""}`; }
+      ${paseRows.map(x => { const d = R.det[rows0.indexOf(x)]; const itPase = x.it.filter(i => i.tipo==="pase" || i.tipo==="esp"); itPase.forEach(i => i.titulo = i.tipo==="esp" ? (yo ? "Resto de la comisión de cita · aparte" : "Resto de la comisión de cita de "+esc(firstName2(memberName(K)))+" · aparte") : citaLab); return `<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>${esc(memberName(x.payer))}</b><b>${money(d.pase)}</b></div>${d.pagPase>0.005||d.faltaPase>0.005?`<div class="note">${d.pagPase>0.005?`cubierto ${money(d.pagPase)}`:""}${d.pagPase&&d.faltaPase?" · ":""}${d.faltaPase>0.005?`pendiente ${money(d.faltaPase)}`:""}</div>`:""}${itPase.map(detDeuda).join("")}</div>`; }).join("")}</div>`:""}`; }
 /* Mensaje de WhatsApp para recordarle el pago a un distribuidor (lo manda Katerine o su asistente) */
 function waCobro(payer, monto, p, items){ const m = S.members[payer] || {}; const tel = String(m.phone||"").replace(/\D/g,""); const x = semInfo(p); const K = ownerUid();
   const pg = {...(S.config.pago || {}), ...(S.config.pagoFix===1 ? {} : PAGO_KAT)}; const z = String(pg.zelle||"").replace(/\D/g,"").slice(-10);
@@ -1387,8 +1442,8 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
 /* ===== Nómina: botón que abre un documento con el pago de cada telemarketer (por telemarketer o por socio) + cuánto pone Katerine ===== */
 const NOM_P = PAG_P;
 /* Lo que entra a Katerine por citas de telemarketing: el % del programa, la comisión especial, y las citas de telemarketing que le pasó con plan propio (ej. Jhojanna) */
-/* Solo lo de la nómina que ponen entre Katerine y Andrés: programa de telemarketing y comisión especial de citas (pctDir). La comisión personal por haber dado una cita (tipo pase) no entra. */
-const tmAKat = x => x.tipo==="tm" ? x.m : x.tipo==="esp" ? (x.rows||[]).filter(r => origenDe(r.a)==="tm").reduce((t,r)=>t+r.m,0) : 0;
+/* Solo lo de la nómina que ponen entre Katerine y Andrés: el programa de telemarketing (tipo tm). El resto de un % especial (tipo esp) y la comisión personal por haber dado una cita (tipo pase) no entran. */
+const tmAKat = x => x.tipo==="tm" ? x.m : 0;
 /* Jhojanna (Nueva York) va aparte: lo que paga es de Katerine y no entra al cuadre con Andrés (solo California) */
 function cuadreDatos(rg){ const K = ownerUid(), NY = NYC_DIST(); const ing = {}; let ny = 0; Object.values(deudasSemana(rg)).forEach(d => Object.values(d.a).forEach(x => { if (x.to!==K) return; const m = tmAKat(x); if (!m) return; if (NY && d.payer===NY){ ny += m; return; } const o = (ing[d.payer] ||= {tm:0, gar:0}); o.tm += m; }));
   const nom = commissions(rg, ""); const totIng = Object.values(ing).reduce((t,o)=>t+o.tm+o.gar,0), sueldos = nom.reduce((t,x)=>t+x.sueldo,0), coms = nom.reduce((t,x)=>t+x.comision,0);
@@ -1398,6 +1453,10 @@ function cuadreDatos(rg){ const K = ownerUid(), NY = NYC_DIST(); const ing = {};
    - cada directora paga la comisión de las ventas de su grupo (ella + sus emprendedores)
    - lo que pagan los demás distribuidores cubre la comisión de sus ventas; lo que sobra va al garantizado
    - la diferencia del garantizado se divide mitad y mitad entre Katerine y Andrés */
+function garantizadoDirDatos(rg){ const c = planTeleDe(""); const kq = laDate(rg[0])+"_"+laDate(rg[1]-1);
+  const teles = [...byRole("tele"), ...byRole("baja").filter(t => t.prevRole==="tele" && (t.leftAt||0) >= rg[0] && t.sinNomina===false)].filter(t => !t.upline && !t.sinNomina);
+  const rows = teles.map(t => { const base = baseGarantizado(t, c.sueldo); const aj = (t.sueldoAj||{})[kq]; const sd = base ? sueldoDe(t, rg, base) : {sueldo:0}; const monto = sueldoCuadreDirDe(base, sd.sueldo, aj); return {t, base, tiene:base>0, monto, ajustado: !!(base && aj!==undefined && aj!==null && aj!=="")}; });
+  return {rows, total: r2n(rows.reduce((s,x)=>s+x.monto,0))}; }
 function repartoDatos(rg){ const c = cuadreDatos(rg); const K = ownerUid(); const A = byRole("admin").map(m => m.id).find(id => id!==K) || "";
   const nomIds = new Set(c.nom.map(x => x.t.id)); const com = {K:0, A:0, D:0};
   Object.values(S.appts).forEach(a => { if (!nomIds.has(a.teleId) || !a.sale || a.saleStatus!=="aprobada" || a.tipoVisita==="servicio" || !enCorte(a, rg)) return;
@@ -1406,21 +1465,27 @@ function repartoDatos(rg){ const c = cuadreDatos(rg); const K = ownerUid(); cons
   com.D = Math.max(0, c.coms - com.K - com.A);
   const ingD = Object.entries(c.ing).filter(([id]) => S.members[id]?.role!=="admin").reduce((t,[,o]) => t+o.tm, 0);
   const sobraD = ingD - com.D; const gar = Math.max(0, c.sueldos - Math.max(0, sobraD)); const mitad = gar/2;
-  return {c, A, com, ingD, sobraD, gar, mitad, ponK: com.K + mitad, ponA: com.A + mitad, sobraTotal: Math.max(0, sobraD - c.sueldos)}; }
-function repartoHtml(r){ const L = (t, v, cls) => `<tr${cls?` class="${cls}"`:""}><td>${t}</td><td class="n">${v}</td></tr>`; const res = r.ingD - r.com.D - r.c.sueldos;
+  const garDir = garantizadoDirDatos(rg);
+  const dir = cuadreDirRes(ingD, com.K, com.A, c.coms, garDir.total);
+  return {c, A, com, ingD, sobraD, gar, mitad, ponK: com.K + mitad, ponA: com.A + mitad, sobraTotal: Math.max(0, sobraD - c.sueldos), dir, garDir}; }
+function repartoHtml(r){ const L = (t, v, cls) => `<tr${cls?` class="${cls}"`:""}><td>${t}</td><td class="n">${v}</td></tr>`; const D = r.dir || cuadreDirRes(r.ingD, r.com.K, r.com.A, r.c.coms, r.c.sueldos); const nomA = esc(firstName(memberName(r.A)||"Andrés"));
   return `<table>
-    ${L("💵 Recibido de los distribuidores", money(r.ingD))}
-    ${L("➖ Comisiones de las telemarketers por sus ventas", "− "+money(r.com.D))}
-    ${L("➖ Garantizado (sueldos) de la quincena", "− "+money(r.c.sueldos))}
-    ${L(res >= 0 ? "✅ A favor de Dirección" : "⚠️ Falta: lo ponen los directores (mitad y mitad)", `<b>${res<0?"− ":""}${money(Math.abs(res))}</b>`, "tot")}
-    ${res < 0 ? L("Cada director pone", money(Math.abs(res)/2)) : ""}
-    ${r.c.ny ? L("🗽 Aparte: lo que paga Jhojanna (Nueva York) es tuyo, no entra en este cuadre. Las comisiones de sus ventas las pagas tú", money(r.c.ny)) : ""}
+    ${L("Comisiones recibidas de los socios (5% de plataforma)", money(r.ingD))}
+    ${L("Comisión de Katerine (2% o 3% de sus ventas y las de su grupo)", money(r.com.K))}
+    ${L("Comisión de "+nomA+" (2% o 3% de sus ventas y las de su grupo)", money(r.com.A))}
+    ${L("Total de comisiones recolectadas", `<b>${money(D.rec)}</b>`)}
+    ${L("A pagar a las telemarketers en comisiones (2% o 3%, no el 5%)", money(D.comPagar))}
+    ${L("Garantizado de las telemarketers (aparte, después de las comisiones)", money(D.gar))}
+    ${L("Total a pagar (comisiones + garantizado)", `<b>${money(D.totPagar)}</b>`)}
+    ${L("Recolectado", money(D.rec))}
+    ${D.tipo==="falta" ? L("Falta. La ponen Katerine y "+nomA, `<b>${money(D.monto)}</b>`, "tot") + L("Katerine pone", money(D.ponK)) + L(nomA+" pone", money(D.ponA)) : D.tipo==="sobra" ? L("Sobra · a favor", `<b>${money(D.monto)}</b>`, "tot") : L("Cuadra", "<b>"+money(0)+"</b>", "tot")}
+    ${r.c.ny ? L("Aparte: lo que paga Jhojanna (Nueva York) es de Katerine y no entra en este cuadre", money(r.c.ny)) : ""}
   </table>
-  <p class="note" style="margin-top:6px">Aparte, cada director paga la comisión de las telemarketers por sus propias ventas (y las de sus emprendedores): Katerine ${money(r.com.K)} · ${esc(firstName(memberName(r.A)||"Andrés"))} ${money(r.com.A)}.</p>`; }
+  <p class="note" style="margin-top:6px">El 5% de los socios es de la plataforma. A la telemarketer se le paga su comisión y su sueldo, no ese 5%. Por ahora el garantizado se paga completo aunque no hayan cumplido la meta de citas, y solo suma quien lo tiene asignado en el sistema. Se cubre primero con lo que sobra de lo que pagan los socios. Si falta, lo ponen Katerine y ${nomA}, a partes iguales. No entra ningún ingreso personal (comisión por cita u otro extra).</p>`; }
 function nominaCard(){ if (role()!=="admin" && !esAsist() && !esLiderTM()) return ""; const p = pagPer("nomp"); const rg = range(p); const c = cuadreDatos(rg);
   return `<div class="card"><h2>🧾 Nómina ${pagChips("nomp")}</h2>
     <p class="note" style="margin-top:-6px">${rangoTxt(p)}. Abre el documento con el pago de cada telemarketer: cada cliente, quién vendió, la venta, la comisión, el sueldo y el total.${esLiderTM() ? " Revísalo y confírmale a la asistente si está correcto." : ""}</p>
-    <div class="tiles"><div class="tile"><b>${money(c.totNom)}</b><span>Total de la nómina</span><small>${money(c.sueldos)} sueldos · ${money(c.coms)} comisiones</small></div>${esLiderTM() ? "" : `<div class="tile"><b>${money(c.totIng)}</b><span>Entran de comisiones</span><small>distribuidores y directores</small></div>`}${role()==="admin" ? `${(() => { const r = repartoDatos(rg), res = r.ingD - r.com.D - r.c.sueldos; return `<div class="tile ${res<0?"warn":"acc"}"><b>${money(Math.abs(res))}</b><span>${res<0 ? "Falta (lo ponen los directores)" : "A favor de Dirección"}</span></div>`; })()}` : ""}</div>
+    <div class="tiles"><div class="tile"><b>${money(c.totNom)}</b><span>Total de la nómina</span><small>${money(c.sueldos)} sueldos · ${money(c.coms)} comisiones</small></div>${esLiderTM() ? "" : `<div class="tile"><b>${money(c.totIng)}</b><span>Entran de comisiones</span><small>distribuidores y directores</small></div>`}${role()==="admin" ? `${(() => { const r = repartoDatos(rg), D = r.dir; return `<div class="tile ${D.tipo==="falta"?"warn":"acc"}"><b>${money(D.monto)}</b><span>${D.tipo==="falta" ? "Falta · Katerine y Andrés" : D.tipo==="sobra" ? "Sobra · a favor" : "Cuadra"}</span></div>`; })()}` : ""}</div>
     ${role()==="admin" ? (() => { const r = repartoDatos(rg); return `<details style="margin-top:8px" open><summary style="cursor:pointer"><b>⚖️ Cuadre de la quincena</b></summary><div class="tbl-wrap">${repartoHtml(r)}</div></details>`; })() : ""}
     ${role()==="admin" ? (() => { const dentro = c.nom.map(x => x.t), fuera = [...byRole("tele").filter(t => t.sinNomina), ...byRole("baja").filter(t => t.prevRole==="tele" && t.sinNomina!==false && (t.leftAt||0) >= Date.now()-60*864e5)].filter(t => !t.upline);
       return `<details style="margin-top:8px"><summary style="cursor:pointer">👥 Quién entra en la nómina (${dentro.length})</summary><div class="list" style="margin-top:6px">${dentro.map(t => `<div class="item" style="cursor:default"><span>${esc(t.name)}${t.role==="baja"?' <span class="note">(ya no está)</span>':""}</span><button class="btn small ghost" data-sinnom="${t.id}|1">✕ Quitar de la nómina</button></div>`).join("")}${fuera.map(t => `<div class="item" style="cursor:default;opacity:.6"><span>${esc(t.name)} <span class="note">fuera de la nómina</span></span><button class="btn small ghost" data-sinnom="${t.id}|0">↩️ Volver a poner</button></div>`).join("")}</div><p class="note">Quitar de la nómina no borra a la persona ni sus citas; solo deja de salir aquí (sueldo y comisión).</p></details>`; })() : ""}
@@ -1452,18 +1517,18 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
 document.addEventListener("click", async e => { const q = e.target.closest && e.target.closest("[data-sinnom]"); if (q){ const [id, v] = q.dataset.sinnom.split("|"); try { await S.db.doc("members/"+id).update({sinNomina: v==="1"}); if (S.members[id]) S.members[id].sinNomina = v==="1"; toast(v==="1" ? "Quitada de la nómina" : "Vuelve a estar en la nómina"); render(); } catch(err){ writeErr(err); } } });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nomdoc]"); if (b){ const [p, m] = b.dataset.nomdoc.split("|"); nominaDoc(p, m); }
   const c = e.target.closest && e.target.closest("[data-nomp]"); if (c){ pagSave("nomp", c.dataset.nomp); render(); } });
-function cuadreCard(){ if (S.uid!==ownerUid()) return ""; const p = pagPer("cdp"); const rg = range(p); const K = ownerUid();
-  const ing = {}; Object.values(deudasSemana(rg)).forEach(d => Object.values(d.a).forEach(x => { if (x.to!==K) return; const o0 = ing[d.payer] || {tm:0, gar:0}; if (x.tipo==="gar") o0.gar += x.m; else { const m = tmAKat(x); if (!m) return; o0.tm += m; } ing[d.payer] = o0; }));
-  const ingRows = Object.entries(ing).sort((a,b) => (b[1].tm+b[1].gar)-(a[1].tm+a[1].gar)); const totTm = ingRows.reduce((t,[,o])=>t+o.tm,0), totGar = ingRows.reduce((t,[,o])=>t+o.gar,0), totIng = totTm + totGar;
-  const nom = commissions(rg, ""); const sueldos = nom.reduce((t,x)=>t+x.sueldo,0), coms = nom.reduce((t,x)=>t+x.comision,0), totEg = sueldos + coms; const CR = cuadreNominaRes(totIng, totEg);
-  const tileCls = CR.tipo==="falta" ? "alert" : CR.tipo==="sobra" ? "good" : "";
+function cuadreCard(){ if (role()!=="admin") return ""; const p = pagPer("cdp"); const rg = range(p); const r = repartoDatos(rg); const D = r.dir; const nom = r.c.nom;
+  const socioRows = Object.entries(r.c.ing).filter(([id]) => S.members[id]?.role!=="admin").sort((a,b) => b[1].tm-a[1].tm);
+  const tileCls = D.tipo==="falta" ? "alert" : D.tipo==="sobra" ? "good" : "";
+  const nomA = firstName(memberName(r.A)||"Andrés");
   return `<div class="card"><h2>⚖️ Cuadre del telemarketing ${pagChips("cdp")}</h2>
-    <p class="note" style="margin-top:-6px">${rangoTxt(p)}. Este cuadre es solo la <b>nómina</b>: el sueldo (garantizado) y las comisiones de las telemarketers, contra lo que aportan los distribuidores por el programa de telemarketing (su % de las ventas + la parte del garantizado). Si no alcanza, lo cubren Katerine y Andrés. No entra ningún ingreso personal (comisión por haber dado una cita, comisiones de emprendedores u otro extra).</p>
-    <div class="tiles"><div class="tile"><b>${money(totIng)}</b><span>Te pagan los distribuidores</span><small>${money(totTm)} comisión · ${money(totGar)} garantizado</small></div><div class="tile"><b>${money(totEg)}</b><span>Pagas a las telemarketers</span><small>${money(sueldos)} garantizado · ${money(coms)} comisiones</small></div><div class="tile ${tileCls}"><b>${money(CR.monto)}</b><span>${CR.lab}</span><small>${rangoTxt(p)}</small></div></div>
-    <details style="margin-top:8px"><summary style="cursor:pointer">Detalle: quién paga</summary><div class="tbl-wrap"><table><thead><tr><th>Distribuidor</th><th class="n">Comisión telemarketing</th><th class="n">Garantizado</th><th class="n">Total</th></tr></thead><tbody>${ingRows.map(([id,o]) => `<tr><td><b>${esc(memberName(id))}</b></td><td class="n">${money(o.tm)}</td><td class="n">${money(o.gar)}</td><td class="n"><b>${money(o.tm+o.gar)}</b></td></tr>`).join("") || `<tr><td colspan="4" class="note">Nada en este periodo.</td></tr>`}</tbody></table></div></details>
-    <details style="margin-top:6px"><summary style="cursor:pointer">Detalle: nómina de las telemarketers</summary><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Garantizado</th><th class="n">Comisión</th><th class="n">Total</th></tr></thead><tbody>${nom.filter(x => x.total).map(x => `<tr><td><b>${esc(x.t.name||"")}</b>${x.t.lider?' <span class="note">líder</span>':""}</td><td class="n">${money(x.sueldo)}</td><td class="n">${money(x.comision)}</td><td class="n"><b>${money(x.total)}</b></td></tr>`).join("") || `<tr><td colspan="4" class="note">Nada en este periodo.</td></tr>`}</tbody></table></div></details>
-    <p class="note">Lo de los distribuidores cuenta por la fecha en que se aprobó la venta; la comisión de las telemarketers, por el mes de la demostración. Por eso, en una quincena puede no cuadrar al centavo; en el mes sale más parejo. El garantizado que no se ganó (sin sus citas) no se cuenta. Las cifras de arriba y el resultado de abajo son de este periodo (${rangoTxt(p)}).</p>
-    <div class="cuadre-res ${CR.tipo}"><div><b>${CR.lab}</b><small>${CR.tipo==="falta"?"Los aportes de los distribuidores no cubren el sueldo y las comisiones de las telemarketers.":CR.tipo==="sobra"?"Los aportes de los distribuidores cubren la nómina y queda a favor.":"Los aportes cubren exactamente el sueldo y las comisiones de las telemarketers."}</small></div><b class="amt">${money(CR.monto)}</b></div></div>`; }
+    <p class="note" style="margin-top:-6px">${rangoTxt(p)}. Este cuadre lo ven solo Katerine y Andrés, para ver qué hay que poner. Primero van las comisiones recolectadas (socios y Dirección). El garantizado va aparte, al final. No entra ningún ingreso personal.</p>
+    <div class="tiles"><div class="tile acc"><b>${money(D.rec)}</b><span>Comisiones recolectadas</span><small>socios ${money(r.ingD)} · Katerine ${money(r.com.K)} · ${esc(nomA)} ${money(r.com.A)}</small></div><div class="tile"><b>${money(D.comPagar)}</b><span>Comisiones a pagar</span><small>a las telemarketers, 2% o 3%</small></div><div class="tile"><b>${money(D.gar)}</b><span>Garantizado (aparte)</span><small>sueldo de las telemarketers</small></div><div class="tile ${tileCls}"><b>${money(D.monto)}</b><span>${D.lab}</span><small>${D.tipo==="falta"?"Katerine "+money(D.ponK)+" · "+esc(nomA)+" "+money(D.ponA):rangoTxt(p)}</small></div></div>
+    <div class="tbl-wrap" style="margin-top:10px">${repartoHtml(r)}</div>
+    <details style="margin-top:8px"><summary style="cursor:pointer">Detalle: comisiones de cada socio</summary><p class="note">Es el 5% de plataforma. No es lo que se le paga a la telemarketer.</p><div class="tbl-wrap"><table><thead><tr><th>Socio</th><th class="n">Comisión aportada</th></tr></thead><tbody>${socioRows.map(([id,o]) => `<tr><td><b>${esc(memberName(id))}</b></td><td class="n">${money(o.tm)}</td></tr>`).join("") || `<tr><td colspan="2" class="note">Nadie en este periodo.</td></tr>`}<tr class="tot-pag"><td>Katerine (2% o 3%)</td><td class="n">${money(r.com.K)}</td></tr><tr class="tot-pag"><td>${esc(nomA)} (2% o 3%)</td><td class="n">${money(r.com.A)}</td></tr><tr class="tot"><td>Total recolectado</td><td class="n">${money(D.rec)}</td></tr></tbody></table></div></details>
+    <details style="margin-top:6px"><summary style="cursor:pointer">Detalle: qué se le paga a cada telemarketer</summary><p class="note">El reporte individual (citas, demos, ventas, sueldo y comisión) no cambia. En este cuadre el garantizado se paga completo aunque no hayan cumplido la meta, y solo entra quien lo tiene asignado.</p><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Comisión</th><th class="n">Garantizado</th></tr></thead><tbody>${(() => { const gm = Object.fromEntries((r.garDir.rows||[]).map(x => [x.t.id, x])); const ids = [...new Set([...(nom||[]).map(x=>x.t.id), ...(r.garDir.rows||[]).filter(x=>x.tiene||x.monto).map(x=>x.t.id)])]; const byId = Object.fromEntries((nom||[]).map(x => [x.t.id, x])); const filas = ids.map(id => { const x = byId[id], g = gm[id]; const t = (x&&x.t)||(g&&g.t); const comision = x?x.comision:0, monto = g?g.monto:0; return {t, comision, monto}; }).filter(x => x.t && (x.comision||x.monto)); return filas.length ? filas.map(x => `<tr><td><b>${esc(x.t.name||"")}</b>${x.t.lider?' <span class="note">líder</span>':""}</td><td class="n">${money(x.comision)}</td><td class="n">${x.monto?money(x.monto):'<span class="note">sin asignar</span>'}</td></tr>`).join("") : `<tr><td colspan="3" class="note">Nada en este periodo.</td></tr>`; })()}<tr class="tot"><td>Totales</td><td class="n">${money(D.comPagar)}</td><td class="n">${money(D.gar)}</td></tr></tbody></table></div></details>
+    <p class="note">Lo de los socios cuenta por la fecha en que se aprobó la venta; la comisión de las telemarketers, por el corte de la nómina. En una quincena puede no cuadrar al centavo; en el mes sale más parejo. El garantizado que no se ganó no se cuenta. Nueva York no entra en este cuadre.</p>
+    <div class="cuadre-res ${D.tipo}"><div><b>${D.lab}</b><small>${D.tipo==="falta"?"Katerine pone "+money(D.ponK)+" · "+esc(nomA)+" pone "+money(D.ponA)+".":D.tipo==="sobra"?"Lo recolectado cubre comisiones y garantizado, y queda a favor.":"Lo recolectado cubre exactamente las comisiones y el garantizado."}</small></div><b class="amt">${money(D.monto)}</b></div></div>`; }
 /* Pagos recibidos (marcados como pagados) y cuánto falta por sacar del banco */
 function recibidosCard(){ if (S.uid!==ownerUid() && !esAsist()) return ""; const p = pagPer("recp"); const rg = range(p);
   const all = Object.entries(S.pagosDist||{}).filter(([,x]) => x.ok).map(([id,x]) => ({id, ...x, t:x.okAt||x.at||0})).sort((a,b) => b.t - a.t);
@@ -2496,7 +2561,7 @@ function openAppt(id, o0={}){
       ${a.sale && (r!=="tele" || S.me?.lider)?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>`:""}`:""}
     ${canClient?`<button class="btn small ghost" id="ap-cli">✏️ Editar datos del cliente</button>`:""}
     ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(a.when))}${ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">Cambiar fecha u hora</button></div>`:""}
-    ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Al distribuidor solo le sale “Comisión de citas ${a.pctDir ? a.pctDir+"%" : "…%"}”, en lugar del telemarketing y la cita pasada. Vacío = cálculo normal.</p>` : ""}
+    ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Ese % reemplaza el cálculo automático. Del total, el % de telemarketing (normalmente 5%) entra a la nómina y el resto es ingreso tuyo, aparte, y no entra al cuadre. Vacío = cálculo normal.</p>` : ""}
     ${a.sale && esEmp(S.members[a.socioId]) && (r==="admin" || S.members[a.socioId]?.upline===S.uid) ? `<div class="eyebrow">💼 Comisión del emprendedor</div><div class="grid2"><select class="i" id="ce-sel"><option value="">Automático (${esc(CAT_TXT[(() => { const x = {...a}; delete x.catEmp; return catEmp(x); })()])})</option>${Object.entries(CAT_TXT).map(([k,l]) => `<option value="${k}" ${a.catEmp===k?"selected":""}>${esc(l)} · ${(planDe(pagaVenta(a)) || DEF_EMP)[k]}%</option>`).join("")}</select><div style="align-self:end"><button class="btn small ghost" id="ce-save">Guardar</button></div></div><p class="note" style="margin:2px 0 8px">Ahora cuenta como <b>${esc(CAT_TXT[catEmp(a)])}</b>. Si la cita se la diste tú, escoge “Solo, cita asignada”.</p>` : ""}
     ${r==="admin" && esEmp(S.members[a.socioId]) && a.status==="hecha" ? `<div class="eyebrow">🤝 Acompañamiento (Dirección)</div><div id="ac-edit"></div><button class="btn small ghost" id="ac-save" style="margin-top:6px">Guardar acompañamiento</button>` : ""}
     ${liderAcc ? `<div class="eyebrow">📞 Telemarketer de esta cita</div><div class="grid2"><select class="i" id="lc-sel">${telesLunaya().map(t=>`<option value="${t.id}" ${a.teleId===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select><div style="align-self:end"><button class="btn small ghost" id="lc-save">Cambiar telemarketer</button></div></div>` : ""}

@@ -11,7 +11,7 @@ assert.ok(start > 0 && end > start, "no se encontró el bloque PERIODO en index.
 const ctx = {};
 vm.runInNewContext(src.slice(start, end), ctx);
 
-const { addDays, addMonths, mondayOf, periodBounds: _bounds, sumaMonto, sumaGar, totalGeneralApartar, deudasKatResumen, cuadreNominaRes } = ctx;
+const { addDays, addMonths, mondayOf, periodBounds: _bounds, sumaMonto, sumaGar, totalGeneralApartar, deudasKatResumen, cuadreNominaRes, cuadreDirRes, repartoPctDir, r2n, baseGarantizado, sueldoCuadreDirDe, deudasVistaSocio } = ctx;
 const periodBounds = (p, t) => Array.from(_bounds(p, t), String);
 
 test("la semana es lunes a domingo (lunes de 30 nov 2026 es el mismo día)", () => {
@@ -158,4 +158,153 @@ test("si los aportes no cubren la nómina, falta por poner Katerine y Andrés; s
   assert.equal(R.monto, 94.2);
   assert.equal(R.tipo, "falta");
   assert.notEqual(cuadreNominaRes(aportesNomina + citaPersonal, nomina).monto, R.monto);
+});
+
+test("un % especial (pctDir, ej. 15%) se parte: el % de telemarketing a la nómina y el resto aparte", () => {
+  // Rebeca Gutiérrez, venta $686, Byron, telemarketer Mary: Dirección puso 15%.
+  // Byron, como distribuidor, aporta 5% al programa. 15% de 686 = 102.90; 5% = 34.30; 10% = 68.60.
+  const r = repartoPctDir(15, 5, true);
+  assert.equal(r.tmPct, 5);
+  assert.equal(r.restPct, 10);
+  assert.equal(r2n(686 * r.tmPct/100), 34.3);
+  assert.equal(r2n(686 * r.restPct/100), 68.6);
+  assert.equal(r2n(686 * 15/100), 102.9);
+  // si no es cita de telemarketing, todo el % va aparte
+  const r0 = repartoPctDir(15, 5, false);
+  assert.equal(r0.tmPct, 0); assert.equal(r0.restPct, 15);
+  // si el % especial es menor que el de telemarketing, todo va a la nómina
+  const r3 = repartoPctDir(3, 5, true);
+  assert.equal(r3.tmPct, 3); assert.equal(r3.restPct, 0);
+  const rZ = repartoPctDir(0, 5, true);
+  assert.equal(rZ.tmPct, 0); assert.equal(rZ.restPct, 0);
+});
+
+test("en la ficha de Byron, el 15% de Rebeca ya no entra entero a la nómina", () => {
+  // Antes (PR #35): Comisión de citas 15% = 102.90 se sumaba a telemarketing 302.90 → nómina 405.80; aparte solo 128.45.
+  const antes = deudasKatResumen([{nomina:405.80, pase:128.45, pagado:0}]);
+  assert.equal(antes.det[0].nomina, 405.8);
+  assert.equal(antes.det[0].pase, 128.45);
+  assert.equal(antes.det[0].total, 534.25);
+  // Después: de los 102.90, 34.30 van a nómina (5%) y 68.60 a aparte (10%). El total de Byron no cambia.
+  const tm = 302.90, restEsp = 68.60, pase = 128.45;
+  const despues = deudasKatResumen([{nomina:r2n(tm + 34.30), pase:r2n(pase + restEsp), pagado:0}]);
+  assert.equal(despues.det[0].nomina, 337.2);
+  assert.equal(despues.det[0].pase, 197.05);
+  assert.equal(despues.det[0].total, 534.25);
+  assert.equal(despues.falta, 337.2);       // Falta de la nómina, sin los 197.05
+  assert.equal(despues.det[0].faltaPase, 197.05);
+  assert.equal(despues.totN, 337.2);
+  assert.equal(despues.totPase, 197.05);
+});
+
+test("cuadre de Dirección: comisiones primero (socios + Katerine + Andrés), garantizado aparte, falta a la mitad", () => {
+  // Socios aportan 1000; Katerine 30; Andrés 20. A pagar: 200 de comisiones a las telemarketers + 900 de garantizado.
+  const R = cuadreDirRes(1000, 30, 20, 200, 900);
+  assert.equal(R.rec, 1050);       // 1000+30+20
+  assert.equal(R.comPagar, 200);    // lo que se le paga a ellas (2% o 3%), no el 5% de los socios
+  assert.equal(R.gar, 900);
+  assert.equal(R.totPagar, 1100);   // comisiones + garantizado
+  assert.equal(R.tipo, "falta");
+  assert.equal(R.monto, 50);
+  assert.equal(R.ponK, 25);
+  assert.equal(R.ponA, 25);
+  // el 5% recibido de socios no es, por sí solo, el total a pagar
+  assert.notEqual(R.rec, R.comPagar);
+});
+
+test("cuadre de Dirección: si sobra, queda a favor y nadie pone de más", () => {
+  const R = cuadreDirRes(2000, 40, 20, 300, 800);
+  assert.equal(R.rec, 2060);
+  assert.equal(R.totPagar, 1100);
+  assert.equal(R.tipo, "sobra");
+  assert.equal(R.lab, "Sobra · a favor");
+  assert.equal(R.monto, 960);
+  assert.equal(R.ponK, 0);
+  assert.equal(R.ponA, 0);
+});
+
+test("cuadre de Dirección: si empata, cuadra; un centavo impar se parte sin perderse", () => {
+  const ok = cuadreDirRes(100, 20, 10, 80, 50);
+  assert.equal(ok.rec, 130);
+  assert.equal(ok.totPagar, 130);
+  assert.equal(ok.tipo, "cuadra");
+  assert.equal(ok.monto, 0);
+  const impar = cuadreDirRes(0, 0, 0, 0, 0.03);
+  assert.equal(impar.tipo, "falta");
+  assert.equal(impar.monto, 0.03);
+  assert.equal(impar.ponK + impar.ponA, 0.03);
+});
+
+test("en el cuadre de Dirección el garantizado se paga completo aunque no cumplan la meta, solo si está asignado", () => {
+  // Plan general 200 si el sueldo está vacío; 0 o no asignado no suma.
+  assert.equal(baseGarantizado({sueldo:""}, 200), 200);
+  assert.equal(baseGarantizado({}, 200), 200);
+  assert.equal(baseGarantizado({sueldo:0}, 200), 0);
+  assert.equal(baseGarantizado({sueldo:"0"}, 200), 0);
+  assert.equal(baseGarantizado({sueldo:250}, 200), 250);
+  // Sin asignar: 0, aunque el cálculo de días dé 100 y no hayan cumplido la meta.
+  assert.equal(sueldoCuadreDirDe(0, 100, undefined), 0);
+  // Con asignado: se paga el sueldo calculado, sin recortarlo por la meta.
+  assert.equal(sueldoCuadreDirDe(200, 100, undefined), 100);
+  assert.equal(sueldoCuadreDirDe(200, 0, undefined), 0);
+  // El ajuste manual de la quincena manda.
+  assert.equal(sueldoCuadreDirDe(200, 100, 180), 180);
+  assert.equal(sueldoCuadreDirDe(0, 100, 180), 0);
+});
+
+test("el 15% de Rebeca alimenta el cuadre nuevo sin doble conteo, y el socio sigue viendo el 15% entero", () => {
+  // Venta de Rebeca Gutiérrez $686, pctDir 15, Byron aporta 5% de telemarketing.
+  const rp = repartoPctDir(15, 5, true);
+  const tmParte = r2n(686 * rp.tmPct/100);    // 34.30 entra a la nómina / recolectado
+  const restParte = r2n(686 * rp.restPct/100); // 68.60 va aparte, no entra al cuadre
+  assert.equal(tmParte, 34.3);
+  assert.equal(restParte, 68.6);
+  assert.equal(r2n(tmParte + restParte), 102.9);
+
+  // Caja de Byron (lo que ven Katerine y Andrés en «Lo que te deben»):
+  const tmOtras = 302.90, pase = 128.45;
+  const caja = deudasKatResumen([{nomina:r2n(tmOtras + tmParte), pase:r2n(pase + restParte), pagado:0}]);
+  assert.equal(caja.det[0].nomina, 337.2);
+  assert.equal(caja.det[0].pase, 197.05);
+  assert.equal(caja.det[0].total, 534.25);
+
+  // El cuadre de Dirección recolecta solo el 5% de esta venta, no el 15% ni dos veces.
+  const ingD = r2n(tmOtras + tmParte); // 337.20
+  assert.equal(ingD, 337.2);
+  const malDoble = r2n(ingD + tmParte); // si se sumara otra vez el 5%
+  const malEntero = r2n(tmOtras + 102.90); // si entrara el 15% completo (como antes)
+  assert.equal(malDoble, 371.5);
+  assert.equal(malEntero, 405.8);
+  const R = cuadreDirRes(ingD, 0, 0, 100, 200);
+  assert.equal(R.rec, 337.2);          // no 371.50 ni 405.80
+  assert.notEqual(R.rec, malDoble);
+  assert.notEqual(R.rec, malEntero);
+  assert.equal(r2n(R.rec + restParte), 405.8); // el 10% queda fuera del recolectado
+
+  // El panel del socio reagrupa las dos partes en una sola «Comisión de citas» al 15%.
+  const items = [
+    {to:"K", tipo:"tm", m:337.2, rows:[
+      {id:"otras", a:{}, pct:5, m:302.9},
+      {id:"rebeca", a:{pctDir:15, amount:686}, pct:5, m:34.3}
+    ]},
+    {to:"K", tipo:"esp", m:68.6, rows:[
+      {id:"rebeca", a:{pctDir:15, amount:686}, pct:10, m:68.6}
+    ]},
+    {to:"K", tipo:"pase", m:128.45, rows:[{id:"pase1", a:{}, pct:5, m:128.45}]}
+  ];
+  const v = deudasVistaSocio(items);
+  const tm = v.find(x => x.tipo==="tm");
+  const esp = v.find(x => x.tipo==="esp");
+  const pas = v.find(x => x.tipo==="pase");
+  assert.equal(tm.m, 302.9);
+  assert.equal(esp.m, 102.9);
+  assert.equal(esp.rows.length, 1);
+  assert.equal(esp.rows[0].id, "rebeca");
+  assert.equal(esp.rows[0].pct, 15);
+  assert.equal(esp.rows[0].m, 102.9);
+  assert.equal(pas.m, 128.45);
+  assert.equal(r2n(tm.m + esp.m + pas.m), 534.25);
+  // no muta los datos del cuadre
+  assert.equal(items[0].m, 337.2);
+  assert.equal(items[0].rows.length, 2);
 });
