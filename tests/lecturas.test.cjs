@@ -34,12 +34,12 @@ test("inventario solo en la pestaña Inventario y solo con permiso", () => {
 function fakeDb() {
   const abiertas = {}; const log = [];
   const abrir = k => () => { abiertas[k] = (abiertas[k] || 0) + 1; log.push("abre " + k); return () => { abiertas[k]--; log.push("cierra " + k); }; };
-  return { abiertas, log, abridores: { presencia: abrir("presencia"), inventario: abrir("inventario") } };
+  return { abiertas, log, abridores: k => abrir(k) };
 }
 
-test("recorrer las pestañas abre cada escucha al entrar y la cierra al salir; repetir render no duplica", () => {
+test("recorrer las pestañas: presencia se abre al entrar y se cierra al salir; repetir render no duplica", () => {
   const f = fakeDb(); const lz = L.crear(); const cerradas = [];
-  const ir = (view, ctx) => { for (let i = 0; i < 25; i++) lz.sync(L.quiere({ ...ctx, view }), f.abridores, k => cerradas.push(k)); };
+  const ir = (view, ctx) => { for (let i = 0; i < 25; i++) lz.sync(L.quiere({ ...ctx, view }), f.abridores, k => cerradas.push(k), L.disponibles(ctx)); };
   const tele = { role: "tele" };
   ir("hoy", tele);       assert.deepEqual(f.abiertas, {});
   ir("registrar", tele); assert.equal(f.abiertas.presencia, 1);
@@ -49,10 +49,49 @@ test("recorrer las pestañas abre cada escucha al entrar y la cierra al salir; r
   lz.cerrarTodo(k => cerradas.push(k)); assert.equal(f.abiertas.presencia, 0);
   assert.deepEqual(Object.keys(lz.abiertos), []);
   assert.deepEqual(f.log, ["abre presencia", "cierra presencia", "abre presencia", "cierra presencia"]);
+});
 
-  const f2 = fakeDb(); const lz2 = L.crear(); const dueña = { role: "admin", isOwner: true, veInventario: true };
-  for (const v of ["hoy", "inv", "inv", "pagos", "inv"]) lz2.sync(L.quiere({ ...dueña, view: v }), f2.abridores);
-  assert.deepEqual(f2.log, ["abre inventario", "cierra inventario", "abre inventario"]);
+test("las listas grandes se abren la primera vez que se entra a su pantalla y se quedan abiertas", () => {
+  const f = fakeDb(); const lz = L.crear();
+  const ctx = { role: "admin", isOwner: true, veInventario: true, listas: "compartido", canceladas: "todas", invites: "todas" };
+  const ir = view => { for (let i = 0; i < 10; i++) lz.sync(L.quiere({ ...ctx, view }), f.abridores, null, L.disponibles(ctx)); };
+  const sinPres = () => f.log.filter(x => !/presencia/.test(x));
+  ir("hoy"); ir("citas"); ir("pagos"); ir("ranking");
+  assert.deepEqual(sinPres(), [], "en las pantallas que no las usan no se abre ninguna lista");
+  ir("juego");  assert.deepEqual(sinPres(), ["abre listas:compartido", "abre canceladas:todas"]);
+  ir("pagos");  ir("juego"); ir("hoy");
+  assert.deepEqual(sinPres(), ["abre listas:compartido", "abre canceladas:todas"], "al volver no se vuelve a abrir ni se cierra");
+  ir("equipo"); assert.equal(sinPres().at(-1), "abre invites:todas");
+  ir("inv");    assert.equal(sinPres().at(-1), "abre inventario");
+  assert.equal(sinPres().length, 4);
+  lz.cerrarTodo(); assert.deepEqual(Object.keys(lz.abiertos), []);
+  assert.equal(sinPres().filter(x => x.startsWith("cierra")).length, 4);
+});
+
+test("cancelar abre solo canceladas; si cambia el modo se reemplaza la lista y si se pierde el permiso se cierra", () => {
+  const f = fakeDb(); const lz = L.crear();
+  let ctx = { role: "admin", listas: "propio", canceladas: "dist|U9" };
+  lz.sync(L.quiere({ ...ctx, view: "cancel" }), f.abridores, null, L.disponibles(ctx));
+  assert.deepEqual(f.log, ["abre canceladas:dist|U9"]);
+  ctx = { role: "admin", listas: "compartido", canceladas: "todas" };
+  lz.sync(L.quiere({ ...ctx, view: "juego" }), f.abridores, null, L.disponibles(ctx));
+  assert.deepEqual(f.log, ["abre canceladas:dist|U9", "cierra canceladas:dist|U9", "abre listas:compartido", "abre canceladas:todas"]);
+  ctx = { role: "socio", listas: "", canceladas: "" };
+  lz.sync(L.quiere({ ...ctx, view: "hoy" }), f.abridores, null, L.disponibles(ctx));
+  assert.deepEqual(Object.keys(lz.abiertos), [], "sin permiso ya no queda nada abierto");
+});
+
+test("quién escucha qué y dónde (invitaciones, listas, canceladas)", () => {
+  const sin = { role: "socio", listas: "", canceladas: "", invites: "" };
+  for (const v of VISTAS) assert.deepEqual(L.quiere({ ...sin, view: v }), [], "un socio sin permisos no abre nada en " + v);
+  const dir = { role: "admin", isOwner: true, listas: "compartido", canceladas: "todas", invites: "todas" };
+  const por = v => L.quiere({ ...dir, view: v, veInventario: false }).filter(k => k !== "presencia").sort();
+  assert.deepEqual(por("juego"), ["canceladas:todas", "listas:compartido"]);
+  assert.deepEqual(por("cancel"), ["canceladas:todas"]);
+  assert.deepEqual(por("equipo"), ["invites:todas"]);
+  assert.deepEqual(por("grupo"), ["invites:todas"]);
+  assert.deepEqual(por("lider"), ["invites:todas"]);
+  for (const v of ["hoy", "registrar", "citas", "pagos", "cobros", "ranking", "kag", "inv", "cobra", "reclut", "trans"]) assert.deepEqual(por(v), [], v);
 });
 
 test("el latido de presencia sigue muy por debajo de los 60 min que usa 'En vivo'", () => {
@@ -76,14 +115,14 @@ function abrirAlEntrar(me, extra = {}) {
   const ctx = {
     S, window: {}, console, setTimeout: fn => { try { fn(); } catch (e) {} return 0; }, clearTimeout: () => {}, render: () => {}, mergeAppts: () => {}, onErr: () => {},
     addMonths: () => "2026-11-01", today: () => "2026-12-01", esBot: () => !!extra.bot, jefeBot: () => "", veInventario: () => !!extra.inv,
-    subPagosDist: () => opened.push("pagosdist(subPagosDist)"), subInvites: () => {}, asegurarCanceladas: () => opened.push("canceladas(asegurar)"),
-    asegurarListasLeads: () => opened.push("listas-leads(asegurar)"), esEmp: () => false, migrarGrupos: () => {}, heredarAgendas: () => {}, marcarPresencia: () => opened.push("marcarPresencia")
+    subPagosDist: () => opened.push("pagosdist(subPagosDist)"), 
+    esEmp: () => false, migrarGrupos: () => {}, heredarAgendas: () => {}, marcarPresencia: () => opened.push("marcarPresencia")
   };
   vm.runInNewContext(html.slice(i, j) + "\nsubscribeAll();", ctx);
   return opened;
 }
 
-test("al entrar ya no se abren presencia ni inventario; lo demás queda igual", () => {
+test("al entrar ya no se abren presencia, inventario, listas de Leads, canceladas ni invitaciones; lo demás queda igual", () => {
   const casos = {
     tele: abrirAlEntrar({ role: "tele" }),
     socio: abrirAlEntrar({ role: "socio", tipo: "Socio distribuidor" }),
@@ -92,8 +131,9 @@ test("al entrar ya no se abren presencia ni inventario; lo demás queda igual", 
   };
   for (const [k, lista] of Object.entries(casos)) {
     assert.ok(!lista.some(x => x.startsWith("presencia")), k + " no debe abrir presencia al entrar");
-    assert.ok(!lista.some(x => x.startsWith("inventario")), k + " no debe abrir inventario al entrar");
-    for (const base of ["members", "appts", "calllog[date>=2026-11-01]", "doc:config/main", "pagosdist(subPagosDist)", "canceladas(asegurar)", "listas-leads(asegurar)"])
+    for (const pref of ["inventario", "invites", "portallists", "hcredito", "ventascanceladas", "members/", "canceladas(", "listas-"])
+      assert.ok(!lista.some(x => x.startsWith(pref) && !x.startsWith("members[")), `${k} no debe abrir ${pref} al entrar: ${lista.join(" | ")}`);
+    for (const base of ["members", "appts", "calllog[date>=2026-11-01]", "doc:config/main", "pagosdist(subPagosDist)"])
       assert.ok(lista.includes(base), `${k} sigue abriendo ${base}: ${lista.join(" | ")}`);
   }
   assert.ok(casos.tele.includes("marcarPresencia"), "la telemarketer sigue avisando en qué base está");
@@ -138,3 +178,61 @@ test("Pagos y cuadre: el código del cálculo no se tocó (mismos números)", ()
   assert.equal(h, HUELLA_PERIODO);
 });
 const HUELLA_PERIODO = "df28f63f009bc738e90fc84ec807e0849c37df870dd20ea3e2aa2f59c37f3b8d";
+
+/* ---------- Las consultas de las listas perezosas son las mismas de antes ---------- */
+function abridoresReales(me, extra = {}) {
+  const i = html.indexOf("function llaveCanceladas(){"), j = html.indexOf("function subscribeAll(){");
+  assert.ok(i > 0 && j > i, "no se encontró el bloque de listas");
+  const opened = [];
+  const q = (name, filtros = []) => ({
+    where(f, op, v) { return q(name, filtros.concat(`${f} ${op} ${v}`)); },
+    onSnapshot() { opened.push(name + (filtros.length ? " [" + filtros.join(", ") + "]" : "")); return () => opened.push("cierra " + name); }
+  });
+  const S = { me, uid: "U1", isOwner: !!extra.isOwner, members: extra.members || {}, db: { collection: n => q(n) } };
+  const ctx = { S, console, render: () => {}, esBot: () => !!extra.bot,
+    leadsPropios: () => !S.isOwner && !extra.bot && ["socio", "admin"].includes(S.me && S.me.role),
+    distCancelDe: () => extra.dist || "" };
+  vm.runInNewContext(html.slice(i, j), ctx);
+  return { ctx, opened };
+}
+
+test("canceladas, listas e invitaciones: mismas consultas y mismos permisos que antes", () => {
+  let r = abridoresReales({ role: "admin" }, { isOwner: true });
+  assert.equal(r.ctx.llaveCanceladas(), "todas"); assert.equal(r.ctx.modoListasLeads(), "compartido"); assert.equal(r.ctx.modoInvitaciones(), "todas");
+  r.ctx.abrirCanceladas("todas"); r.ctx.abrirListasLeads("compartido"); r.ctx.abrirInvitaciones("todas");
+  assert.deepEqual(r.opened, ["ventascanceladas [mal_credito != true]", "portallists", "hcredito", "invites"]);
+
+  r = abridoresReales({ role: "admin" }, { dist: "UD" });   // director con listas propias
+  assert.equal(r.ctx.llaveCanceladas(), "dist|UD"); assert.equal(r.ctx.modoListasLeads(), "propio"); assert.equal(r.ctx.modoInvitaciones(), "todas");
+  r.ctx.abrirCanceladas("dist|UD"); r.ctx.abrirListasLeads("propio");
+  assert.deepEqual(r.opened, ["members/UD/ventascanceladas [mal_credito != true]", "members/U1/hcredito", "members/U1/portallists", "members/U1/perfil"]);
+
+  r = abridoresReales({ role: "socio", tipo: "Socio distribuidor" }, { dist: "U1" });
+  assert.equal(r.ctx.modoInvitaciones(), "propias"); r.ctx.abrirInvitaciones("propias");
+  assert.deepEqual(r.opened, ["invites [invitedBy == U1]"]);
+
+  r = abridoresReales({ role: "tele" });                     // telemarketer del programa
+  assert.equal(r.ctx.llaveCanceladas(), "todas"); assert.equal(r.ctx.modoListasLeads(), "compartido"); assert.equal(r.ctx.modoInvitaciones(), "");
+  r = abridoresReales({ role: "tele", lider: true }); assert.equal(r.ctx.modoInvitaciones(), "todas");
+  r = abridoresReales({ role: "tele", upline: "UD" });        // telemarketer de un distribuidor
+  assert.equal(r.ctx.modoListasLeads(), "");
+  assert.equal(r.ctx.llaveCanceladas(), "");
+  r = abridoresReales({ role: "socio", tipo: "Emprendedor" }, { dist: "" });
+  assert.equal(r.ctx.modoInvitaciones(), "");
+  r = abridoresReales({ role: "bot" }, { bot: true });
+  assert.equal(r.ctx.llaveCanceladas(), "todas"); assert.equal(r.ctx.modoListasLeads(), "compartido"); assert.equal(r.ctx.modoInvitaciones(), "todas");
+});
+
+test("render sincroniza las escuchas después de validar la pantalla y todas se cierran al cerrar sesión", () => {
+  assert.ok(/lzCerrada/.test(html.slice(html.indexOf("function teardown()"), html.indexOf("function teardown()") + 300)));
+  assert.ok(/Lecturas\.quiere\(c\), lzAbrir, lzCerrada, Lecturas\.disponibles\(c\)/.test(html));
+  for (const viejo of ["asegurarCanceladas", "asegurarListasLeads", "subInvites"]) assert.ok(!html.includes(viejo), viejo + " ya no debe existir");
+});
+
+test("jugar.html: no se reintenta con cuota excedida ni se relee el juego si solo falló el programa", () => {
+  const js = fs.readFileSync(path.join(root, "juego.js"), "utf8");
+  const k = js.indexOf("const leer = async c =>");
+  const f = js.slice(k, js.indexOf("const demo = code ===", k));
+  assert.ok(/resource-exhausted\|permission-denied/.test(f), "debe cortar los reintentos con cuota excedida");
+  assert.ok(/if \(!jd\)\{/.test(f), "no debe releer juegos/{código} en cada reintento");
+});
