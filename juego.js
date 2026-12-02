@@ -277,8 +277,18 @@ body.foto .jg-top,body.foto .jg-name,body.foto .jg-pill,body.foto .jg-p,body.fot
 `;
 /* Portadas de los anuncios (la imagen del anuncio + botón). Si hay varias, el link guarda cuál (pv) */
 const PORTADAS = {ruleta:["portada-ad.jpg?v=3"], rasca:["portada-raspa2.jpg?v=1"], quiz:["portada-test.jpg?v=1","portada-test2.jpg?v=1"]};
+/* ===== Píxel de Meta (Kalud) =====
+   Solo corre si el link del anuncio trae &px=<id> y ese id está en esta lista. Nunca en «prueba» ni en links de clientes sin px.
+   Avisa a Meta cuando alguien entra (PageView) y cuando deja sus datos (Lead), para que Meta busque gente que sí deja sus datos. */
+const PIXELES_OK = ["4594300400782142"];
+const pxId = () => { try { const v = new URLSearchParams(location.search).get("px") || ""; return PIXELES_OK.includes(v) ? v : ""; } catch { return ""; } };
+function pxInit(){ try { const id = pxId(); const qs = new URLSearchParams(location.search); if (!id || window.fbq || qs.get("prueba") || qs.get("demo")) return;
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+  fbq("init", id); fbq("track", "PageView"); } catch(e){ console.log("px", e); } }
+function pxLead(eid){ try { if (window.fbq && pxId()) fbq("track", "Lead", {content_name:"juego"}, {eventID:String(eid||"")}); } catch {} }
 async function startJuego(code, avance){
   S.publicGame = true;
+  pxInit();
   document.body.className = "jg"; const st = document.createElement("style"); st.textContent = JG_CSS; document.head.appendChild(st);
   document.body.innerHTML = `<div class="jg-pg" id="jg"><div style="display:grid;place-items:center;gap:10px;margin-top:30vh;font:700 20px/1.3 -apple-system,Helvetica,Arial,sans-serif;color:#5b1424"><div style="font-size:72px;animation:jgb 1s ease-in-out infinite">🎁</div>Preparando tu regalo…</div><style>@keyframes jgb{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-14px) rotate(6deg)}}</style></div>`;
   document.body.insertAdjacentHTML("afterbegin", SVG_RIBBON("l") + SVG_RIBBON("r"));
@@ -558,6 +568,7 @@ async function startJuego(code, avance){
         const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:String(prizes[i]?.n||"").slice(0,80), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
         const go = async conQ => { const bt = S.db.batch(); bt.set(S.db.doc("leads/"+lid), conQ && qz() ? {...ld, quiz:qz()} : ld); bt.update(S.db.doc("juegos/"+code), {n:(J.n||0)+1, last:lid}); await bt.commit(); };
         try { await go(true); } catch(e1){ if (!qz()) throw e1; await go(false); }
+        pxLead(lid);
         saved.done = true; saved.name = name; saved.tel = t; save(); showDone();
       } catch(e){ console.log(e);
         /* el contador cambió mientras jugaba: se reintenta con el número nuevo */
