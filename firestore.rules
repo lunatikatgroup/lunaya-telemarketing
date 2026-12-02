@@ -149,7 +149,7 @@ service cloud.firestore {
              && request.resource.data.transferReq.to == resource.data.transferReq.to
              && request.resource.data.transferReq.by == resource.data.transferReq.by)
          // La líder de telemarketing puede aprobar o cancelar ventas (solo el estado de la venta)
-         || (isLeader() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog'])));
+         || ((isLeader() || (myRole() == 'tele' && meData().get('aprueba', false) == true)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog'])));
       allow delete: if isAdmin() || (isMember() && resource.data.teleId == request.auth.uid) || liderDe(resource.data);
     }
 

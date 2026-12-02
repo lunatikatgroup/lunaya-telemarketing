@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612021044"></script>
-<script src="anuncios.js?v=202612021044"></script>
-<script src="tabla.js?v=202612021044"></script>
-<script src="historia.js?v=202612021044"></script>
-<script src="credito.js?v=202612021044"></script>
-<script src="portal-listas.js?v=202612021044"></script>
-<script src="referidos.js?v=202612021044"></script>
-<script src="origen.js?v=202612021044"></script>
-<script src="perfil.js?v=202612021044"></script>
-<script src="propio.js?v=202612021044"></script>
-<script src="juego.js?v=202612021044"></script>
-<script src="depositos.js?v=202612021044"></script>
-<script src="canceladas.js?v=202612021044"></script>
-<script src="transfer.js?v=202612021044"></script>
-<script src="inventario.js?v=202612021044"></script>
+<script src="demo.js?v=202612021237"></script>
+<script src="anuncios.js?v=202612021237"></script>
+<script src="tabla.js?v=202612021237"></script>
+<script src="historia.js?v=202612021237"></script>
+<script src="credito.js?v=202612021237"></script>
+<script src="portal-listas.js?v=202612021237"></script>
+<script src="referidos.js?v=202612021237"></script>
+<script src="origen.js?v=202612021237"></script>
+<script src="perfil.js?v=202612021237"></script>
+<script src="propio.js?v=202612021237"></script>
+<script src="juego.js?v=202612021237"></script>
+<script src="depositos.js?v=202612021237"></script>
+<script src="canceladas.js?v=202612021237"></script>
+<script src="transfer.js?v=202612021237"></script>
+<script src="inventario.js?v=202612021237"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612021044";
+const APP_VER = "202612021237";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1936,7 +1936,8 @@ function motivaCard(){ const t = today(); const n = Math.floor(laToMs(t,"12:00")
   return `<div class="card" style="text-align:center;padding:18px 16px;margin-bottom:14px;background:linear-gradient(135deg,#7a0a14,#b3121f 55%,#c9971f);border:3px solid #e9c25a;box-shadow:0 10px 26px rgba(122,10,20,.35);color:#fff"><div style="font:800 13px/1 Manrope,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffe08a">✨ Mensaje del día ✨</div><p style="font-family:var(--serif);font-size:clamp(20px,5.4vw,26px);line-height:1.3;margin:10px 0 4px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.3)">“${esc(txt)}”</p>${cita?`<div style="font-size:14px;color:#ffe9b0;font-style:italic">${esc(cita)}</div>`:""}</div>`; }
 /* ===== Ventas que esperan "Aprobada" o "Cancelada" (para que el distribuidor no se olvide) ===== */
 function ventasPorAprobar(){ const r = role(); const grupo = isDist() ? new Set(grupoDe(S.uid).map(m => m.id)) : new Set();
-  return Object.entries(S.appts).filter(([,a]) => a.sale && (a.saleStatus||"pendiente")==="pendiente" && a.status==="hecha" && (a.socioId===S.uid || grupo.has(a.socioId) || a.pasoPor===S.uid || (r==="admin" && pagadorDe(a.socioId)===S.uid))).sort((a,b) => a[1].when - b[1].when); }
+  const apr = typeof puedeAprobar==="function" && puedeAprobar(); const deProg = a => { const t = S.members[a.teleId]; return !!(t && t.role==="tele" && !t.upline); };
+  return Object.entries(S.appts).filter(([,a]) => a.sale && (a.saleStatus||"pendiente")==="pendiente" && a.status==="hecha" && (a.socioId===S.uid || grupo.has(a.socioId) || a.pasoPor===S.uid || (r==="admin" && pagadorDe(a.socioId)===S.uid) || (apr && deProg(a)))).sort((a,b) => a[1].when - b[1].when); }
 function porAprobarCard(){ const l = ventasPorAprobar(); if (!l.length) return "";
   return `<div class="card" style="border:2px solid var(--warn,#a3651a)"><h2>💰 Ventas por reportar <span class="tag tg-warn">${l.length}</span></h2><p class="note" style="margin-top:-6px">Estas ventas siguen "pendientes". Cuando sepas si la orden se aprobó o se canceló, toca la venta y márcala. Así cuentan en los pagos y en el ranking.</p>
     <div class="list">${l.map(([id,a]) => `<button class="item" data-appt="${id}"><div><div class="t">${esc(cName(a))} · <b>${money(+a.amount||0)}</b></div><div class="m">${fmt(a.when,{day:"numeric",month:"short"})} · ${esc(memberName(a.socioId))}${Date.now()-a.when > 7*864e5 ? " · ⚠️ hace más de una semana" : ""}</div></div><span class="pill acc">Reportar</span></button>`).join("")}</div></div>`; }
@@ -2355,7 +2356,7 @@ function notiOk(){ try { return "Notification" in window && Notification.permiss
 /* Avisos ya mandados en este teléfono: se guardan para no repetir los mismos cada vez que se abre la app */
 function yaAvisado(k){ try { const L = JSON.parse(localStorage.getItem("ly-avs-"+S.uid) || "{}"); if (L[k]) return true; L[k] = Date.now();
     const lim = Date.now() - 14*864e5; Object.keys(L).forEach(x => { if (L[x] < lim) delete L[x]; }); localStorage.setItem("ly-avs-"+S.uid, JSON.stringify(L)); return false; } catch { return false; } }
-function avisar(t, b, abrir){ if (S.demo || !notiOk()) return; try { const n = new Notification(String(t).slice(0,70), {body:b, icon:"icon-192.png", tag:t+"|"+Date.now()}); n.onclick = () => { try { window.focus(); n.close(); if (abrir) abrir(); } catch {} }; } catch {} }
+function avisar(t, b, abrir){ if (S.demo || !notiOk()) return; if (yaAvisado("txt|"+String(t)+"|"+String(b||""))) return; /* el mismo aviso exacto no se repite */ try { const n = new Notification(String(t).slice(0,70), {body:b, icon:"icon-192.png", tag:t+"|"+Date.now()}); n.onclick = () => { try { window.focus(); n.close(); if (abrir) abrir(); } catch {} }; } catch {} }
 function vigilar(){ if (!S.uid) return; const mine = Object.entries(S.appts||{});
   if (!S.seenIds){ S.seenIds = new Set(mine.map(([id])=>id)); S.seenUnread = unreadTotal(); S.pendNotified = false; }
   else {
@@ -2552,7 +2553,7 @@ function openAppt(id, o0={}){
   const canResult = r==="admin" || a.socioId===S.uid || (r==="tele" && a.agendo===S.uid) || teleAcc || liderAcc || (isDist() && S.members[a.socioId]?.upline===S.uid); const canEdit = r==="admin" || a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || teleAcc || liderAcc;
   const canClient = a._priv && (r==="admin" || a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || liderAcc);
   /* La líder (Carly) puede aprobar o cancelar cualquier venta, también las que Dirección o los distribuidores reportan como hechas */
-  const soloEstado = !canResult && esLiderProg() && a.sale;
+  const soloEstado = !canResult && puedeAprobar() && a.sale;
   openModal(`<h3>${esc(cName(a))}</h3>
     <div class="note">${fmt(a.when,{weekday:"short",day:"numeric",month:"short"})}, ${horaCita(a)} · hora San Diego · <b>${esc(origenTxt(a))}</b>${a.source?` · ${esc(a.source)}`:""}${a.refBy?` · referida por <b>${esc(a.refBy)}</b>`:""}</div>
     ${a.status!=="agendada" && (a.resNote || a.refsDemo || (a.resultBy && a.resultBy!==a.socioId)) ? `<div class="banner">${notasDe(a).length ? notasDe(a).map(x => `<div style="margin-bottom:6px">📝 ${esc(x.t)}<div class="note">${x.viejo ? "Comentario anterior" : `— <b>${esc(memberName(x.by))}</b> · ${fmt(x.at,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}`}</div></div>`).join("") : a.resNote?`📝 <b>Qué pasó:</b> ${esc(a.resNote)}`:""}${a.refsDemo?`<div>👥 <b>${a.refsDemo}</b> referidos sacados en la demo</div>`:""}${a.resultBy && a.resultBy!==a.socioId?`<div class="note">Resultado (${esc(ST_TXT_R(a))}) marcado por ${esc(memberName(a.resultBy))}${a.resultAt?" · "+fmt(a.resultAt,{weekday:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""}</div>`:""}</div>` : ""}
@@ -2576,7 +2577,7 @@ function openAppt(id, o0={}){
       <button class="opt ${a.pendCall&&!a.pendCall.hecho?"on":""}" data-ar="llamar">📞 No pudo, llamar para reagendar</button>
       <button class="opt ${a.status==="cancelada"?"on":""}" data-ar="cancelada">Cancelada</button></div><div id="ar-extra"></div>
       ${a.sale && (a.saleLog||[]).length ? `<div class="note" style="margin:4px 0">🧾 Cambios de la venta: ${(a.saleLog||[]).slice(-4).map(x => `${fmt(x.at,{day:"numeric",month:"short"})} · ${esc(memberName(x.by))} · ${esc(x.t)}`).join(" · ")}</div>` : ""}
-      ${a.sale && (r!=="tele" || S.me?.lider)?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>`:""}`:""}
+      ${a.sale && (r!=="tele" || S.me?.lider || puedeAprobar())?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>`:""}`:""}
     ${canClient?`<button class="btn small ghost" id="ap-cli">✏️ Editar datos del cliente</button>`:""}
     ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(a.when))}${ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">Cambiar fecha u hora</button></div>`:""}
     ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Ese % reemplaza el cálculo automático. Del total, el % de telemarketing (normalmente 5%) entra a la nómina y el resto es ingreso tuyo, aparte, y no entra al cuadre. Vacío = cálculo normal.</p>` : ""}
@@ -2778,7 +2779,7 @@ function openPerfil(id){ const m = S.members[id] || {}; const per = ["semana","m
     ${role()==="admin" && (m.tipo===DIST || m.role==="admin") ? `<label class="f" style="margin-top:10px">Nombre de su distribución<div class="row" style="flex-wrap:nowrap"><input class="i" id="pf-dn" value="${esc(m.distNombre||"")}" placeholder="${esc(distNombre(id))}" style="flex:1"><button class="btn small" id="pf-dn-ok">Guardar</button></div></label>` : ""}
     ${role()==="admin" && m.role==="socio" ? `<label class="f" style="margin-top:12px;flex-direction:row;align-items:center;gap:8px;display:flex"><input type="checkbox" id="pf-ads" ${m.anuncios!==false?"checked":""} style="width:22px;height:22px"> <span><b>📣 Puede promocionar campañas en Meta</b><br><span class="note">Viene activado para todos los distribuidores y emprendedores. Le salen tus campañas compartidas, listas para usar con su propio link. Sus prospectos le llegan solo a él.</span></span></label>` : ""}
     ${role()==="admin" && m.tipo===DIST ? (() => { const pp = planPase(id) || {}; return `<div class="eyebrow" style="margin-top:12px">Plan especial de comisiones</div><div class="grid2"><label class="f">Sus propias citas de telemarketing (%)<input class="i" type="number" min="0" step="0.5" id="pp-pro" value="${pp.propio ?? ""}" placeholder="${aporteDe(id)}"></label><label class="f">Citas que tú le das (%)<input class="i" type="number" min="0" step="0.5" id="pp-dir" value="${pp.dir ?? ""}" placeholder="${PASE_PCT()}"></label><label class="f">Citas que le pasa otro distribuidor o director (%)<input class="i" type="number" min="0" step="0.5" id="pp-dist" value="${pp.dist ?? ""}" placeholder="${PASE_PCT()}"></label></div><p class="note" style="margin:4px 0 0">Vacío = reglas normales. La cita que tú le das paga solo ese % (no se le suma el de telemarketing). Si se la pasa otro distribuidor o Andrés, paga ese % (acuerdo entre ellos) y además 5% de telemarketing.</p><div class="row"><button class="btn small" id="pp-save">Guardar plan</button>${m.planPase?`<button class="btn small ghost" id="pp-del">Quitar plan especial</button>`:""}</div>`; })() : ""}
-    ${S.uid===ownerUid() && id!==S.uid && m.role!=="admin" ? `<div class="eyebrow" style="margin-top:12px">Asistente de pagos</div><label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="as-chk" ${m.asistente?"checked":""}> <span>Puede ver y cobrar los pagos de los distribuidores (pestaña <b>Cobros</b>) y marcarlos como pagados</span></label>${m.asistente ? `<label class="row" style="gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="as-solo" ${m.soloAsist?"checked":""}> <span><b>Solo asistente</b> (sin telemarketing): ve solo <b>Pagos</b>, tu <b>Agenda</b> y <b>Reportes</b>. Su historial de llamadas y citas se queda.</span></label>` : ""}` : ""}
+    ${S.uid===ownerUid() && id!==S.uid && m.role!=="admin" ? `<div class="eyebrow" style="margin-top:12px">Asistente de pagos</div><label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="as-chk" ${m.asistente?"checked":""}> <span>Puede ver y cobrar los pagos de los distribuidores (pestaña <b>Cobros</b>) y marcarlos como pagados</span></label>${m.asistente ? `<label class="row" style="gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="as-solo" ${m.soloAsist?"checked":""}> <span><b>Solo asistente</b> (sin telemarketing): ve solo <b>Pagos</b>, tu <b>Agenda</b> y <b>Reportes</b>. Su historial de llamadas y citas se queda.</span></label>` : ""}${m.role==="tele" && !m.upline ? `<div class="eyebrow" style="margin-top:12px">Aprobar ventas</div><label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="ap-chk" ${m.aprueba||m.lider?"checked":""} ${m.lider?"disabled":""}> <span>Puede <b>aprobar o cancelar</b> las ventas de las telemarketers del programa${m.lider?" (la líder ya puede)":""}</span></label>` : ""}` : ""}
     ${S.uid===ownerUid() && id!==S.uid && (m.role==="admin" || m.tipo===DIST) ? `<div class="eyebrow" style="margin-top:12px">Garantizado de las telemarketers</div><div class="row"><label class="f" style="flex:1">Parte que paga (%)<input class="i" type="number" min="0" max="100" step="5" id="gp-v" value="${m.garPct ?? ""}" placeholder="${garPctDe(id)}"></label><button class="btn small" id="gp-save">Guardar</button></div><p class="note" style="margin:4px 0 0">Ahora: <b>${garPctDe(id)}%</b> del sueldo garantizado de cada telemarketer del programa. Se le cobra cada semana en su reporte, aparte del % de sus ventas.</p>` : ""}
     ${role()==="admin" && id!==S.uid && m.role!=="admin" ? (m.bloqueado ? `<div class="banner bad" style="margin-top:10px">🔒 Acceso suspendido desde el ${fmt(m.bloqueado.at,{day:"numeric",month:"short"})}${m.bloqueado.motivo?` · ${esc(m.bloqueado.motivo)}`:""}</div><button class="btn small" id="pf-unbl" style="margin-top:6px">✅ Devolverle el acceso</button>` : `<div class="eyebrow" style="margin-top:12px">Acceso</div><div class="row"><input class="i" id="pf-mot" placeholder="Motivo (ej.: pago pendiente)" maxlength="120" style="flex:1;min-width:180px"><button class="btn small danger" id="pf-bl">🚫 Suspender acceso</button></div><p class="note" style="margin:4px 0 0">No podrá entrar a la app hasta que le devuelvas el acceso. Sus citas y datos no se borran.</p>`) : ""}
     <div class="row" style="margin-top:10px"><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
@@ -2787,6 +2788,7 @@ function openPerfil(id){ const m = S.members[id] || {}; const per = ["semana","m
     const ps = document.getElementById("pp-save"); if (ps) ps.onclick = () => { const v = k => { const x = document.getElementById(k).value.trim(); return x === "" ? "" : +x; }; const plan = {propio:v("pp-pro"), dir:v("pp-dir"), dist:v("pp-dist")};
       if (plan.dir === "" ) plan.dir = PASE_PCT(); if (plan.dist === "") plan.dist = PASE_PCT(); S.db.doc("members/"+id).update({planPase:plan}).then(() => { toast("Plan guardado"); openPerfil(id); }, writeErr); };
     const aso = document.getElementById("as-solo"); if (aso) aso.onchange = () => S.db.doc("members/"+id).update({soloAsist: aso.checked}).then(() => toast(aso.checked ? "Ahora solo ve Pagos, tu Agenda y Reportes" : "Volvió a tener telemarketing"), writeErr);
+    const apc = document.getElementById("ap-chk"); if (apc && !apc.disabled) apc.onchange = () => S.db.doc("members/"+id).update({aprueba: apc.checked}).then(() => toast(apc.checked ? "Ya puede aprobar ventas" : "Ya no aprueba ventas"), writeErr);
     const asc = document.getElementById("as-chk"); if (asc) asc.onchange = () => S.db.doc("members/"+id).update({asistente: asc.checked}).then(() => toast(asc.checked ? "Ahora es asistente de pagos" : "Ya no es asistente de pagos"), writeErr);
     const gps = document.getElementById("gp-save"); if (gps) gps.onclick = () => { const x = document.getElementById("gp-v").value.trim(); S.db.doc("members/"+id).update({garPct: x==="" ? firebase.firestore.FieldValue.delete() : Math.max(0, Math.min(100, +x))}).then(() => { toast("Guardado"); openPerfil(id); }, writeErr); };
     const pfa = document.getElementById("pf-ads"); if (pfa) pfa.onchange = () => S.db.doc("members/"+id).update({anuncios:pfa.checked}).then(() => toast(pfa.checked ? "Ya puede promocionar campañas en Meta" : "Permiso quitado"), writeErr);
@@ -3308,6 +3310,8 @@ async function doBackupAll(){
 }
 /* Recordatorio semanal para Dirección: si pasaron 7 días sin respaldo */
 const esLiderProg = () => role()==="tele" && !!S.me?.lider && !S.me?.upline;
+/* Puede aprobar o cancelar ventas de las telemarketers del programa: la líder, o la telemarketer a quien Katerine le dio permiso */
+const puedeAprobar = () => esLiderProg() || (role()==="tele" && !S.me?.upline && S.me?.aprueba===true);
 /* Cuando una telemarketer del programa sale del equipo, su agenda (citas por confirmar y llamadas guardadas) pasa sola a la líder (Carly), marcada con de quién era */
 async function heredarAgendas(){ if (!esLiderProg() || Date.now() - (S.herAt||0) < 10*60e3) return; S.herAt = Date.now();
   const bajas = Object.entries(S.members||{}).filter(([id,m]) => m.role==="baja" && m.prevRole==="tele" && !m.upline && id!==S.uid);
