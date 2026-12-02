@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612020914"></script>
-<script src="anuncios.js?v=202612020914"></script>
-<script src="tabla.js?v=202612020914"></script>
-<script src="historia.js?v=202612020914"></script>
-<script src="credito.js?v=202612020914"></script>
-<script src="portal-listas.js?v=202612020914"></script>
-<script src="referidos.js?v=202612020914"></script>
-<script src="origen.js?v=202612020914"></script>
-<script src="perfil.js?v=202612020914"></script>
-<script src="propio.js?v=202612020914"></script>
-<script src="juego.js?v=202612020914"></script>
-<script src="depositos.js?v=202612020914"></script>
-<script src="canceladas.js?v=202612020914"></script>
-<script src="transfer.js?v=202612020914"></script>
-<script src="inventario.js?v=202612020914"></script>
+<script src="demo.js?v=202612020938"></script>
+<script src="anuncios.js?v=202612020938"></script>
+<script src="tabla.js?v=202612020938"></script>
+<script src="historia.js?v=202612020938"></script>
+<script src="credito.js?v=202612020938"></script>
+<script src="portal-listas.js?v=202612020938"></script>
+<script src="referidos.js?v=202612020938"></script>
+<script src="origen.js?v=202612020938"></script>
+<script src="perfil.js?v=202612020938"></script>
+<script src="propio.js?v=202612020938"></script>
+<script src="juego.js?v=202612020938"></script>
+<script src="depositos.js?v=202612020938"></script>
+<script src="canceladas.js?v=202612020938"></script>
+<script src="transfer.js?v=202612020938"></script>
+<script src="inventario.js?v=202612020938"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612020914";
+const APP_VER = "202612020938";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1457,7 +1457,7 @@ function garantizadoDirDatos(rg){ const c = planTeleDe(""); const kq = laDate(rg
   const teles = [...byRole("tele"), ...byRole("baja").filter(t => t.prevRole==="tele" && (t.leftAt||0) >= rg[0] && t.sinNomina===false)].filter(t => !t.upline && !t.sinNomina);
   const rows = teles.map(t => { const base = baseGarantizado(t, c.sueldo); const aj = (t.sueldoAj||{})[kq]; const sd = base ? sueldoDe(t, rg, base) : {sueldo:0}; const monto = sueldoCuadreDirDe(base, sd.sueldo, aj); return {t, base, tiene:base>0, monto, ajustado: !!(base && aj!==undefined && aj!==null && aj!=="")}; });
   return {rows, total: r2n(rows.reduce((s,x)=>s+x.monto,0))}; }
-function repartoDatos(rg){ S.cuadreRg = rg; const c = cuadreDatos(rg); const K = ownerUid(); const A = byRole("admin").map(m => m.id).find(id => id!==K) || "";
+function repartoDatos(rg){ const c = cuadreDatos(rg); const K = ownerUid(); const A = byRole("admin").map(m => m.id).find(id => id!==K) || "";
   const nomIds = new Set(c.nom.map(x => x.t.id)); const com = {K:0, A:0, D:0};
   Object.values(S.appts).forEach(a => { if (!nomIds.has(a.teleId) || !a.sale || a.saleStatus!=="aprobada" || a.tipoVisita==="servicio" || !enCorte(a, rg)) return;
     const g = grupoPago(a); const NY = NYC_DIST(); const k = g===K || (NY && g===NY) ? "K" : g===A ? "A" : "D"; com[k] += (+a.amount||0) * costoTM(a) / 100; });
@@ -1467,9 +1467,9 @@ function repartoDatos(rg){ S.cuadreRg = rg; const c = cuadreDatos(rg); const K =
   const sobraD = ingD - com.D; const gar = Math.max(0, c.sueldos - Math.max(0, sobraD)); const mitad = gar/2;
   const garDir = garantizadoDirDatos(rg);
   const dir = cuadreDirRes(ingD, com.K, com.A, c.coms, garDir.total);
-  return {c, A, com, ingD, sobraD, gar, mitad, ponK: com.K + mitad, ponA: com.A + mitad, sobraTotal: Math.max(0, sobraD - c.sueldos), dir, garDir}; }
+  return {rg, c, A, com, ingD, sobraD, gar, mitad, ponK: com.K + mitad, ponA: com.A + mitad, sobraTotal: Math.max(0, sobraD - c.sueldos), dir, garDir}; }
 /* Desglose del cuadre: cada abono (venta aprobada) que suma en cada renglón */
-function desgloseCuadre(tipo){ const rg = S.cuadreRg; if (!rg) return; const K = ownerUid(), NY = NYC_DIST(); const A = byRole("admin").map(m => m.id).find(id => id!==K) || "";
+function desgloseCuadre(tipo, rg){ if (!rg) return; const K = ownerUid(), NY = NYC_DIST(); const A = byRole("admin").map(m => m.id).find(id => id!==K) || "";
   const filas = [];
   if (tipo==="ing" || tipo==="all") Object.values(deudasSemana(rg)).forEach(d => { if (S.members[d.payer]?.role==="admin" || (NY && d.payer===NY)) return; Object.values(d.a).forEach(x => { if (x.to!==K || x.tipo!=="tm") return; x.rows.forEach(r => filas.push({g:"De los socios · "+memberName(d.payer), a:r.a, pct:r.pct, m:r.m})); }); });
   if (tipo!=="ing"){ const nomIds = new Set(commissions(rg, "").map(x => x.t.id));
@@ -1478,17 +1478,17 @@ function desgloseCuadre(tipo){ const rg = S.cuadreRg; if (!rg) return; const K =
       filas.push({g:"Comisión de "+(k==="K" ? "Katerine" : firstName(memberName(A)||"Andrés")), a, pct:costoTM(a), m:(+a.amount||0)*costoTM(a)/100}); }); }
   const grupos = {}; filas.forEach(f => (grupos[f.g] ||= []).push(f)); const tot = filas.reduce((t,f) => t+f.m, 0);
   const tit = {ing:"Comisiones recibidas de los socios", K:"Comisión de Katerine", A:"Comisión de "+firstName(memberName(A)||"Andrés"), all:"Total de comisiones recolectadas"}[tipo];
-  openModal(`<h3>🔍 ${esc(tit)}</h3><p class="note">Cada venta aprobada de la quincena que suma aquí. Total: <b>${money(tot)}</b> · ${filas.length} venta(s).</p>
+  openModal(`<h3>🔍 ${esc(tit)}</h3><p class="note">${fmt(rg[0],{day:"numeric",month:"short"})} al ${fmt(rg[1]-1,{day:"numeric",month:"short"})}. Cada venta aprobada que suma aquí. Total: <b>${money(tot)}</b> · ${filas.length} venta(s).</p><div style="max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain">
     ${Object.keys(grupos).length ? Object.entries(grupos).sort((x,y) => y[1].reduce((t,f)=>t+f.m,0) - x[1].reduce((t,f)=>t+f.m,0)).map(([g, L]) => `<div class="eyebrow" style="margin:12px 0 4px">${esc(g)} · <b>${money(L.reduce((t,f)=>t+f.m,0))}</b></div>
-      <div class="tbl-wrap"><table><thead><tr><th>Cliente</th><th>Vendió</th><th>Telemarketer</th><th class="n">Venta</th><th class="n">%</th><th class="n">Abono</th></tr></thead><tbody>${L.sort((x,y) => (aprobAt(x.a)||0)-(aprobAt(y.a)||0)).map(f => `<tr><td>${esc(nomCli(f.a))}<div class="note">${fmt(aprobAt(f.a)||f.a.when,{day:"numeric",month:"short"})}</div></td><td>${esc(firstName(memberName(f.a.socioId)))}</td><td>${esc(firstName(memberName(f.a.teleId))||"—")}</td><td class="n">${money(+f.a.amount||0)}</td><td class="n">${Math.round(f.pct*100)/100}%</td><td class="n"><b>${money(f.m)}</b></td></tr>`).join("")}</tbody></table></div>`).join("") : `<div class="empty">No hay ventas en este renglón.</div>`}
-    <div class="row" style="margin-top:10px"><button class="btn ghost" data-close>Cerrar</button></div>`); }
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-desg]"); if (b){ e.preventDefault(); desgloseCuadre(b.dataset.desg); } });
+      <div class="list">${L.sort((x,y) => (aprobAt(x.a)||0)-(aprobAt(y.a)||0)).map(f => `<div class="item" style="cursor:default;display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="t">${esc(nomCli(f.a))}</div><div class="m">Aprobada ${fmt(aprobAt(f.a)||f.a.when,{day:"numeric",month:"short"})} · vendió ${esc(firstName(memberName(f.a.socioId)))}${f.a.teleId?" · tele "+esc(firstName(memberName(f.a.teleId))):""}</div></div><div style="text-align:right;white-space:nowrap"><b>${money(f.m)}</b><div class="note">${money(+f.a.amount||0)} × ${Math.round(f.pct*100)/100}%</div></div></div>`).join("")}</div>`).join("") : `<div class="empty">No hay ventas en este renglón.</div>`}
+    </div><div class="row" style="margin-top:10px"><button class="btn ghost" data-close>Cerrar</button></div>`); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-desg]"); if (b){ e.preventDefault(); const [t, a, z] = b.dataset.desg.split("|"); desgloseCuadre(t, [+a, +z]); } });
 function repartoHtml(r){ const L = (t, v, cls) => `<tr${cls?` class="${cls}"`:""}><td>${t}</td><td class="n">${v}</td></tr>`; const D = r.dir || cuadreDirRes(r.ingD, r.com.K, r.com.A, r.c.coms, r.c.sueldos); const nomA = esc(firstName(memberName(r.A)||"Andrés"));
   return `<table>
-    ${L(`<a href="#" data-desg="ing">Comisiones recibidas de los socios (5% de plataforma) 🔍</a>`, money(r.ingD))}
-    ${L(`<a href="#" data-desg="K">Comisión de Katerine (2% o 3% de sus ventas y las de su grupo) 🔍</a>`, money(r.com.K))}
-    ${L(`<a href="#" data-desg="A">Comisión de ${nomA} (2% o 3% de sus ventas y las de su grupo) 🔍</a>`, money(r.com.A))}
-    ${L(`<a href="#" data-desg="all">Total de comisiones recolectadas 🔍</a>`, `<b>${money(D.rec)}</b>`)}
+    ${L(`<a href="#" data-desg="ing|${r.rg[0]}|${r.rg[1]}">Comisiones recibidas de los socios (5% de plataforma) 🔍</a>`, money(r.ingD))}
+    ${L(`<a href="#" data-desg="K|${r.rg[0]}|${r.rg[1]}">Comisión de Katerine (2% o 3% de sus ventas y las de su grupo) 🔍</a>`, money(r.com.K))}
+    ${L(`<a href="#" data-desg="A|${r.rg[0]}|${r.rg[1]}">Comisión de ${nomA} (2% o 3% de sus ventas y las de su grupo) 🔍</a>`, money(r.com.A))}
+    ${L(`<a href="#" data-desg="all|${r.rg[0]}|${r.rg[1]}">Total de comisiones recolectadas 🔍</a>`, `<b>${money(D.rec)}</b>`)}
     ${L("A pagar a las telemarketers en comisiones (2% o 3%, no el 5%)", money(D.comPagar))}
     ${L("Garantizado de las telemarketers (aparte, después de las comisiones)", money(D.gar))}
     ${L("Total a pagar (comisiones + garantizado)", `<b>${money(D.totPagar)}</b>`)}
