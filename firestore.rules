@@ -737,7 +737,10 @@ service cloud.firestore {
     }
     function postOk() {
       return noSecrets()
-        && request.resource.data.keys().hasOnly(['clientId', 'nombre', 'tel', 'email', 'producto', 'pedido', 'carrier', 'tracking', 'entrega', 'entregado', 'recibio', 'recibioAt', 'recibioBy', 'autopay', 'autopayFecha', 'autopayMetodo', 'notas', 'createdAt', 'updatedAt', 'lastSyncAt', 'syncedBy', 'by'])
+        && request.resource.data.keys().hasOnly(['clientId', 'nombre', 'tel', 'email', 'producto', 'pedido', 'carrier', 'tracking', 'entrega', 'entregado', 'recibio', 'recibioAt', 'recibioBy', 'autopay', 'autopayFecha', 'autopayMetodo', 'notas', 'createdAt', 'updatedAt', 'lastSyncAt', 'syncedBy', 'by', 'direccion', 'servicio', 'servicioAt', 'gestion'])
+        && (!('direccion' in request.resource.data) || (request.resource.data.direccion is string && request.resource.data.direccion.size() <= 200))
+        && (!('servicio' in request.resource.data) || request.resource.data.servicio is bool)
+        && (!('gestion' in request.resource.data) || (request.resource.data.gestion is list && request.resource.data.gestion.size() <= 60))
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && request.resource.data.nombre.size() <= 120
@@ -941,7 +944,8 @@ service cloud.firestore {
     }
     function agendaOk() {
       return noSecrets()
-        && request.resource.data.keys().hasOnly(['fecha', 'hora', 'clientId', 'nombre', 'tipo', 'asignada', 'notas', 'estado', 'by', 'createdAt', 'hechoAt', 'dir', 'tel', 'res'])
+        && request.resource.data.keys().hasOnly(['fecha', 'hora', 'clientId', 'nombre', 'tipo', 'asignada', 'notas', 'estado', 'by', 'createdAt', 'hechoAt', 'dir', 'tel', 'res', 'area'])
+        && (!('area' in request.resource.data) || request.resource.data.area in ['cobranza', 'postventa'])
         && (!('dir' in request.resource.data) || (request.resource.data.dir is string && request.resource.data.dir.size() <= 200))
         && (!('tel' in request.resource.data) || (request.resource.data.tel is string && request.resource.data.tel.size() <= 40))
         && (!('res' in request.resource.data) || (request.resource.data.res is string && request.resource.data.res.size() <= 500))

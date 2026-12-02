@@ -79,7 +79,7 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202612021237"></script>
+<script src="logic.js?v=202612021345"></script>
 <script src="../transfer.js?v=202611291323"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
@@ -791,7 +791,7 @@ function openNuevo(pre){
   });
 }
 function ordenDoc(base){
-  return {clientId:base.clientId||"", nombre:base.nombre||"", tel:base.tel||"", email:base.email||"", producto:base.producto||"", pedido:base.pedido||"", carrier:base.carrier||"", tracking:base.tracking||"", entrega:base.entrega||"", entregado:!!base.entregado, recibio:!!base.recibio, recibioAt:base.recibioAt||0, recibioBy:base.recibioBy||"", autopay:!!base.autopay, autopayFecha:base.autopayFecha||"", autopayMetodo:base.autopayMetodo||"", notas:base.notas||"", createdAt:base.createdAt||Date.now(), updatedAt:Date.now(), lastSyncAt:isBot()?Date.now():(base.lastSyncAt||0), syncedBy:isBot()?S.email:(base.syncedBy||""), by:base.by||S.email};
+  return {...(base.direccion ? {direccion:String(base.direccion).slice(0,200)} : {}), ...(base.servicio!==undefined ? {servicio:!!base.servicio, servicioAt:+base.servicioAt||0} : {}), ...(Array.isArray(base.gestion) && base.gestion.length ? {gestion:base.gestion.slice(-60)} : {}), clientId:base.clientId||"", nombre:base.nombre||"", tel:base.tel||"", email:base.email||"", producto:base.producto||"", pedido:base.pedido||"", carrier:base.carrier||"", tracking:base.tracking||"", entrega:base.entrega||"", entregado:!!base.entregado, recibio:!!base.recibio, recibioAt:base.recibioAt||0, recibioBy:base.recibioBy||"", autopay:!!base.autopay, autopayFecha:base.autopayFecha||"", autopayMetodo:base.autopayMetodo||"", notas:base.notas||"", createdAt:base.createdAt||Date.now(), updatedAt:Date.now(), lastSyncAt:isBot()?Date.now():(base.lastSyncAt||0), syncedBy:isBot()?S.email:(base.syncedBy||""), by:base.by||S.email};
 }
 function openTransferir(id){
   const o = S.post[id]; if (!o) return;
@@ -819,6 +819,48 @@ function openTransferir(id){
     };
   });
 }
+/* Guarda la orden; si Firebase todavía tiene las reglas viejas, guarda sin los campos nuevos (y deja lo importante en las notas) */
+async function guardarOrden(id, data){ const ref = id ? S.db.doc("cpost/"+id) : S.db.collection("cpost").doc();
+  try { await ref.set(data); return ref.id; }
+  catch(e){ if (!/permission/i.test(String(e&&e.message||e))) throw e; const d = Object.assign({}, data); const extra = [];
+    if (d.direccion) extra.push("📍 "+d.direccion); if (d.servicio) extra.push("✅ Servicio postventa hecho"+(d.servicioAt?" "+laDate(d.servicioAt):""));
+    (d.gestion||[]).slice(-1).forEach(g => extra.push(laDate(g.at)+" · "+g.txt));
+    delete d.direccion; delete d.servicio; delete d.servicioAt; delete d.gestion; const ya = String(d.notas||"");
+    d.notas = [ya, ...extra.filter(x => !ya.includes(x))].filter(Boolean).join("\n").slice(-2000); await ref.set(d); return ref.id; } }
+/* Detalle de la orden de postventa: datos del cliente, servicio, pago automático y lo que se ha ido gestionando */
+function verOrden(id){ const o = S.post[id]; if (!o) return openOrden(id); const c = o.clientId && S.cli[o.clientId] || {};
+  const tel = String(o.tel||c.tel||"").replace(/\D/g,"").slice(-10); const dir = o.direccion || c.direccion || ""; const nom = (o.clientId && S.cli[o.clientId] ? nombreDe(c) : "") || o.nombre || "Cliente";
+  const hist = (o.gestion||[]).slice().sort((a,b) => b.at - a.at);
+  openModal(`<h3>📦 ${esc(nom)}</h3>
+    ${tel.length===10?`<p style="margin:0 0 8px;font-size:20px"><a href="tel:+1${tel}" style="color:inherit"><b>📞 (${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}</b></a></p><div class="row" style="gap:6px;margin-bottom:8px"><a class="btn small" href="tel:+1${tel}">📞 Llamar</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/1${tel}">WhatsApp</a></div>`:`<p class="note">Sin teléfono. Agrégalo en ✏️ Editar orden.</p>`}
+    ${dir?`<p>📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}">${esc(dir)}</a></p>`:`<p class="note">Sin dirección. Agrégala en ✏️ Editar orden.</p>`}
+    <div class="m" style="margin-bottom:8px">${esc(o.producto||"Sin producto")} · ${o.entrega?"Entrega "+esc(o.entrega):"sin fecha"} · ${o.entregado?"Entregado":"En camino"} · ${o.recibio?"Cliente confirmó":"Sin confirmar"}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="tag ${o.servicio?"tg-good":"tg-warn"}">${o.servicio?"✅ Servicio postventa hecho"+(o.servicioAt?" · "+esc(laDate(o.servicioAt).slice(5)):""):"⏳ Falta el servicio postventa"}</span><span class="tag ${o.autopay?"tg-good":"tg-warn"}">${o.autopay?"💳 Pago automático"+(o.autopayFecha?" · "+esc(o.autopayFecha):"")+(o.autopayMetodo?" · "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo):""):"⏳ Sin pago automático"}</span></div>
+    ${o.notas?`<p class="note" style="white-space:pre-wrap">${esc(o.notas)}</p>`:""}
+    <div class="eyebrow" style="margin-top:8px">Anotar gestión</div>
+    <label class="f">¿Qué pasó?<textarea class="i" id="vo-txt" maxlength="400" placeholder="Ej.: se le hizo el servicio, quedó de programar el pago el 15, no contestó…"></textarea></label>
+    <div class="grid2">
+      <label class="f">Servicio postventa<select class="i" id="vo-sv"><option value="no" ${o.servicio?"":"selected"}>Falta</option><option value="si" ${o.servicio?"selected":""}>Ya se hizo</option></select></label>
+      <label class="f">Pago automático<select class="i" id="vo-au"><option value="no" ${o.autopay?"":"selected"}>No programado</option><option value="si" ${o.autopay?"selected":""}>Programado</option></select></label>
+      <label class="f">Fecha del primer pago automático<input class="i" type="date" id="vo-af" value="${esc(o.autopayFecha||"")}"></label>
+      <label class="f">Método<select class="i" id="vo-am"><option value="">—</option>${Object.entries(METODO_AUTO).map(([k,l]) => `<option value="${k}" ${o.autopayMetodo===k?"selected":""}>${l}</option>`).join("")}</select></label>
+      <label class="f">Monto mensual $<input class="i" type="number" inputmode="decimal" id="vo-mo" placeholder="opcional"></label>
+    </div>
+    <p class="note">Si lo marcas como programado con fecha, también queda en <b>Pagos automáticos</b> y al día siguiente sale para revisar si pasó.</p>
+    <div class="row"><button class="btn" id="vo-ok">Guardar gestión</button><button class="btn ghost" id="vo-ed">✏️ Editar orden</button><button class="btn ghost" data-close>Cerrar</button></div>
+    ${hist.length?`<div class="eyebrow" style="margin-top:12px">Historial</div><div class="list">${hist.map(g => `<div class="item" style="cursor:default;display:block"><div class="m"><b>${esc(fmtFecha(g.at))}</b> · ${esc(first(nameOf(g.by))||g.by||"")}</div><div>${esc(g.txt)}</div></div>`).join("")}</div>`:""}`, () => {
+    $("#vo-ed").onclick = () => { closeModal(); openOrden(id); };
+    $("#vo-ok").onclick = async () => { const txt = qv("vo-txt").trim(); const sv = qv("vo-sv")==="si", au = qv("vo-au")==="si", af = qv("vo-af"), am = qv("vo-am"), mo = +qv("vo-mo")||0;
+      const cambios = []; if (sv && !o.servicio) cambios.push("servicio postventa hecho"); if (au && (!o.autopay || af!==(o.autopayFecha||""))) cambios.push("pago automático programado"+(af?" para el "+af:""));
+      if (!txt && !cambios.length && au===!!o.autopay && sv===!!o.servicio && am===(o.autopayMetodo||"")) return toast("Escribe qué pasó o cambia algo");
+      const g = {at:Date.now(), by:S.email, txt:[txt, cambios.length ? "("+cambios.join(", ")+")" : ""].filter(Boolean).join(" ").slice(0,400)};
+      const data = ordenDoc(Object.assign({}, o, {servicio:sv, servicioAt: sv ? (o.servicioAt||Date.now()) : 0, autopay:au, autopayFecha: au ? af : "", autopayMetodo: au ? am : (o.autopayMetodo||""), gestion:[...(o.gestion||[]), g]}));
+      try { await guardarOrden(id, data);
+        if (au && af && !(o.autopay && o.autopayFecha===af)){ const ya = Object.values(S.autos||{}).some(x => (o.clientId && x.clientId===o.clientId) || (!o.clientId && x.nombre===o.nombre && x.fecha===af));
+          if (!ya) await S.db.collection("cautopago").add(autoFila({clientId:o.clientId||"", nombre:nom, cuenta:(c.cuenta||""), dia:+af.slice(8,10), fecha:"", monto:mo, metodo:am||"tarjeta", notas:"Programado desde postventa"}, S.email)).catch(e => console.log("autopago", e)); }
+        if (o.clientId && txt) logAct(o.clientId, {tipo:"nota", resultado:"", mensaje:"Postventa: "+g.txt}).catch(()=>{});
+        closeModal(); toast("Gestión guardada"); } catch(e){ err(e); } }; }); }
+const fmtFecha = ms => { try { return new Date(ms).toLocaleString("es-US",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}); } catch { return ""; } };
 function openOrden(id){
   const o = id ? (S.post[id]||{}) : {};
   const opts = Object.entries(S.cli).sort((a,b)=>String(a[1].nombre||"").localeCompare(String(b[1].nombre||"")));
@@ -826,6 +868,7 @@ function openOrden(id){
     <label class="f">Cliente de la lista<select class="i" id="o-cli"><option value="">Escribir el nombre</option>${opts.map(([cid,c]) => `<option value="${esc(cid)}" ${o.clientId===cid?"selected":""}>${esc(nombreDe(c)||cid)}</option>`).join("")}</select></label>
     <label class="f">Nombre<input class="i" id="o-n" value="${esc(o.nombre||"")}"></label>
     <label class="f">Teléfono<input class="i" id="o-t" value="${esc(o.tel||"")}"></label>
+    <label class="f" style="grid-column:1/-1">Dirección<input class="i" id="o-d" value="${esc(o.direccion||(o.clientId&&S.cli[o.clientId]?S.cli[o.clientId].direccion||"":""))}"></label>
     <label class="f">Producto<input class="i" id="o-p" value="${esc(o.producto||"")}"></label>
     <label class="f">Paquetería<input class="i" id="o-c" value="${esc(o.carrier||"")}" placeholder="UPS"></label>
     <label class="f">Rastreo<input class="i" id="o-tr" value="${esc(o.tracking||"")}"></label>
@@ -844,8 +887,8 @@ function openOrden(id){
       const nombre = qv("o-n").trim() || (S.cli[qv("o-cli")]||{}).nombre || "";
       if (!nombre) return toast("Escribe el cliente");
       const recibio = qv("o-re")==="si";
-      const data = ordenDoc(Object.assign({}, o, {clientId:qv("o-cli"), nombre, tel:qv("o-t").trim(), producto:qv("o-p").trim(), carrier:qv("o-c").trim(), tracking:qv("o-tr").trim(), entrega:qv("o-e"), entregado:qv("o-en")==="si", recibio, recibioAt: recibio ? (o.recibioAt || (qv("o-rf")?laToMs(qv("o-rf"),"12:00"):Date.now())) : 0, recibioBy: recibio ? (o.recibioBy||S.email) : "", autopay:qv("o-au")==="si", autopayFecha:qv("o-af"), autopayMetodo:qv("o-am"), notas:qv("o-no").slice(0,2000), by:o.by||S.email, createdAt:o.createdAt||Date.now()}));
-      try { if (id) await S.db.doc("cpost/"+id).set(data); else await S.db.collection("cpost").add(data); closeModal(); toast("Orden guardada"); } catch(e){ err(e); }
+      const data = ordenDoc(Object.assign({}, o, {clientId:qv("o-cli"), nombre, tel:qv("o-t").trim(), direccion:qv("o-d").trim(), producto:qv("o-p").trim(), carrier:qv("o-c").trim(), tracking:qv("o-tr").trim(), entrega:qv("o-e"), entregado:qv("o-en")==="si", recibio, recibioAt: recibio ? (o.recibioAt || (qv("o-rf")?laToMs(qv("o-rf"),"12:00"):Date.now())) : 0, recibioBy: recibio ? (o.recibioBy||S.email) : "", autopay:qv("o-au")==="si", autopayFecha:qv("o-af"), autopayMetodo:qv("o-am"), notas:qv("o-no").slice(0,2000), by:o.by||S.email, createdAt:o.createdAt||Date.now()}));
+      try { await guardarOrden(id, data); closeModal(); toast("Orden guardada"); } catch(e){ err(e); }
     };
   });
 }
@@ -963,7 +1006,7 @@ function accRapidas(a){ const t = (String(a.tel||"").replace(/\D/g,"").slice(-10
   const cc = a.clientId && S.cli[a.clientId]; const dir = a.dir || (String(a.notas||"").match(DIR_RX)||[])[1] || (cc && cc.direccion) || "";
   if (t.length!==10 && !dir) return "";
   return `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${t.length===10?`<a class="btn small" href="tel:+1${t}">📞 Llamar</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/1${t}">WhatsApp</a>`:""}${dir?`<a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir.trim())}">📍 Mapa</a>`:""}</div>`; }
-function agendaFila(base, by){ return {fecha:base.fecha||today(), hora:String(base.hora||"09:00").slice(0,8), clientId:base.clientId||"", nombre:String(base.nombre||"").slice(0,120), tipo:AGENDA_TIPO[base.tipo]?base.tipo:"llamar", asignada:String(base.asignada||S.email).slice(0,80), notas:String(base.notas||"").slice(0,800), estado:base.estado==="hecho"?"hecho":"pendiente", by:by||S.email, createdAt:base.createdAt||Date.now(), hechoAt:+base.hechoAt||0, ...(base.dir ? {dir:String(base.dir).slice(0,200)} : {}), ...(base.tel ? {tel:String(base.tel).slice(0,40)} : {}), ...(base.res ? {res:String(base.res).slice(0,500)} : {})}; }
+function agendaFila(base, by){ return {fecha:base.fecha||today(), hora:String(base.hora||"09:00").slice(0,8), clientId:base.clientId||"", nombre:String(base.nombre||"").slice(0,120), tipo:AGENDA_TIPO[base.tipo]?base.tipo:"llamar", asignada:String(base.asignada||S.email).slice(0,80), notas:String(base.notas||"").slice(0,800), estado:base.estado==="hecho"?"hecho":"pendiente", by:by||S.email, createdAt:base.createdAt||Date.now(), hechoAt:+base.hechoAt||0, ...(base.dir ? {dir:String(base.dir).slice(0,200)} : {}), ...(base.tel ? {tel:String(base.tel).slice(0,40)} : {}), ...(base.res ? {res:String(base.res).slice(0,500)} : {}), ...(base.area==="postventa"||base.area==="cobranza" ? {area:base.area} : {})}; }
 function genteMails(){ const g = Object.entries(staff()); const k = S.owners[0]; if (k && !staff()[k]) g.unshift([k,{name:"⭐ Katerine (sale en su agenda de Lunaya)"}]); if (isBot() && S.email && !staff()[S.email] && S.email!==k) g.unshift([S.email,{name:"Bot"}]); return g; }
 function optsGente(sel, conEquipo){ return (conEquipo ? `<option value="equipo" ${sel==="equipo"?"selected":""}>👥 Compartida (todas)</option>` : "") + genteMails().map(([em,v]) => `<option value="${esc(em)}" ${sel===em?"selected":""}>${esc(v.name||em)}</option>`).join(""); }
 function optsCli(sel){ return `<option value="">Sin cuenta ligada</option>`+Object.entries(S.cli).sort((a,b)=>nombreDe(a[1]).localeCompare(nombreDe(b[1]),"es")).map(([id,c]) => `<option value="${esc(id)}" ${sel===id?"selected":""}>${esc(nombreDe(c)||id)}${c.cuenta?" · "+esc(c.cuenta):""}</option>`).join(""); }
@@ -1015,6 +1058,7 @@ function openAgenda(id){ const a = id ? (S.agenda[id]||{}) : {asignada:S.email, 
     <label class="f">Fecha<input class="i" type="date" id="ag-f" value="${esc(a.fecha||today())}"></label>
     <label class="f">Hora<input class="i" type="time" id="ag-h" value="${esc((a.hora||"09:00").slice(0,5))}"></label>
     <label class="f">Cuenta<select class="i" id="ag-cli">${optsCli(a.clientId||"")}</select></label>
+    <label class="f">Área<select class="i" id="ag-ar">${(() => { const def = a.area || (S.view==="post" || (a.clientId && (S.cli[a.clientId]||{}).etapa==="postventa") ? "postventa" : "cobranza"); return `<option value="cobranza" ${def==="cobranza"?"selected":""}>💳 Cobranza</option><option value="postventa" ${def==="postventa"?"selected":""}>📦 Servicio postventa</option>`; })()}</select></label>
     <label class="f">Nombre si no está en la lista<input class="i" id="ag-n" value="${esc(a.nombre||"")}"></label>
     <label class="f">Tipo<select class="i" id="ag-t">${Object.entries(AGENDA_TIPO).map(([k,l]) => `<option value="${k}" ${(a.tipo||"llamar")===k?"selected":""}>${l}</option>`).join("")}</select></label>
     <label class="f">Asignada a<select class="i" id="ag-as">${optsGente(a.asignada||S.email, true)}</select></label>
@@ -1026,14 +1070,14 @@ function openAgenda(id){ const a = id ? (S.agenda[id]||{}) : {asignada:S.email, 
   </div><div class="row"><button class="btn" id="ag-ok">Guardar</button><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
     $("#ag-ok").onclick = async () => { const cid = qv("ag-cli"); const c = S.cli[cid]; const nombre = qv("ag-n").trim() || (c&&c.nombre) || ""; if (!nombre) return toast("Escribe el cliente");
       const data = agendaFila(Object.assign({}, a, {fecha:qv("ag-f")||today(), hora:qv("ag-h")||"09:00", clientId:cid, nombre, tipo:qv("ag-t"), asignada:qv("ag-as")||S.email, notas:qv("ag-no"), estado:(document.getElementById("ag-es")?.value)||a.estado||"pendiente", hechoAt:(document.getElementById("ag-es")?.value==="pendiente") ? 0 : (a.hechoAt||(document.getElementById("ag-es")?.value==="hecho"?Date.now():0)), createdAt:a.createdAt||Date.now(),
-        tel:qv("ag-tel").trim() || (c&&c.tel) || "", dir:qv("ag-dir").trim() || (c&&c.direccion) || ""}), a.by||S.email);
+        tel:qv("ag-tel").trim() || (c&&c.tel) || "", dir:qv("ag-dir").trim() || (c&&c.direccion) || "", area:qv("ag-ar")||"cobranza"}), a.by||S.email);
       const guardar = d => id ? S.db.doc("cagenda/"+id).set(d) : S.db.collection("cagenda").add(d);
       const kat = document.getElementById("ag-kat")?.checked && data.asignada!==S.owners[0];
       if (kat) { try { await S.db.collection("cagenda").add(Object.assign({}, data, {asignada:S.owners[0]})); } catch(e){ const d3 = Object.assign({}, data, {asignada:S.owners[0]}); const ex = [d3.tel?"📞 "+d3.tel:"", d3.dir?"📍 "+d3.dir:""].filter(Boolean).join(" · "); delete d3.tel; delete d3.dir; delete d3.res; if (d3.tipo==="visita") d3.tipo = "ir"; d3.notas = [d3.notas, ex].filter(Boolean).join("\n").slice(0,800); try { await S.db.collection("cagenda").add(d3); } catch(e2){ console.log(e2); } } }
       try { await guardar(data); closeModal(); toast(data.asignada===S.owners[0] ? "Cita guardada · ya le sale a Katerine en su agenda" : "Cita guardada"); }
       catch(e){ /* reglas viejas en Firebase: se guarda igual, con el teléfono y la dirección dentro de las notas */
         if (!/permission/i.test(String(e&&e.message||e))) return err(e);
-        const d2 = Object.assign({}, data); const ex = [d2.tel?"📞 "+d2.tel:"", d2.dir?"📍 "+d2.dir:""].filter(Boolean).join(" · "); delete d2.tel; delete d2.dir; delete d2.res; if (d2.tipo==="visita"){ d2.tipo = "ir"; } const dig = String(data.tel||"").replace(/\D/g,"").slice(-10); const ya = dig && String(d2.notas||"").replace(/\D/g,"").includes(dig); d2.notas = notasLimpias([d2.notas, ya ? "" : ex].filter(Boolean).join("\n")).slice(0,800);
+        const d2 = Object.assign({}, data); const ex = [d2.tel?"📞 "+d2.tel:"", d2.dir?"📍 "+d2.dir:""].filter(Boolean).join(" · "); delete d2.tel; delete d2.dir; delete d2.res; if (d2.area==="postventa") d2.notas = ["📦 Postventa", d2.notas].filter(Boolean).join("\n"); delete d2.area; if (d2.tipo==="visita"){ d2.tipo = "ir"; } const dig = String(data.tel||"").replace(/\D/g,"").slice(-10); const ya = dig && String(d2.notas||"").replace(/\D/g,"").includes(dig); d2.notas = notasLimpias([d2.notas, ya ? "" : ex].filter(Boolean).join("\n")).slice(0,800);
         try { await guardar(d2); closeModal(); toast("Cita guardada"); } catch(e2){ err(e2); } } };
   });
 }
@@ -1206,7 +1250,7 @@ function bind(){
   all("[data-rev]", b => b.onclick = ev => { ev.stopPropagation(); const [id,fecha,res] = b.dataset.rev.split("|"); resolverRev(id, fecha, res); });
   const dk = $("#ag-drive-ok"); if (dk) dk.onclick = async () => { const url = qv("ag-drive").trim(); if (url && !/^https:\/\//i.test(url)) return toast("El enlace tiene que empezar con https://"); try { await S.db.doc("cautolink/main").set({url, by:S.email, updatedAt:Date.now()}); toast("Enlace guardado"); } catch(e){ err(e); } };
   const fl = $("#ag-file"); if (fl) fl.onchange = async () => { const f = fl.files && fl.files[0]; fl.value = ""; if (!f) return; try { await importarAutos(f); } catch(e){ toast("No se pudo leer el archivo. Prueba con CSV o Excel."); console.log(e); } };
-  all("[data-ord]", b => b.onclick = () => openOrden(b.dataset.ord));
+  all("[data-ord]", b => b.onclick = () => verOrden(b.dataset.ord));
   all("[data-trans]", b => b.onclick = ev => { ev.stopPropagation(); openTransferir(b.dataset.trans); });
   all("[data-trem]", b => b.onclick = () => { S.f.trem = b.dataset.trem; render(); });
   all("[data-tpost]", b => b.onclick = () => { S.f.tpost = b.dataset.tpost; render(); });
