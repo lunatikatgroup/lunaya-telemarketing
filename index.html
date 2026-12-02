@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612021348"></script>
-<script src="anuncios.js?v=202612021348"></script>
-<script src="tabla.js?v=202612021348"></script>
-<script src="historia.js?v=202612021348"></script>
-<script src="credito.js?v=202612021348"></script>
-<script src="portal-listas.js?v=202612021348"></script>
-<script src="referidos.js?v=202612021348"></script>
-<script src="origen.js?v=202612021348"></script>
-<script src="perfil.js?v=202612021348"></script>
-<script src="propio.js?v=202612021348"></script>
-<script src="juego.js?v=202612021348"></script>
-<script src="depositos.js?v=202612021348"></script>
-<script src="canceladas.js?v=202612021348"></script>
-<script src="transfer.js?v=202612021348"></script>
-<script src="inventario.js?v=202612021348"></script>
+<script src="demo.js?v=202612021349"></script>
+<script src="anuncios.js?v=202612021349"></script>
+<script src="tabla.js?v=202612021349"></script>
+<script src="historia.js?v=202612021349"></script>
+<script src="credito.js?v=202612021349"></script>
+<script src="portal-listas.js?v=202612021349"></script>
+<script src="referidos.js?v=202612021349"></script>
+<script src="origen.js?v=202612021349"></script>
+<script src="perfil.js?v=202612021349"></script>
+<script src="propio.js?v=202612021349"></script>
+<script src="juego.js?v=202612021349"></script>
+<script src="depositos.js?v=202612021349"></script>
+<script src="canceladas.js?v=202612021349"></script>
+<script src="transfer.js?v=202612021349"></script>
+<script src="inventario.js?v=202612021349"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612021348";
+const APP_VER = "202612021349";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1987,6 +1987,27 @@ function cagDiaHtml(day){ const L = Object.entries(S.cag||{}).filter(([,x]) => x
     return `<button class="item" data-cag="${id}" style="border-left:6px solid ${AG_COL[k][0]};background:linear-gradient(90deg,${AG_COL[k][0]}18,transparent 70%)"><div style="flex:1"><div class="t"><b>${horaTxt(at)}</b> · ${esc(x.nombre||"Cliente")}</div><div class="m">${AG_COL[k][1]}${atr?" · ⚠️ atrasada ("+fmt(at,{day:"numeric",month:"short"})+")":""}${x.dir?" · 📍 "+esc(x.dir):""}${x.notas?" · "+esc(notasLimpias(x.notas).replace(/\n/g," · ")):""}</div></div><span class="pill acc">Abrir</span></button>`; }).join("")}</div>`:""}`; }
 /* Notas de cobranza: quita las líneas repetidas (teléfono/dirección que se guardaron dos veces) */
 function notasLimpias(n){ const vis = new Set(); return String(n||"").split("\n").filter(l => { const k = l.toLowerCase().replace(/[^a-z0-9]/g,""); if (!k) return true; if (vis.has(k)) return false; vis.add(k); return true; }).join("\n").trim(); }
+/* Editar todo de una cita de Cobranza/Postventa desde Lunaya: fecha, hora, cliente, teléfono, dirección, tipo, área y notas */
+function editarCag(id){ const x = (S.cag||{})[id] || (S.cagK||{})[id]; if (!x) return; const tel0 = x.tel || ((String(x.notas||"").match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)||[])[0]) || ""; const dir0 = x.dir || ((String(x.notas||"").match(/📍\s*([^·\n]+)/)||[])[1]||"").trim();
+  const area0 = x.area || (/postventa/i.test(String(x.notas||"").slice(0,40)) ? "postventa" : "cobranza");
+  openModal(`<h3>✏️ Editar cita</h3><div class="grid2">
+    <label class="f">Fecha<input class="i" type="date" id="ce-f" value="${esc(x.fecha||today())}"></label>
+    <label class="f">Hora<input class="i" type="time" id="ce-h" value="${esc(String(x.hora||"09:00").slice(0,5))}"></label>
+    <label class="f">Cliente<input class="i" id="ce-n" value="${esc(x.nombre||"")}"></label>
+    <label class="f">Teléfono<input class="i" id="ce-t" value="${esc(tel0)}"></label>
+    <label class="f" style="grid-column:1/-1">Dirección<input class="i" id="ce-d" value="${esc(dir0)}"></label>
+    <label class="f">Qué hay que hacer<select class="i" id="ce-ti">${Object.entries(CAG_TXT).map(([k,l]) => `<option value="${k}" ${x.tipo===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <label class="f">Área<select class="i" id="ce-ar"><option value="cobranza" ${area0==="cobranza"?"selected":""}>💳 Cobranza</option><option value="postventa" ${area0==="postventa"?"selected":""}>📦 Servicio postventa</option></select></label>
+    <label class="f" style="grid-column:1/-1">Notas<textarea class="i" id="ce-no" maxlength="800">${esc(notasLimpias(String(x.notas||"").replace(/^📦 Postventa\n?/,"")))}</textarea></label></div>
+    <div class="row"><button class="btn" id="ce-ok">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`, () => {
+    $("#ce-ok").onclick = async () => { const f = $("#ce-f").value, h = $("#ce-h").value, n = $("#ce-n").value.trim(); if (!f || !h || !n) return toast("Pon fecha, hora y cliente");
+      const tel = $("#ce-t").value.trim().slice(0,40), dir = $("#ce-d").value.trim().slice(0,200), area = $("#ce-ar").value, notas = $("#ce-no").value.trim().slice(0,800);
+      const ref = S.db.doc("cagenda/"+id); const b = $("#ce-ok"); b.disabled = true;
+      try { await ref.update({fecha:f, hora:h, nombre:n.slice(0,120), tipo:$("#ce-ti").value, notas, tel, dir, area}); }
+      catch(e){ /* reglas viejas en Firebase: teléfono, dirección y área se guardan dentro de las notas */
+        try { const ex = [area==="postventa"?"📦 Postventa":"", tel?"📞 "+tel:"", dir?"📍 "+dir:""].filter(Boolean); await ref.update({fecha:f, hora:h, nombre:n.slice(0,120), tipo:["visita","ir","entrega","otro","llamar"].includes($("#ce-ti").value)?$("#ce-ti").value:"llamar", notas:notasLimpias([ex.join(" · "), notas].filter(Boolean).join("\n")).slice(0,800)}); }
+        catch(e2){ b.disabled = false; return writeErr(e2); } }
+      closeModal(); toast("Cita guardada · "+fmt(laToMs(f,h),{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})); }; }); }
 function openCag(id){ const x0 = (S.cag||{})[id] || (S.cagK||{})[id]; if (!x0) return; const nm = String(x0.notas||"").match(/\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})/); const dm = String(x0.notas||"").match(/📍\s*([^·\n]+)/);
   const x = Object.assign({}, x0, {dir: x0.dir || (dm ? dm[1].trim() : "")}); const t = String(x0.tel||"").replace(/\D/g,"").slice(-10) || (nm ? nm[1]+nm[2]+nm[3] : ""); const k = CAG_K(x.tipo, x);
   openModal(`<h3 style="border-left:6px solid ${AG_COL[k][0]};padding-left:10px">${esc(x.nombre||"Cliente")}</h3>
@@ -1995,11 +2016,10 @@ function openCag(id){ const x0 = (S.cag||{})[id] || (S.cagK||{})[id]; if (!x0) r
     ${x.dir?`<p>📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.dir)}">${esc(x.dir)}</a></p>`:""}
     ${x.notas?`<p style="white-space:pre-wrap">${esc(notasLimpias(x.notas))}</p>`:""}
     ${x.estado==="hecho" ? `<div class="banner good">✅ Hecha${x.res?": "+esc(x.res):""}</div><div class="row"><button class="btn ghost" data-close>Cerrar</button></div>` :
-    `<details style="margin:6px 0 10px"><summary style="cursor:pointer;font-weight:700">🕑 Cambiar fecha u hora</summary><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input class="i" type="date" id="cag-f" value="${esc(x.fecha||today())}" style="width:auto"><input class="i" type="time" id="cag-h" value="${esc(String(x.hora||"09:00").slice(0,5))}" style="width:auto"><button class="btn small" id="cag-mv">Guardar</button></div></details>
+    `<div class="row" style="margin:6px 0 10px"><button class="btn small ghost" id="cag-ed">✏️ Editar o reprogramar</button></div>
     <label class="f">¿Qué pasó? (lo ve la chica de cobranza)<textarea class="i" id="cag-r" maxlength="480" placeholder="Ej.: pagó $150, quedó de pagar el viernes, no estaba…"></textarea></label>
     <div class="row"><button class="btn" id="cag-ok">✅ Marcar como hecha</button><button class="btn ghost" data-close>Cerrar</button></div>`}`, () => {
-    const mv = document.getElementById("cag-mv"); if (mv) mv.onclick = async () => { const f = $("#cag-f").value, h = $("#cag-h").value; if (!f || !h) return toast("Escoge fecha y hora"); mv.disabled = true;
-      try { await S.db.doc("cagenda/"+id).update({fecha:f, hora:h}); closeModal(); toast("Cita cambiada a "+fmt(laToMs(f,h),{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})); } catch(e){ mv.disabled = false; writeErr(e); } };
+    const ed = document.getElementById("cag-ed"); if (ed) ed.onclick = () => editarCag(id);
     const cp = document.getElementById("cag-cp"); if (cp) cp.onclick = () => { const v = `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}`; try { navigator.clipboard.writeText(v).then(() => toast("Número copiado: "+v), () => toast(v)); } catch { toast(v); } };
     const b = document.getElementById("cag-ok"); if (b) b.onclick = async () => { const r = (document.getElementById("cag-r").value||"").trim().slice(0,480); b.disabled = true;
       const quien = firstName2(S.me?.name || "Katerine");
