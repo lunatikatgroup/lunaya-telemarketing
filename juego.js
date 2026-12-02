@@ -281,7 +281,10 @@ const PORTADAS = {ruleta:["portada-ad.jpg?v=3"], rasca:["portada-raspa2.jpg?v=1"
    Solo corre si el link del anuncio trae &px=<id> y ese id está en esta lista. Nunca en «prueba» ni en links de clientes sin px.
    Avisa a Meta cuando alguien entra (PageView) y cuando deja sus datos (Lead), para que Meta busque gente que sí deja sus datos. */
 const PIXELES_OK = ["4594300400782142"];
-const pxId = () => { try { const v = new URLSearchParams(location.search).get("px") || ""; return PIXELES_OK.includes(v) ? v : ""; } catch { return ""; } };
+/* Juegos de anuncios que ya están corriendo: el píxel se activa por el código del juego, sin tener que cambiar el link del anuncio */
+const PIXEL_POR_JUEGO = {RNHUPUPL: "4594300400782142"}; /* Ruleta San Diego (Kalud) */
+const pxId = () => { try { const qs = new URLSearchParams(location.search); const v = qs.get("px") || ""; if (PIXELES_OK.includes(v)) return v;
+  const porJ = PIXEL_POR_JUEGO[qs.get("j") || ""]; return porJ && qs.get("utm_source")==="meta" ? porJ : ""; } catch { return ""; } };
 function pxInit(){ try { const id = pxId(); const qs = new URLSearchParams(location.search); if (!id || window.fbq || qs.get("prueba") || qs.get("demo")) return;
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
   fbq("init", id); fbq("track", "PageView"); } catch(e){ console.log("px", e); } }
