@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612020938"></script>
-<script src="anuncios.js?v=202612020938"></script>
-<script src="tabla.js?v=202612020938"></script>
-<script src="historia.js?v=202612020938"></script>
-<script src="credito.js?v=202612020938"></script>
-<script src="portal-listas.js?v=202612020938"></script>
-<script src="referidos.js?v=202612020938"></script>
-<script src="origen.js?v=202612020938"></script>
-<script src="perfil.js?v=202612020938"></script>
-<script src="propio.js?v=202612020938"></script>
-<script src="juego.js?v=202612020938"></script>
-<script src="depositos.js?v=202612020938"></script>
-<script src="canceladas.js?v=202612020938"></script>
-<script src="transfer.js?v=202612020938"></script>
-<script src="inventario.js?v=202612020938"></script>
+<script src="demo.js?v=202612021044"></script>
+<script src="anuncios.js?v=202612021044"></script>
+<script src="tabla.js?v=202612021044"></script>
+<script src="historia.js?v=202612021044"></script>
+<script src="credito.js?v=202612021044"></script>
+<script src="portal-listas.js?v=202612021044"></script>
+<script src="referidos.js?v=202612021044"></script>
+<script src="origen.js?v=202612021044"></script>
+<script src="perfil.js?v=202612021044"></script>
+<script src="propio.js?v=202612021044"></script>
+<script src="juego.js?v=202612021044"></script>
+<script src="depositos.js?v=202612021044"></script>
+<script src="canceladas.js?v=202612021044"></script>
+<script src="transfer.js?v=202612021044"></script>
+<script src="inventario.js?v=202612021044"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612020938";
+const APP_VER = "202612021044";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1866,7 +1866,7 @@ function recCard(){ const l = Object.entries(S.recs||{}).filter(([,x]) => !x.hec
       <div class="row" style="gap:6px">${t ? `<a class="btn small" href="tel:+1${t}">📞 Llamar</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/1${t}">WhatsApp</a>` : ""}<a class="btn small ghost" target="_blank" rel="noopener" href="${esc(recCal(x))}">📅</a><button class="btn small ghost" data-rec-ok="${id}">✅ Listo</button><button class="btn small ghost" data-rec-del="${id}" aria-label="Borrar">🗑️</button></div></div>`; }).join("")}</div>` : ""}</div>`; }
 /* Aviso en el teléfono cuando llega la hora (con la app abierta) */
 const recAvisados = new Set();
-setInterval(() => { Object.entries(S.recs||{}).forEach(([id,x]) => { if (!x.hecho && x.tipo!=="precita" && x.when <= Date.now() && x.when > Date.now() - 30*60e3 && !recAvisados.has(id)){ recAvisados.add(id); const act = x.tipo==="actividad"; avisar(act ? "📌 Es hora de: "+(x.nombre||"tu actividad") : "⏰ Hora de llamar", act ? (x.nota||"") : `${x.nombre||"Cliente"}${x.tel?" · "+telFmtX(x.tel):""}${x.nota?" · "+x.nota:""}`); toast(act ? `📌 Es hora de: ${x.nombre||"tu actividad"}` : `⏰ Hora de llamar a ${x.nombre||"tu cliente"}`); render(); } }); }, 30e3);
+setInterval(() => { Object.entries(S.recs||{}).forEach(([id,x]) => { if (!x.hecho && x.tipo!=="precita" && x.when <= Date.now() && x.when > Date.now() - 30*60e3 && !recAvisados.has(id)){ recAvisados.add(id); if (yaAvisado("rec|"+id+"|"+x.when)) return; const act = x.tipo==="actividad"; avisar(act ? "📌 Es hora de: "+(x.nombre||"tu actividad") : "⏰ Hora de llamar", act ? (x.nota||"") : `${x.nombre||"Cliente"}${x.tel?" · "+telFmtX(x.tel):""}${x.nota?" · "+x.nota:""}`); toast(act ? `📌 Es hora de: ${x.nombre||"tu actividad"}` : `⏰ Hora de llamar a ${x.nombre||"tu cliente"}`); render(); } }); }, 30e3);
 /* ===== Mensaje del día (cambia solo cada día) ===== */
 const MOTIVA = [
   ["Todo lo puedo en Cristo que me fortalece.", "Filipenses 4:13"],
@@ -2352,6 +2352,9 @@ function pendBanner(){ const l = sinReporte(); if (!l.length) return ""; const r
 /* Avisos del teléfono mientras la app está abierta (no necesitan servidor) */
 function notiOk(){ try { return "Notification" in window && Notification.permission==="granted"; } catch { return false; } }
 /* Notificación: lo importante va en el título (es lo que se alcanza a leer en el iPhone); al tocarla abre lo que avisa */
+/* Avisos ya mandados en este teléfono: se guardan para no repetir los mismos cada vez que se abre la app */
+function yaAvisado(k){ try { const L = JSON.parse(localStorage.getItem("ly-avs-"+S.uid) || "{}"); if (L[k]) return true; L[k] = Date.now();
+    const lim = Date.now() - 14*864e5; Object.keys(L).forEach(x => { if (L[x] < lim) delete L[x]; }); localStorage.setItem("ly-avs-"+S.uid, JSON.stringify(L)); return false; } catch { return false; } }
 function avisar(t, b, abrir){ if (S.demo || !notiOk()) return; try { const n = new Notification(String(t).slice(0,70), {body:b, icon:"icon-192.png", tag:t+"|"+Date.now()}); n.onclick = () => { try { window.focus(); n.close(); if (abrir) abrir(); } catch {} }; } catch {} }
 function vigilar(){ if (!S.uid) return; const mine = Object.entries(S.appts||{});
   if (!S.seenIds){ S.seenIds = new Set(mine.map(([id])=>id)); S.seenUnread = unreadTotal(); S.pendNotified = false; }
@@ -2360,7 +2363,7 @@ function vigilar(){ if (!S.uid) return; const mine = Object.entries(S.appts||{})
     const u = unreadTotal(); if (u > (S.seenUnread||0)){ let ult = null; mine.forEach(([id,a]) => { if (!unread(a)) return; (a.chat||[]).forEach(m => { if (m.by!==S.uid && (!ult || m.at > ult.m.at)) ult = {id, a, m}; }); });
       if (ult) avisar(`💬 ${firstName2(memberName(ult.m.by))}: ${ult.m.text}`, `Cita de ${cName(ult.a)} · toca para responder`, () => { go("citas"); openAppt(ult.id); }); } S.seenUnread = u;
   }
-  const n = sinReporte().length; if (n && !S.pendNotified){ S.pendNotified = true; avisar(`⏰ Tienes ${n} cita(s) sin reportar`, "¿Qué pasó? Toca para reportarlas", () => go("citas")); }
+  const n = sinReporte().length; if (n && !S.pendNotified){ S.pendNotified = true; let prev = 0; try { prev = +localStorage.getItem("ly-pend-"+S.uid+"-"+today()) || 0; localStorage.setItem("ly-pend-"+S.uid+"-"+today(), String(Math.max(prev, n))); } catch {} if (n > prev) avisar(`⏰ Tienes ${n} cita(s) sin reportar`, "¿Qué pasó? Toca para reportarlas", () => go("citas")); }
   try { if (navigator.setAppBadge) (n+unreadTotal()) ? navigator.setAppBadge(n+unreadTotal()) : navigator.clearAppBadge(); } catch {}
 }
 function canChat(a){ return !!a._priv; }
@@ -2532,7 +2535,7 @@ function procesarDevoluciones(){ arreglarDevueltas(); pasarSeguimientos(); quita
     const to = duenoDe(a); if (!to || to === a.socioId) return; if (!(S.uid === a.socioId || S.uid === to || role()==="admin")) return;
     devDoing.add(id); chain("appt:"+id, () => devolverAppt(id)).then(() => { if (S.uid === to) avisar("↩️ Te regresó una cita", `${memberName(a.socioId)} no pudo hacer la cita de ${cName(a)}. Ya es tuya otra vez.`); else if (S.uid === a.socioId) toast(`La cita regresó a ${memberName(to)}`); }, e => { devDoing.delete(id); console.log("devolver", e); }); }); }
 function procesarTransfers(){ S.trSeen = S.trSeen || new Set(transfPorAprobar().map(([id]) => id));
-  transfPorAprobar().forEach(([id,a]) => { if (!S.trSeen.has(id)){ S.trSeen.add(id); avisar("🔀 Te piden pasar una cita a tu emprendedor", `${memberName(a.transferReq.by)} → ${memberName(a.transferReq.to)} · ${fmtWhen(a.when)}`); } }); Object.entries(S.appts||{}).forEach(([id,a]) => { const t = a.transferReq; if (!t || t.rej || t.by!==S.uid || trDoing.has(id) || !a._priv) return; trDoing.add(id);
+  transfPorAprobar().forEach(([id,a]) => { if (!S.trSeen.has(id)){ S.trSeen.add(id); if (!yaAvisado("tr|"+id+"|"+(a.transferReq?.at||"")) ) avisar("🔀 Te piden pasar una cita a tu emprendedor", `${memberName(a.transferReq.by)} → ${memberName(a.transferReq.to)} · ${fmtWhen(a.when)}`); } }); Object.entries(S.appts||{}).forEach(([id,a]) => { const t = a.transferReq; if (!t || t.rej || t.by!==S.uid || trDoing.has(id) || !a._priv) return; trDoing.add(id);
   chain("appt:"+id, () => transferAppt(id, t.to, true)).then(() => toast(`${memberName(t.sponsor)} aprobó: cita pasada a ${memberName(t.to)}`), e => { trDoing.delete(id); console.log(e); }); }); }
 async function transferAppt(id, to, clearReq){
   const a = S.appts[id], m = S.members[to]; if (!a || !m) return;
