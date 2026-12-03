@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612030954"></script>
-<script src="anuncios.js?v=202612030954"></script>
-<script src="tabla.js?v=202612030954"></script>
-<script src="historia.js?v=202612030954"></script>
-<script src="credito.js?v=202612030954"></script>
-<script src="portal-listas.js?v=202612030954"></script>
-<script src="referidos.js?v=202612030954"></script>
-<script src="origen.js?v=202612030954"></script>
-<script src="perfil.js?v=202612030954"></script>
-<script src="propio.js?v=202612030954"></script>
-<script src="juego.js?v=202612030954"></script>
-<script src="depositos.js?v=202612030954"></script>
-<script src="canceladas.js?v=202612030954"></script>
-<script src="transfer.js?v=202612030954"></script>
-<script src="inventario.js?v=202612030954"></script>
+<script src="demo.js?v=202612030957"></script>
+<script src="anuncios.js?v=202612030957"></script>
+<script src="tabla.js?v=202612030957"></script>
+<script src="historia.js?v=202612030957"></script>
+<script src="credito.js?v=202612030957"></script>
+<script src="portal-listas.js?v=202612030957"></script>
+<script src="referidos.js?v=202612030957"></script>
+<script src="origen.js?v=202612030957"></script>
+<script src="perfil.js?v=202612030957"></script>
+<script src="propio.js?v=202612030957"></script>
+<script src="juego.js?v=202612030957"></script>
+<script src="depositos.js?v=202612030957"></script>
+<script src="canceladas.js?v=202612030957"></script>
+<script src="transfer.js?v=202612030957"></script>
+<script src="inventario.js?v=202612030957"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612030954";
+const APP_VER = "202612030957";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1339,6 +1339,21 @@ function pagoBanner(){ const r = role(); if (!(isDist() || (r==="admin" && !S.is
     : `💵 ${hoyEs ? "<b>Hoy es el último día</b>" : `Tienes hasta el <b>${diaPagoTxt(x.paga)}</b>`}${x.b===t && x.paga!==t ? " (el periodo cierra hoy: lo que se apruebe hoy también se suma)" : ""} para depositar <b>${money(tot)}</b> a ${esc(firstName2(memberName(K)))} (semana del ${fCorta(x.a)} al ${fCorta(x.b)}). Si no se recibe el pago, se cierra tu acceso al programa de telemarketing.`;
   try { const k = "ly-pagoav-"+x.p+"-"+t; if (!localStorage.getItem(k)){ localStorage.setItem(k, "1"); avisar(vencido ? "⛔ Pago vencido" : "💵 Pago de la semana", `${money(tot)} a ${firstName2(memberName(K))} · fecha límite ${diaPagoTxt(x.paga)}`); } } catch {}
   return `<div class="banner ${vencido||hoyEs?"bad":"warn"}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${msg}</span><button class="btn small" data-go="pagos">Ver y pagar</button></div>`; }
+/* Detalle de pagos de un distribuidor en un periodo: semana por semana, lo generado y lo pagado, y cada pago registrado */
+function verPagos(payer, d0, d1){ const K = ownerUid(); const nom = (a, b) => { const d = deudasSemanaMemo([laToMs(a,"00:00"), laToMs(addDays(b,1),"00:00")])[payer]; return d ? Object.values(d.a).filter(i => i.to===K && (i.tipo==="tm" || i.tipo==="gar")).reduce((t,i)=>t+i.m,0) : 0; };
+  const sems = []; for (let f = d0.slice(0,8)+"01"; f <= d1; f = addMonths(f,1)) periodosMes(f).forEach(w => { if (w[0] >= d0 && w[1] <= d1) sems.push(w); });
+  const pagos = Object.entries(S.pagosDist||{}).filter(([,x]) => x.payer===payer && x.ok && (x.hasta||x.desde||"") >= addDays(d0,-40) && (x.desde||"") <= addDays(d1,40)).sort((a,b) => String(a[1].desde).localeCompare(String(b[1].desde)));
+  const filasS = sems.map(([a,b]) => { const g = nom(a,b), pg = pagosOkDe(S.pagosDist, payer, a, b); const f = r2n(g - pg);
+    return `<div class="item" style="cursor:default;display:flex;justify-content:space-between;gap:8px"><div><b>${fCorta(a)} – ${fCorta(b)}</b><div class="note">generó ${money(g)} · pagó ${money(pg)}</div></div><span class="tag ${f > 0.005 ? "tg-bad" : "tg-good"}">${f > 0.005 ? "falta "+money(f) : f < -0.005 ? "de más "+money(-f) : "✅"}</span></div>`; }).join("");
+  const filasP = pagos.map(([id,x]) => { const pt = partePago(x, d0, d1);
+    return `<div class="item" style="cursor:default;display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>${money(+x.monto||0)}</b> · semana ${fCorta(x.desde)}${x.hasta && x.hasta!==x.desde ? " – "+fCorta(x.hasta) : ""}<div class="note">registrado ${x.okAt||x.at ? fmt(x.okAt||x.at,{day:"numeric",month:"short"}) : ""}${pt < 0.999 ? (pt > 0.001 ? ` · aquí cuenta ${money((+x.monto||0)*pt)}` : " · <b>es de otro periodo</b>") : " · cuenta completo aquí"}</div></div>${S.isOwner || role()==="admin" || (window.esAsist && esAsist()) ? `<button class="btn small ghost" data-pagmover="${esc(id)}" data-pm-d="${d1}">${pt < 0.999 ? "Pasar a este periodo" : ""}</button>` : ""}</div>`; }).join("");
+  openModal(`<h3>🔍 Pagos de ${esc(memberName(payer))}</h3><p class="note">${fCorta(d0)} al ${fCorta(d1)}. Lo que generó cada semana para la nómina (ventas aprobadas) y lo que pagó. Abajo, cada pago registrado y a qué semana quedó.</p>
+    <div class="eyebrow">Por semana</div><div class="list">${filasS || `<div class="empty">Sin semanas.</div>`}</div>
+    <div class="eyebrow" style="margin-top:12px">Pagos registrados</div><div class="list">${filasP || `<div class="empty">No tiene pagos registrados cerca de estas fechas.</div>`}</div>
+    <p class="note" style="margin-top:8px">Si un pago se marcó en la semana equivocada (por ejemplo, pagó lo de noviembre pero quedó en una semana de diciembre), toca <b>Pasar a este periodo</b>.</p>
+    <div class="row"><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
+    document.querySelectorAll("[data-pagmover]").forEach(b => { if (!b.textContent.trim()) { b.remove(); return; } b.onclick = async () => { const d = b.dataset.pmD; try { await S.db.doc("pagosdist/"+b.dataset.pagmover).update({desde:d, hasta:d, movidoAt:Date.now()}); closeModal(); toast("Pago pasado a este periodo"); render(); } catch(e){ writeErr(e); } }; }); }); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-verpagos]"); if (b){ e.preventDefault(); const [p, a, z] = b.dataset.verpagos.split("|"); verPagos(p, a, z); } });
 /* La semana por defecto: la última que ya terminó (la que toca pagar) */
 function semDef(cur){ const o = semOpts(); if (o.some(x => x.p===cur)) return cur; const hoyC = o.find(x => x.b===today()); if (hoyC) return hoyC.p; const fin = o.filter(x => !x.curso); return (fin.at(-1) || o.at(-1)).p; }
 const semInfo = p => semOpts().find(x => x.p===p);
@@ -1383,7 +1398,7 @@ function deudasKatCard(){ const p = pagPer("kdp"); const sem = String(p).startsW
       const itNom = x.it.filter(i => i.tipo!=="pase" && i.tipo!=="esp"), itPase = x.it.filter(i => i.tipo==="pase" || i.tipo==="esp");
       return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px"><div class="row" style="justify-content:space-between;background:var(--accent);color:#fff;border-radius:10px;padding:10px 12px;margin:-4px -4px 8px"><b style="font-size:19px;display:flex;align-items:center;gap:8px">${av(x.payer,30)}${esc(memberName(x.payer))}</b><b style="font-size:19px">${money(d.total)}</b></div>
         <div style="display:grid;gap:4px;margin:8px 0 6px"><div class="row" style="justify-content:space-between;gap:8px"><span><b>Para la nómina</b><div class="note">telemarketing${x.gar?" + garantizado":""} · entra al cuadre</div></span><b>${money(d.nomina)}</b></div>${d.pase?`<div class="row" style="justify-content:space-between;gap:8px;background:var(--accent-soft);border-radius:10px;padding:8px 10px"><span><b>${paraTiLab}</b><div class="note">comisión por cita · no entra al cuadre</div></span><b>${money(d.pase)}</b></div>`:""}</div>
-        ${sem ? (pd && pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : (semInfo(p) && !semInfo(p).curso && today() > semInfo(p).paga ? `<span class="tag tg-bad">⛔ vencido (límite ${diaPagoTxt(semInfo(p).paga)})</span> ` : "") + `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${d.nomina}" data-pm-p="${p}">✅ Marcar pagado (nómina ${money(d.nomina)})</button> ${waCobro(x.payer, d.nomina, p, itNom)}`) : `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag tg-good">nómina pagada ${money(d.pagNom)}</span>${d.falta>0.005?`<span class="tag tg-bad">falta ${money(d.falta)}</span>`:`<span class="tag tg-good">✅ nómina al día</span>`}${d.favor>0.005?`<span class="tag tg-good">saldo a favor ${money(d.favor)}</span>`:""}</div>`}
+        ${sem ? (pd && pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : (semInfo(p) && !semInfo(p).curso && today() > semInfo(p).paga ? `<span class="tag tg-bad">⛔ vencido (límite ${diaPagoTxt(semInfo(p).paga)})</span> ` : "") + `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${d.nomina}" data-pm-p="${p}">✅ Marcar pagado (nómina ${money(d.nomina)})</button> ${waCobro(x.payer, d.nomina, p, itNom)}`) : `<div class="row" style="gap:6px;flex-wrap:wrap"><a href="#" class="tag tg-good" data-verpagos="${x.payer}|${d0}|${d1}" style="text-decoration:none">nómina pagada ${money(d.pagNom)} 🔍</a>${d.falta>0.005?`<span class="tag tg-bad">falta ${money(d.falta)}</span>`:`<span class="tag tg-good">✅ nómina al día</span>`}${d.favor>0.005?`<span class="tag tg-good">saldo a favor ${money(d.favor)}</span>`:""}</div>`}
         ${itNom.map(detDeuda).join("")}${itPase.map(z => detDeuda(z)).join("")}</div>`; }).join("") : `<div class="empty">Nadie te debe de la nómina en este periodo.</div>`}</div>
     ${R.totPase>0.005?`<div class="card"><h2>💜 ${paraTiLab}<span class="note">comisión por cita</span></h2><p class="note" style="margin-top:-6px">El 5% (o el de su plan) por haber dado una cita, y el resto de un % especial (por ejemplo, de un 15%, el 10% que no es telemarketing). Es ingreso personal, no entra al cuadre de la nómina (sueldo y comisiones de las telemarketers, que cubren los distribuidores y, si falta, Katerine y Andrés).</p>
       <div class="tiles"><div class="tile acc"><b>${money(R.totPase)}</b><span>Tu comisión por cita</span><small>no entra al cuadre</small></div>${R.pagPase>0.005?`<div class="tile"><b>${money(R.pagPase)}</b><span>Ya cubierto</span><small>del pago, después de la nómina</small></div>`:""}${r2n(R.totPase-R.pagPase)>0.005?`<div class="tile"><b>${money(R.totPase-R.pagPase)}</b><span>Pendiente para ti</span><small>aparte de la falta de la nómina</small></div>`:""}</div>
