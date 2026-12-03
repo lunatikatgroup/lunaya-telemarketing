@@ -288,6 +288,7 @@ const pxId = () => { try { const qs = new URLSearchParams(location.search); cons
 function pxInit(){ try { const id = pxId(); const qs = new URLSearchParams(location.search); if (!id || window.fbq || qs.get("prueba") || qs.get("demo")) return;
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
   fbq("init", id); fbq("track", "PageView"); } catch(e){ console.log("px", e); } }
+function pxPaso(n, d){ try { if (window.fbq && pxId()) fbq("trackCustom", n, d||{}); } catch {} } /* pasos del juego para ver dónde se queda la gente */
 function pxLead(eid){ try { if (window.fbq && pxId()) fbq("track", "Lead", {content_name:"juego"}, {eventID:String(eid||"")}); } catch {} }
 async function startJuego(code, avance){
   S.publicGame = true;
@@ -301,19 +302,23 @@ async function startJuego(code, avance){
   let J, P; const padreQ = String(new URLSearchParams(location.search).get("p")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
   const tmo = (pr, ms) => Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj(new Error("tiempo")), ms))]);
   const leer = async c => { for (let k = 0; k < 4; k++){ try { window.__paso = "juego " + k; const js = await tmo(S.db.doc("juegos/"+c).get(), 9000); if (!js.exists) return {no:true}; const jd = js.data(); window.__paso = "programa " + k; const ps = await tmo(S.db.doc("programs/"+jd.pid).get(), 9000); window.__paso = "listo"; if (!ps.exists) return {no:true}; return {J:jd, P:ps.data()}; } catch(e){ console.log("juego", e); await new Promise(r => setTimeout(r, 1200*(k+1))); } } return {red:true}; };
-  const demo = code === "PRUEBA" && window.__demo; let rr = demo ? {J:{pid:"prueba", ref:"Tu cliente", n:0, until:0, tipo:window.__demo.tipo, anuncio:!!window.__demoAd, ...(window.__demoSorteo ? {sorteo:window.__demoSorteo} : {}), ...(window.__demoSolo ? {solo:window.__demoSolo} : {}), ...(window.__demoPv ? {pv:window.__demoPv} : {})}, P:window.__demo} : await leer(code);
+  /* Lo que la página ya leyó por REST (más rápido); si no está o falló, se lee con la base como siempre */
+  const pre = async c => { try { if (!window.__jgPre || window.__jgPreCode !== c) return null; window.__paso = "rest"; const r = await tmo(window.__jgPre, 8000); return r && r.J && r.P ? {J:r.J, P:r.P} : null; } catch(e){ console.log("rest", e); return null; } };
+  const demo = code === "PRUEBA" && window.__demo; let rr = demo ? {J:{pid:"prueba", ref:"Tu cliente", n:0, until:0, tipo:window.__demo.tipo, anuncio:!!window.__demoAd, ...(window.__demoSorteo ? {sorteo:window.__demoSorteo} : {}), ...(window.__demoSolo ? {solo:window.__demoSolo} : {}), ...(window.__demoPv ? {pv:window.__demoPv} : {})}, P:window.__demo} : ((await pre(code)) || await leer(code));
   if (demo){ const bar = document.createElement("div"); bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#14213d;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font:600 14px Manrope,sans-serif";
     if (window.__demoAd) bar.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:99;opacity:.3;display:flex;gap:6px;font:600 12px Manrope,sans-serif";
     bar.innerHTML = window.__demoAd ? `<span style="display:flex;gap:6px"><button style="font:inherit;padding:6px 10px;border-radius:10px;border:0;background:#14213d;color:#fff" id="dm-re">↻</button><button style="font:inherit;padding:6px 10px;border-radius:10px;border:0;background:#14213d;color:#fff" id="dm-x">←</button></span>` : `<span>👀 Modo prueba: no se guarda nada</span><span style="display:flex;gap:8px"><button style="font:inherit;padding:8px 12px;border-radius:10px;border:0;background:#e2bb4f;color:#14213d" id="dm-re">Otra vez</button><button style="font:inherit;padding:8px 12px;border-radius:10px;border:0;background:#fff;color:#14213d" id="dm-x">← Volver</button></span>`;
     document.body.append(bar); document.getElementById("dm-x").onclick = () => { musicStop(); if (history.state && history.state.demo) history.back(); else location.reload(); }; document.getElementById("dm-re").onclick = () => { musicStop(); startJuego("PRUEBA"); }; } if (rr.no && padreQ && padreQ !== code){ const r2 = await leer(padreQ); if (r2.J){ rr = r2; code = padreQ; } }
+  if (rr.red) pxPaso("JuegoError", {motivo:"red"}); else if (!rr.J) pxPaso("JuegoError", {motivo:"no-existe"});
   if (rr.red){ box.innerHTML = `<div class="jg-h">No se pudo cargar</div><p class="jg-p">Revisa tu conexión a internet y vuelve a intentar.</p><button class="jg-btn" onclick="location.reload()">Reintentar</button>`; return; }
   if (!rr.J){ box.innerHTML = `<div class="jg-h">Este link ya no está disponible</div><p class="jg-p">Pídele a quien te lo mandó un link nuevo.</p>`; return; }
+  pxPaso("JuegoListo");
   J = rr.J; P = conJuego(rr.P, J); if (J.sorteo) P = {...P, musica:false}; if (Array.isArray(J.solo) && J.solo.length){ const keep = (P.prizes||[]).filter((x,i) => J.solo.includes(i)); if (keep.length) P = {...P, prizes:keep}; }
   const key = "ly-jg-" + code; let saved = {}; try { saved = JSON.parse(localStorage.getItem(key) || "{}"); } catch {}
   const prueba = !demo && /[?&]prueba=1/.test(location.search); if (prueba){ const pb = document.createElement("div"); pb.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#14213d;color:#fff;padding:8px 12px;text-align:center;font:600 13px Manrope,sans-serif"; pb.textContent = "🧪 Modo prueba: así lo ve un cliente nuevo. No se guarda nada."; document.body.append(pb); }
   if (demo || prueba) saved = {}; const save = () => { if (demo || prueba) return; try { localStorage.setItem(key, JSON.stringify(saved)); } catch {} };
   const prizes = P.prizes || []; const tipo = P.tipo || "ruleta";
-  const cuenta = k => { if (demo || prueba || !J.anuncio || saved["c_"+k]) return; saved["c_"+k] = 1; save(); try { S.db.doc("juegos/"+code).update({[k]: firebase.firestore.FieldValue.increment(1)}).catch(() => {}); } catch {} };
+  const cuenta = k => { if (demo || prueba || !J.anuncio || saved["c_"+k]) return; saved["c_"+k] = 1; save(); if (k==="jug") pxPaso("Jugo"); try { S.db.doc("juegos/"+code).update({[k]: firebase.firestore.FieldValue.increment(1)}).catch(() => {}); } catch {} };
   cuenta("vis");
   /* Zona aproximada por la conexión a internet (la ciudad que da su conexión; con datos del celular puede salir otra ciudad) */
   if (!demo && !prueba && !saved.geo){ try { const ac = new AbortController(); setTimeout(() => ac.abort(), 4000);
@@ -889,7 +894,7 @@ const telAd = v => { const d = String(v||"").replace(/\D/g,""); return d.length 
 function citasDeProspectos(){
   const L = Object.values(S.leads||{}).filter(l => l && l.kind==="jugador").sort((a,b) => (a.at||0)-(b.at||0)); const o = {};
   L.forEach(l => { if (l.apptId && !o[l.apptId]) o[l.apptId] = {code:l.code, at:l.at||0}; });
-  const porTel = {}; L.forEach(l => { const t = telAd(l.tel || l.phone); if (t) (porTel[t] ||= []).push(l); });
+  const porTel = {}; L.forEach(l => { const t = telAd(l.tel || l.phone); if (t) (porTel[t] = porTel[t] || []).push(l); });
   Object.entries(S.appts||{}).forEach(([id,a]) => { if (o[id] || !a || a.tipoVisita==="servicio") return; const ls = porTel[telAd(a.phone)]; if (!ls) return;
     const cr = +a.createdAt || +a.when || 0; const l = ls.filter(x => (x.at||0) <= cr + 864e5).pop(); if (l) o[id] = {code:l.code, at:l.at||0}; });
   return o; }
