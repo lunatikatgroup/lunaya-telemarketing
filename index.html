@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612022007"></script>
-<script src="anuncios.js?v=202612022007"></script>
-<script src="tabla.js?v=202612022007"></script>
-<script src="historia.js?v=202612022007"></script>
-<script src="credito.js?v=202612022007"></script>
-<script src="portal-listas.js?v=202612022007"></script>
-<script src="referidos.js?v=202612022007"></script>
-<script src="origen.js?v=202612022007"></script>
-<script src="perfil.js?v=202612022007"></script>
-<script src="propio.js?v=202612022007"></script>
-<script src="juego.js?v=202612022007"></script>
-<script src="depositos.js?v=202612022007"></script>
-<script src="canceladas.js?v=202612022007"></script>
-<script src="transfer.js?v=202612022007"></script>
-<script src="inventario.js?v=202612022007"></script>
+<script src="demo.js?v=202612030940"></script>
+<script src="anuncios.js?v=202612030940"></script>
+<script src="tabla.js?v=202612030940"></script>
+<script src="historia.js?v=202612030940"></script>
+<script src="credito.js?v=202612030940"></script>
+<script src="portal-listas.js?v=202612030940"></script>
+<script src="referidos.js?v=202612030940"></script>
+<script src="origen.js?v=202612030940"></script>
+<script src="perfil.js?v=202612030940"></script>
+<script src="propio.js?v=202612030940"></script>
+<script src="juego.js?v=202612030940"></script>
+<script src="depositos.js?v=202612030940"></script>
+<script src="canceladas.js?v=202612030940"></script>
+<script src="transfer.js?v=202612030940"></script>
+<script src="inventario.js?v=202612030940"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612022007";
+const APP_VER = "202612030940";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -294,9 +294,17 @@ function r2n(n){ return Math.round((+n||0)*100)/100; }
 function repartoPctDir(pctDir, tmPct, esTM){ const pct = Math.max(0, +pctDir||0); const t0 = esTM ? Math.max(0, +tmPct||0) : 0; const tm = Math.min(pct, t0); return {tmPct:tm, restPct:Math.round((pct-tm)*100)/100}; }
 /* Pagos que Dirección ya marcó como recibidos (ok) cuyo «desde» cae en [d0, d1] (fechas inclusive, YYYY-MM-DD).
    Cada pago se guarda por semana en pagosdist, no por quincena: al ver una quincena hay que sumar las semanas de ese rango. */
+/* Cada mes (o quincena) es su propio corte: un pago de una semana que cae entre dos meses se reparte según lo que se generó en cada mes */
 function pagosOkDe(pagos, payer, d0, d1){
-  return r2n(Object.values(pagos||{}).filter(x => x.payer===payer && x.ok && (x.desde||"") >= d0 && (x.desde||"") <= d1).reduce((t,x)=>t+(+x.monto||0),0));
+  return r2n(Object.values(pagos||{}).filter(x => x.payer===payer && x.ok).reduce((t,x) => t + (+x.monto||0) * partePago(x, d0, d1), 0));
 }
+function partePago(x, d0, d1){ const a = x.desde||"", b = x.hasta||x.desde||""; if (!a) return 0;
+  if (a >= d0 && b <= d1) return 1; if (b < d0 || a > d1) return 0;
+  /* semana partida entre dos periodos */
+  try { const K = typeof ownerUid==="function" ? ownerUid() : ""; const deu = (p0, p1) => { const d = deudasSemanaMemo([laToMs(p0,"00:00"), laToMs(addDays(p1,1),"00:00")])[x.payer]; return d ? Object.values(d.a).filter(i => i.to===K).reduce((t,i)=>t+i.m,0) : 0; };
+    const tot = deu(a, b); const ia = a > d0 ? a : d0, ib = b < d1 ? b : d1; if (tot > 0.005) return Math.max(0, Math.min(1, deu(ia, ib) / tot));
+    const dias = (p, q) => Math.round((laToMs(q,"12:00") - laToMs(p,"12:00"))/864e5) + 1; return dias(ia, ib) / dias(a, b); } catch { return (a >= d0 && a <= d1) ? 1 : 0; } }
+function deudasSemanaMemo(rg){ const k = rg[0]+"|"+rg[1]; const st = S.appts; if (S._dsm && S._dsm.st===st && S._dsm.n===Object.keys(st||{}).length){ if (S._dsm.c[k]) return S._dsm.c[k]; } else S._dsm = {st, n:Object.keys(st||{}).length, c:{}}; return S._dsm.c[k] = deudasSemana(rg); }
 /* Lo que le queda al socio por pagar a Dirección en el periodo, restando lo ya registrado. */
 function pendienteSocioRes(total, pagado){
   const tot = r2n(total), pag = r2n(pagado);
@@ -1360,7 +1368,7 @@ function reporteSemanaCard(){ const p = pagPer("semp"); const rg = range(p); con
 /* Dirección: lo que le debe cada distribuidor esta semana (solo lo que es para ella) */
 const KPER = PAG_P;
 function deudasKatCard(){ const p = pagPer("kdp"); const sem = String(p).startsWith("w:"); const rg = range(p); const all = deudasSemana(rg); const K = ownerUid(); const yo = S.uid===K; const d0 = laDate(rg[0]), d1 = laDate(rg[1]-1);
-  const pagado = payer => Object.values(S.pagosDist||{}).filter(x => x.payer===payer && x.ok && (x.desde||"") >= d0 && (x.desde||"") <= d1).reduce((t,x)=>t+(+x.monto||0),0);
+  const pagado = payer => pagosOkDe(S.pagosDist, payer, d0, d1);
   const rows0 = Object.values(all).map(d => { const it = Object.values(d.a).filter(x => x.to===K); return {payer:d.payer, tm:it.filter(x=>x.tipo==="tm").reduce((t,x)=>t+x.m,0), pase:it.filter(x=>x.tipo==="pase"||x.tipo==="esp").reduce((t,x)=>t+x.m,0), gar:it.filter(x=>x.tipo==="gar").reduce((t,x)=>t+x.m,0), it}; }).filter(x => x.payer!==K && (x.tm || x.gar || x.pase)).sort((a,b) => (b.tm+b.gar)-(a.tm+a.gar) || b.pase-a.pase);
   const R = deudasKatResumen(rows0.map(x => ({nomina:x.tm+x.gar, pase:x.pase, pagado:pagado(x.payer)})));
   const chips = semChips2(p, "kdp") + pagChips("kdp");
