@@ -292,6 +292,11 @@ const PIXELES_OK = ["4594300400782142"];
 const PIXEL_POR_JUEGO = {RNHUPUPL: "4594300400782142"}; /* Ruleta San Diego (Kalud) */
 const pxId = () => { try { const qs = new URLSearchParams(location.search); const v = qs.get("px") || ""; if (PIXELES_OK.includes(v)) return v;
   const porJ = PIXEL_POR_JUEGO[qs.get("j") || ""]; return porJ && qs.get("utm_source")==="meta" ? porJ : ""; } catch { return ""; } };
+/* Link que una jugadora compartió por WhatsApp (lleva &s=1): el lead entra normal, con la nota "Compartido" */
+const COMP_TX = "🔗 Compartido";
+const esCompartido = () => { try { return new URLSearchParams(location.search).get("s")==="1"; } catch { return false; } };
+const premioTx = p => ((esCompartido() ? COMP_TX + " · " : "") + String(p||"")).slice(0,80);
+const leadCompartido = l => String(l?.prize||"").startsWith(COMP_TX);
 function pxInit(){ try { const id = pxId(); const qs = new URLSearchParams(location.search); if (!id || window.fbq || qs.get("prueba") || qs.get("demo")) return;
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
   fbq("init", id); fbq("track", "PageView"); } catch(e){ console.log("px", e); } }
@@ -583,7 +588,7 @@ async function startJuego(code, avance){
       const lid = code + "_" + t;
       if (demo || prueba){ saved.done = true; saved.name = name; showDone(); return; }
       try {
-        const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:String(prizes[i]?.n||"").slice(0,80), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
+        const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:premioTx(prizes[i]?.n||""), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
         const go = async conQ => { const bt = S.db.batch(); bt.set(S.db.doc("leads/"+lid), conQ && qz() ? {...ld, quiz:qz()} : ld); bt.update(S.db.doc("juegos/"+code), {n:(J.n||0)+1, last:lid}); await bt.commit(); };
         try { await go(true); } catch(e1){ if (!qz()) throw e1; await go(false); }
         pxLead(lid);
@@ -631,7 +636,7 @@ async function startJuego(code, avance){
       err.textContent = ""; const b = document.getElementById("jg-send"); b.disabled = true; b.textContent = "Guardando…";
       if (demo || prueba){ saved.done = true; saved.name = name; return showSorteo(); }
       const lid = code + "_" + t;
-      try { const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:("Sorteo: " + premio).slice(0,80), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
+      try { const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:premioTx("Sorteo: " + premio), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
         const bt = S.db.batch(); bt.set(S.db.doc("leads/"+lid), qz() ? {...ld, quiz:qz()} : ld); bt.update(S.db.doc("juegos/"+code), {n:(J.n||0)+1, last:lid}); await bt.commit();
         saved.done = true; saved.name = name; saved.tel = t; save(); showSorteo(); }
       catch(e){ console.log(e);
@@ -673,7 +678,7 @@ async function startJuego(code, avance){
       err.textContent = ""; const b = document.getElementById("jg-send"); b.disabled = true; b.textContent = "Guardando…";
       if (demo || prueba){ saved.done = true; saved.name = name; return showRegalo(so, patro, premio); }
       const lid = code + "_" + t;
-      try { const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:String(premio).slice(0,80), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
+      try { const ld = {code, pid:J.pid, name:name.slice(0,60), tel:t, prize:premioTx(premio), at:Date.now(), socioId:J.socioId, up:J.up||"", tv:!!J.tv, by:J.by, ref:J.ref||"", status:"nuevo", kind:"jugador", acepta:true};
         const bt = S.db.batch(); bt.set(S.db.doc("leads/"+lid), qz() ? {...ld, quiz:qz()} : ld); bt.update(S.db.doc("juegos/"+code), {n:(J.n||0)+1, last:lid}); await bt.commit();
         saved.done = true; saved.name = name; saved.tel = t; save(); showRegalo(so, patro, premio); }
       catch(e){ console.log(e);
@@ -701,7 +706,8 @@ async function startJuego(code, avance){
       <div class="jg-card" style="text-align:center"><h3>🎁 ¿Tienes amigas a las que también les gustaría ganar un regalo?</h3>
         <p style="margin:0;color:#555">¡Compárteles el juego, es totalmente gratis!</p>
         <button class="jg-btn alt" id="jg-inv">Compartir por WhatsApp</button></div>`;
-      document.getElementById("jg-inv").onclick = async () => { const msg = `🎁 ¡Mira! Estoy participando en un juego y gané un regalo para mi cocina, totalmente gratis. ¡Participa tú también! 👇\n${location.href.split("#")[0].replace(/[?&]a=1/,"")}`;
+      document.getElementById("jg-inv").onclick = async () => { const u = new URL(location.href.split("#")[0]); ["utm_source","utm_campaign","utm_medium","utm_content","px","a","diag","prueba","fbclid"].forEach(k => u.searchParams.delete(k)); u.searchParams.set("s","1"); /* compartido: no cuenta como Meta ni para el pixel */
+        const msg = `🎁 ¡Mira! Estoy participando en un juego y gané un regalo para mi cocina, totalmente gratis. ¡Participa tú también! 👇\n${u.toString()}`;
         try { if (navigator.share) await navigator.share({text:msg}); else location.href = "https://wa.me/?text="+encodeURIComponent(msg); } catch {} };
       return; }
     box.innerHTML = `<div class="jg-top">🎉 ¡Felicitaciones! 🎉</div><h1 class="jg-h">¡Ganaste${saved.name?", "+esc(firstName(saved.name)):""}!</h1>${prizeHtml(i)}
@@ -820,7 +826,7 @@ const grupoLead = l => origenLead(l)==="meta" ? "meta" : "ref";
 const colorSoc = id => window.Origen ? Origen.colorSocio(id) : "#555";
 const nomSocio = id => { const n = memberName(id); return n && n!=="—" ? n : "Sin distribuidor asignado"; };
 const origenTag = l => { if (propioLead(l)) return `<span class="tag" style="background:#6b7280;color:#fff">🔁 ${esc(Propio.ETIQUETA)}</span>`; const t = origenLead(l), j = S.juegos?.[l.code] || {}; const tx = window.Origen ? Origen.etiqueta(t, j.ref || l.ref, !!j.cita) : t;
-  return `<span class="tag" style="background:${window.Origen ? Origen.color(t) : "#555"};color:#fff">${esc(tx)}</span>`; };
+  return `<span class="tag" style="background:${window.Origen ? Origen.color(t) : "#555"};color:#fff">${esc(tx)}</span>` + (leadCompartido(l) ? `<span class="tag" style="background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b">${COMP_TX} por WhatsApp</span>` : ""); };
 const cortoSoc = id => S.members?.[id]?.name ? firstName(S.members[id].name) : "Sin distribuidor";
 const socioTag = id => `<span class="tag" style="background:#fff;color:${colorSoc(id)};border:1.5px solid ${colorSoc(id)}">👤 De ${esc(nomSocio(id))}</span>`;
 /* Solo las telemarketers escogen el perfil de un distribuidor. Los demás (Katerine, distribuidores, emprendedores) ven solo lo suyo */
