@@ -63,6 +63,7 @@ const TEMAS = {
   oro:  {n:"Dorado clásico", bg:["#fffdf8","#faf2e1","#efdfbd"], g:["#f8e3a0","#c9971f","#f3d27a","#b8861b"], sl:["#fffaf0","#f3dfa6","#f9ecc8"], ink:"#14213d", acc:"#a8761b", glow:"255,232,170"},
   rosa: {n:"Rosa elegante",  bg:["#fffafa","#fbeef0","#f1d3d8"], g:["#f7d9d3","#c47d74","#efc0b6","#a65f57"], sl:["#fffafa","#f6d5d8","#fbe6e8"], ink:"#4a2330", acc:"#a65f57", glow:"250,210,215"},
   azul: {n:"Azul y plata",   bg:["#fbfdff","#eef4fb","#d3e0ef"], g:["#f1f4f8","#8d9db4","#dfe6ef","#6f7f98"], sl:["#ffffff","#dbe6f3","#ecf2f9"], ink:"#14213d", acc:"#3b5b8f", glow:"215,228,245"},
+  navidad:{n:"Navidad 🎄", bg:["#fffaf3","#fbefe6","#f3dcd2"], g:["#f8e3a0","#c9971f","#f3d27a","#b8861b"], sl:["#ffffff","#f8d7d7","#d8ecd9"], ink:"#7a0e1c", acc:"#1f6b3a", glow:"255,255,255"},
   verde:{n:"Verde y oro",    bg:["#fbfdf8","#eef5ea","#d6e5cc"], g:["#f8e3a0","#c9971f","#f3d27a","#b8861b"], sl:["#ffffff","#d7e8cd","#eaf3e4"], ink:"#1f3a2b", acc:"#a8761b", glow:"240,230,180"}
 };
 let JGT = TEMAS.oro;
@@ -246,6 +247,12 @@ body.jg{background:radial-gradient(ellipse at top,#fffdf7 0%,#faf3e3 55%,#f1e3c4
 body.jg{background:radial-gradient(circle at 12% 18%,rgba(var(--glow),.9) 0 3%,transparent 9%),radial-gradient(circle at 88% 12%,rgba(var(--glow),.9) 0 2.5%,transparent 8%),radial-gradient(circle at 80% 55%,rgba(var(--glow),.6) 0 3%,transparent 10%),radial-gradient(circle at 15% 75%,rgba(var(--glow),.7) 0 2%,transparent 8%),radial-gradient(ellipse at top,var(--b1) 0%,var(--b2) 55%,var(--b3) 100%);background-attachment:fixed;color:var(--ink)}
 .jg-rib{position:fixed;top:0;height:100vh;width:70px;pointer-events:none;z-index:0;opacity:.9}.jg-rib.l{left:-8px}.jg-rib.r{right:-8px}
 .jg-pg{position:relative;z-index:1}
+/* Tema Navidad: nieve, cintas rojas y adornos */
+body.jg.navidad{background:radial-gradient(circle,rgba(255,255,255,.95) 0 1.6px,transparent 2.2px) 0 0/38px 38px,radial-gradient(circle,rgba(255,255,255,.8) 0 1.2px,transparent 1.8px) 19px 21px/38px 38px,linear-gradient(180deg,#9e0f1e 0,#c8102e 5%,#f7e7dc 17%,#fffaf3 40%,#fffaf3 70%,#e3efe2 88%,#2e7d4f 100%);background-attachment:fixed}
+body.jg.navidad .jg-rib path{stroke:#c8102e;stroke-dasharray:38 14}
+body.jg.navidad::before,body.jg.navidad::after{position:fixed;bottom:4px;font-size:44px;z-index:0;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+body.jg.navidad::before{content:"🎄";left:6px}body.jg.navidad::after{content:"🎁";right:8px}
+body.jg.navidad .jg-top{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 .jg-crownrow{display:flex;align-items:center;justify-content:center;gap:12px}.jg-crownrow i{display:block;height:1.5px;width:64px;background:linear-gradient(90deg,transparent,var(--g2))}.jg-crownrow i:last-child{transform:scaleX(-1)}
 .jg-top{color:var(--ink);letter-spacing:.3em;font-size:13px}
 .jg-name{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:12px;line-height:.95;margin-top:2px}
@@ -326,7 +333,7 @@ async function startJuego(code, avance){
   const qz = () => [saved.quiz, saved.geo && "📍 " + saved.geo].filter(Boolean).join(" · ").slice(0,120);
   /* "Otra oportunidad": el primer intento no gana (casilla de girar otra vez, caja vacía, tarjeta "sigue participando", el pajarito esquiva) para que quiera seguir jugando */
   const otraVez = P.otraVez !== false && !J.anuncio; const usarOtra = () => otraVez && !saved.otra;
-  const OTRA = {n:"¡Otra vez!", w:0, img:"", emo:"🔄", otra:true}; const rueda = otraVez && prizes.length >= 2 ? [...prizes.slice(0,1), OTRA, ...prizes.slice(1)] : prizes; const T = setTema(P.tema), TX = txtDe(P);
+  const OTRA = {n:"¡Otra vez!", w:0, img:"", emo:"🔄", otra:true}; const rueda = otraVez && prizes.length >= 2 ? [...prizes.slice(0,1), OTRA, ...prizes.slice(1)] : prizes; const temaJ = (TEMAS[window.__temaJG] && window.__temaJG) || P.tema; const T = setTema(temaJ), TX = txtDe(P); document.body.classList.toggle("navidad", temaJ==="navidad");
   const bs = document.body.style; [["--b1",T.bg[0]],["--b2",T.bg[1]],["--b3",T.bg[2]],["--g1",T.g[0]],["--g2",T.g[1]],["--g3",T.g[2]],["--g4",T.g[3]],["--ink",T.ink],["--acc",T.acc],["--glow",T.glow]].forEach(([k,v]) => bs.setProperty(k, v));
   document.querySelectorAll(".jg-rib").forEach(r => r.outerHTML = SVG_RIBBON(r.classList.contains("l") ? "l" : "r"));
   const fsrc = J.anuncio ? "" : fondoSrc(P); if (fsrc){ document.body.classList.add("foto"); document.querySelectorAll(".jg-rib").forEach(r => r.remove()); const bg = document.createElement("div"); bg.className = "jg-bgimg"; bg.style.backgroundImage = `linear-gradient(rgba(250,245,238,.75), rgba(250,245,238,.35) 40%, rgba(250,245,238,0) 60%), url("${fsrc}")`; document.body.style.setProperty("--prodimg", `url("${fsrc}")`); document.body.prepend(bg); } const shownName = J.alias || J.ref; const ref = firstName(shownName) ? shownName : "Tu amiga";
