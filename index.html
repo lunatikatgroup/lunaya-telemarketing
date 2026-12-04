@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612040815"></script>
-<script src="anuncios.js?v=202612040815"></script>
-<script src="tabla.js?v=202612040815"></script>
-<script src="historia.js?v=202612040815"></script>
-<script src="credito.js?v=202612040815"></script>
-<script src="portal-listas.js?v=202612040815"></script>
-<script src="referidos.js?v=202612040815"></script>
-<script src="origen.js?v=202612040815"></script>
-<script src="perfil.js?v=202612040815"></script>
-<script src="propio.js?v=202612040815"></script>
-<script src="juego.js?v=202612040815"></script>
-<script src="depositos.js?v=202612040815"></script>
-<script src="canceladas.js?v=202612040815"></script>
-<script src="transfer.js?v=202612040815"></script>
-<script src="inventario.js?v=202612040815"></script>
+<script src="demo.js?v=202612041500"></script>
+<script src="anuncios.js?v=202612041500"></script>
+<script src="tabla.js?v=202612041500"></script>
+<script src="historia.js?v=202612041500"></script>
+<script src="credito.js?v=202612041500"></script>
+<script src="portal-listas.js?v=202612041500"></script>
+<script src="referidos.js?v=202612041500"></script>
+<script src="origen.js?v=202612041500"></script>
+<script src="perfil.js?v=202612041500"></script>
+<script src="propio.js?v=202612041500"></script>
+<script src="juego.js?v=202612041500"></script>
+<script src="depositos.js?v=202612041500"></script>
+<script src="canceladas.js?v=202612041500"></script>
+<script src="transfer.js?v=202612041500"></script>
+<script src="inventario.js?v=202612041500"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612040815";
+const APP_VER = "202612041500";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -3417,7 +3417,8 @@ async function doBackupAll(){
     for (const L of logs){ for (const c of (L.calls||[])){ const g = slot(L, c); g.n[c.result] = (g.n[c.result]||0)+1; } for (const r of (L.refs||[])) slot(L, r).refs += (+r.n||0); }
     const calls = Object.values(agg).sort((a,b)=>a.date.localeCompare(b.date)).map(x => [x.date, memberName(x.tele), memberName(x.socio), x.src, Object.values(x.n).reduce((t,v)=>t+v,0), ...RESULTS.map(([k])=>x.n[k]||0), x.refs]);
     const gente = Object.entries(S.members).map(([id,m]) => [m.name||"", m.email||"", m.phone||"", m.role||"", m.tipo||"", m.upline?memberName(m.upline):"", m.lider?"Sí":"", m.bloqueado?"Suspendido":"", id]);
-    let leads = []; try { leads = (await S.db.collection("leads").get()).docs.map(x => [x.id, x.data()]); } catch {}
+    /* Los prospectos ya están cargados en la app (los que esta cuenta puede ver): se usan esos, sin leer la base otra vez. Pedir la colección entera la bloquean las reglas y salía en 0. */
+    let leads = Object.entries(S.leads||{}); if (!leads.length){ try { leads = (await S.db.collection("leads").get()).docs.map(x => [x.id, x.data()]); } catch {} }
     const pros = leads.filter(([,l]) => l.kind!=="ref").map(([id,l]) => [d(l.at), l.name||"", l.tel||"", l.prize||"", l.quiz||"", l.ref||"", memberName(l.socioId), l.status||"", id]);
     const pagos = Object.entries(S.pagosDist||{}).map(([id,x]) => [memberName(x.payer), x.desde||"", x.hasta||"", +x.monto||0, x.ok?"Pagado":"Pendiente", d(x.okAt||x.at), id]);
     const wb = XLSX.utils.book_new(); const add = (nom, head, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), nom);
