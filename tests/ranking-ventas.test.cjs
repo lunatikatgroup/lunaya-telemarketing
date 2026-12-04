@@ -16,6 +16,7 @@ function take(needle, after) {
   return src.slice(start, end);
 }
 
+const fechaSrc = take("function fechaCitaTele", "\nfunction teleEval");
 const teleSrc = take("function teleEval", "\nconst SALE_ST");
 const aprobAtSrc = (src.match(/^const aprobAt = .+$/m) || [])[0];
 const enCorteSrc = (src.match(/const NOM_DESFASE = .+; const enCorte = .+;/m) || [])[0];
@@ -32,7 +33,7 @@ function sandbox(appts) {
     inR(ms, [a, b]) { return ms >= a && ms < b; },
     partirCitasLista() { return { nueva: 0, vieja: 0, sin: 0 }; }
   };
-  vm.runInNewContext([aprobAtSrc, enCorteSrc, teleSrc, "; this.teleEval = teleEval; this.enCorte = enCorte; this.aprobAt = aprobAt;"].join("\n"), ctx);
+  vm.runInNewContext([aprobAtSrc, enCorteSrc, fechaSrc, teleSrc, "; this.teleEval = teleEval; this.fechaCitaTele = fechaCitaTele; this.enCorte = enCorte; this.aprobAt = aprobAt;"].join("\n"), ctx);
   return ctx;
 }
 
@@ -142,4 +143,26 @@ test("una telemarketer no recibe las ventas de otra", () => {
   assert.equal(e.montoAprob, 1000);
   assert.equal(e.ventasU, 1);
   assert.equal(e.montoU, 1000);
+});
+
+/* Después de mergeAppts, teleId ya es teleCredit || teleId. La cita rehecha cuenta
+   en la semana del rehacer solo si el crédito quedó en quien la rehizo. */
+test("si el crédito pasó a quien rehizo, la cita cuenta en esa semana; si no, sigue en createdAt", () => {
+  const tomada = {
+    t1: {
+      teleId: MARY, teleCredit: MARY, rehechoPor: MARY, rehechoAt: CITA_EN_PERIODO,
+      createdAt: CITA_ANTES, tipoVisita: "venta", status: "agendada", when: CITA_EN_PERIODO, sale: false
+    }
+  };
+  assert.equal(sandbox(tomada).teleEval(MARY, RG).citas, 1);
+  assert.equal(sandbox(tomada).teleEval(LUISA, RG).citas, 0);
+
+  const seQueda = {
+    k1: {
+      teleId: MARY, teleCredit: MARY, rehechoPor: LUISA, rehechoAt: CITA_EN_PERIODO,
+      createdAt: CITA_ANTES, tipoVisita: "venta", status: "agendada", when: CITA_EN_PERIODO, sale: false
+    }
+  };
+  assert.equal(sandbox(seQueda).teleEval(MARY, RG).citas, 0);
+  assert.equal(sandbox(seQueda).fechaCitaTele(seQueda.k1), CITA_ANTES);
 });

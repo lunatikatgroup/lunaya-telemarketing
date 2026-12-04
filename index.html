@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612031840"></script>
-<script src="anuncios.js?v=202612031840"></script>
-<script src="tabla.js?v=202612031840"></script>
-<script src="historia.js?v=202612031840"></script>
-<script src="credito.js?v=202612031840"></script>
-<script src="portal-listas.js?v=202612031840"></script>
-<script src="referidos.js?v=202612031840"></script>
-<script src="origen.js?v=202612031840"></script>
-<script src="perfil.js?v=202612031840"></script>
-<script src="propio.js?v=202612031840"></script>
-<script src="juego.js?v=202612031840"></script>
-<script src="depositos.js?v=202612031840"></script>
-<script src="canceladas.js?v=202612031840"></script>
-<script src="transfer.js?v=202612031840"></script>
-<script src="inventario.js?v=202612031840"></script>
+<script src="demo.js?v=202612040815"></script>
+<script src="anuncios.js?v=202612040815"></script>
+<script src="tabla.js?v=202612040815"></script>
+<script src="historia.js?v=202612040815"></script>
+<script src="credito.js?v=202612040815"></script>
+<script src="portal-listas.js?v=202612040815"></script>
+<script src="referidos.js?v=202612040815"></script>
+<script src="origen.js?v=202612040815"></script>
+<script src="perfil.js?v=202612040815"></script>
+<script src="propio.js?v=202612040815"></script>
+<script src="juego.js?v=202612040815"></script>
+<script src="depositos.js?v=202612040815"></script>
+<script src="canceladas.js?v=202612040815"></script>
+<script src="transfer.js?v=202612040815"></script>
+<script src="inventario.js?v=202612040815"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612031840";
+const APP_VER = "202612040815";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -882,11 +882,15 @@ const enBase = sid => Object.entries(S.presencia||{}).filter(([u,p]) => p.socio=
 const enBaseTxt = sid => { const l = enBase(sid); return l.length ? `<div class="m" style="color:var(--good);font-weight:700">🟢 ${l.map(u => esc(firstName2(memberName(u)))).join(", ")} ${l.length>1?"están":"está"} trabajando esta base ahora</div>` : ""; };
 
 /* ===== Métricas ===== */
+/* Fecha en que la cita cuenta para telemarketing (citas, meta, ranking, días trabajados).
+   Si al rehacer el crédito pasó a quien la rehizo, cuenta el día del rehacer (rehechoAt).
+   Si el crédito se quedó en la anterior, o no se rehizo, cuenta el día en que se agendó (createdAt). */
+function fechaCitaTele(a){ return (a.rehechoAt && a.rehechoPor && (a.teleCredit===a.rehechoPor || a.teleId===a.rehechoPor)) ? a.rehechoAt : (a.createdAt||0); }
 function teleEval(teleId, r, socioId){
   const calls = allCalls().filter(c => inR(c.at, r) && (!teleId || c.teleId===teleId) && (!socioId || c.socioId===socioId));
   const apEnt = Object.entries(S.appts).filter(([,a]) => a.tipoVisita!=="servicio" && (!teleId || a.teleId===teleId) && (!socioId || a.socioId===socioId));
   const ap = apEnt.map(([,a]) => a);
-  const agendadasE = apEnt.filter(([,a]) => inR(a.createdAt||0, r));
+  const agendadasE = apEnt.filter(([,a]) => inR(fechaCitaTele(a), r));
   const agendadas = agendadasE.map(([,a]) => a);
   const heldE = apEnt.filter(([,a]) => inR(a.when||0, r) && a.when <= Date.now() && a.status !== "cancelada");
   const held = heldE.map(([,a]) => a);
@@ -926,7 +930,7 @@ const esLaboral = d => { const [y,m,da] = d.split("-").map(Number); return new D
 /* La líder (Carly) trabaja todos los días laborales aunque no registre llamadas: supervisa, reparte y aprueba */
 function trabajoDia(uid, d){ if (d < DIAS_DESDE) return true; const t = S.members[uid] || {}; if (t.lider && t.role==="tele") return true; if ((t.diasOk||[]).includes(d)) return true;
   if (((S.logs||{})[`${d}_${uid}`]?.calls||[]).length) return true;
-  return Object.values(S.appts||{}).some(a => (a.agendo===uid || a.teleId===uid) && a.createdAt && laDate(a.createdAt)===d); }
+  return Object.values(S.appts||{}).some(a => { if (a.teleId===uid){ const at = fechaCitaTele(a); return at && laDate(at)===d; } return a.agendo===uid && a.createdAt && laDate(a.createdAt)===d; }); }
 function diasTrab(uid, a, b){ let n = 0; for (let d = a; d <= b; d = addDays(d,1)) if (esLaboral(d) && trabajoDia(uid, d)) n++; return n; }
 function diasSinReporte(uid, a, b){ const out = []; for (let d = a; d <= b; d = addDays(d,1)) if (esLaboral(d) && d < today() && !trabajoDia(uid, d)) out.push(d); return out; }
 /* Sueldo proporcional: se acumula por día laboral trabajado (lun–sáb) dentro del mes */
@@ -2240,7 +2244,7 @@ function dadorDe(a){ const o = origenDe(a); return o==="tm" ? a.teleId : o==="as
 const pasoTag = a => { const da = quienDio(a); const asig = origenDe(a)==="asig"; const owner = duenoOrig(a) || da || (asig ? dadorDe(a) : ""); if (!owner || owner===a.socioId) return "";
   const via = a.transferredFrom && a.transferredFrom!==owner && a.transferredFrom!==a.socioId ? a.transferredFrom : "";
   return `<br><span class="tag tg-warn" style="font-size:11px;white-space:normal">🔀 Cita de ${esc(firstName2(memberName(owner)))}${via?` · se la pasó ${esc(firstName2(memberName(via)))}`:""}</span>`; };
-function origenTxt(a){ const o = origenDe(a); const da = quienDio(a); return o==="tm" ? `📞 Telemarketing · ${memberName(a.teleId)}${da && da!==a.socioId ? (a.transferredFrom && a.transferredFrom!==da && a.transferredFrom!==a.socioId ? ` · 👑 dueño ${memberName(da)} · 🤝 se la pasó ${memberName(a.transferredFrom)}` : ` · 🤝 se la pasó ${memberName(da)}`) : ""}` : o==="asig" ? `🤝 Asignada por ${memberName(dadorDe(a))}` : "🙋 Propia"; }
+function origenTxt(a){ const o = origenDe(a); const da = quienDio(a); return o==="tm" ? `📞 Telemarketing · ${memberName(a.teleId)}${a.agendo && a.agendo!==a.teleId ? ` · la agendó primero ${memberName(a.agendo)}` : ""}${da && da!==a.socioId ? (a.transferredFrom && a.transferredFrom!==da && a.transferredFrom!==a.socioId ? ` · 👑 dueño ${memberName(da)} · 🤝 se la pasó ${memberName(a.transferredFrom)}` : ` · 🤝 se la pasó ${memberName(da)}`) : ""}` : o==="asig" ? `🤝 Asignada por ${memberName(dadorDe(a))}` : "🙋 Propia"; }
 function socioEval(id, r){
   const apEnt = Object.entries(S.appts).filter(([,a]) => a.socioId===id && a.tipoVisita!=="servicio" && inR(a.when||0, r));
   const ap = apEnt.map(([,a]) => a);
@@ -2655,7 +2659,8 @@ function openAppt(id, o0={}){
   /* La líder (Carly) maneja completas las citas que sacó cualquier telemarketer del programa */
   const liderAcc = r==="tele" && S.me?.lider && !S.me?.upline && esTeleProg(a.agendo);
   const canResult = r==="admin" || a.socioId===S.uid || (r==="tele" && a.agendo===S.uid) || teleAcc || liderAcc || (isDist() && S.members[a.socioId]?.upline===S.uid); const canEdit = r==="admin" || a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || teleAcc || liderAcc;
-  const canClient = a._priv && (r==="admin" || a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || liderAcc);
+  /* Las telemarketers del programa también corrigen los datos del cliente de una cita que ya ven */
+  const canClient = a._priv && (r==="admin" || a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || liderAcc || teleAcc);
   /* La líder (Carly) puede aprobar o cancelar cualquier venta, también las que Dirección o los distribuidores reportan como hechas */
   const soloEstado = !canResult && puedeAprobar() && a.sale;
   openModal(`<h3>${esc(cName(a))}</h3>
@@ -2683,7 +2688,7 @@ function openAppt(id, o0={}){
       ${a.sale && (a.saleLog||[]).length ? `<div class="note" style="margin:4px 0">🧾 Cambios de la venta: ${(a.saleLog||[]).slice(-4).map(x => `${fmt(x.at,{day:"numeric",month:"short"})} · ${esc(memberName(x.by))} · ${esc(x.t)}`).join(" · ")}</div>` : ""}
       ${a.sale && (r!=="tele" || S.me?.lider || puedeAprobar())?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>`:""}`:""}
     ${canClient?`<button class="btn small ghost" id="ap-cli">✏️ Editar datos del cliente</button>`:""}
-    ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(a.when))}${ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">Cambiar fecha u hora</button></div>`:""}
+    ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(a.when))}${ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">Cambiar fecha u hora</button></div>${r==="tele" && !S.me?.upline && S.uid!==a.teleId ? `<div class="f" style="margin-top:8px"><span>Al rehacer esta cita, ¿a quién le cuenta?</span><label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-me" value="me" checked style="margin-top:3px"> Esta cita me cuenta a mí</label><label style="display:flex;align-items:flex-start;gap:8px;margin-top:4px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-keep" value="keep" style="margin-top:3px"> Que le siga contando a ${esc(memberName(a.teleId))}</label></div>` : ""}`:""}
     ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Ese % reemplaza el cálculo automático. Del total, el % de telemarketing (normalmente 5%) entra a la nómina y el resto es ingreso tuyo, aparte, y no entra al cuadre. Vacío = cálculo normal.</p>` : ""}
     ${a.sale && esEmp(S.members[a.socioId]) && (r==="admin" || S.members[a.socioId]?.upline===S.uid) ? `<div class="eyebrow">💼 Comisión del emprendedor</div><div class="grid2"><select class="i" id="ce-sel"><option value="">Automático (${esc(CAT_TXT[(() => { const x = {...a}; delete x.catEmp; return catEmp(x); })()])})</option>${Object.entries(CAT_TXT).map(([k,l]) => `<option value="${k}" ${a.catEmp===k?"selected":""}>${esc(l)} · ${(planDe(pagaVenta(a)) || DEF_EMP)[k]}%</option>`).join("")}</select><div style="align-self:end"><button class="btn small ghost" id="ce-save">Guardar</button></div></div><p class="note" style="margin:2px 0 8px">Ahora cuenta como <b>${esc(CAT_TXT[catEmp(a)])}</b>. Si la cita se la diste tú, escoge “Solo, cita asignada”.</p>` : ""}
     ${r==="admin" && esEmp(S.members[a.socioId]) && a.status==="hecha" ? `<div class="eyebrow">🤝 Acompañamiento (Dirección)</div><div id="ac-edit"></div><button class="btn small ghost" id="ac-save" style="margin-top:6px">Guardar acompañamiento</button>` : ""}
@@ -2774,7 +2779,11 @@ function openAppt(id, o0={}){
       if (!this.dataset.sure){ this.dataset.sure="1"; this.textContent = "Toca otra vez para pasarla a "+memberName(to); this.classList.add("danger"); return; }
       if (sponsorDe(to)){ chain("appt:"+id, () => pedirTransfer(id, to)).then(() => { closeModal(); toast(`Le pedimos permiso a ${memberName(sponsorDe(to))}. Cuando apruebe, la cita pasa sola a ${memberName(to)}.`); }, writeErr); return; }
       chain("appt:"+id, () => transferAppt(id, to)).then(() => { closeModal(); toast("Cita transferida a "+memberName(to)); }, writeErr); });
-    $("#ap-move") &&($("#ap-move").onclick = () => { const d=$("#ap-date").value, t=timeVal("ap-time"); if (d&&t) save({when:laToMs(d,t), ...(+($("#ap-vent")?.value||0) !== ventDe(a) ? {vent:+($("#ap-vent")?.value||0)} : {}), status:"agendada", sale:false, amount:0, ...(a.pendCall && !a.pendCall.hecho ? {pendCall:{...a.pendCall, hecho:Date.now(), res:"reagendada", log:[...(a.pendCall.log||[]), {at:Date.now(), by:S.uid, r:"Reagendada para "+fmtWhen(laToMs(d,t))}]}} : {})}); });
+    $("#ap-move") &&($("#ap-move").onclick = () => { const d=$("#ap-date").value, t=timeVal("ap-time"); if (!(d&&t)) return;
+      const upd = {when:laToMs(d,t), ...(+($("#ap-vent")?.value||0) !== ventDe(a) ? {vent:+($("#ap-vent")?.value||0)} : {}), status:"agendada", sale:false, amount:0, ...(a.pendCall && !a.pendCall.hecho ? {pendCall:{...a.pendCall, hecho:Date.now(), res:"reagendada", log:[...(a.pendCall.log||[]), {at:Date.now(), by:S.uid, r:"Reagendada para "+fmtWhen(laToMs(d,t))}]}} : {})};
+      /* Si una tele del programa rehace (reagenda) la cita de otra: por defecto el crédito pasa a ella; puede dejarlo en quien lo tenía. teleId / agendo no se toca. */
+      if (r==="tele" && !S.me?.upline && S.uid!==a.teleId){ upd.rehechoPor = S.uid; upd.rehechoAt = Date.now(); if (!$("#ap-cred-keep") || !$("#ap-cred-keep").checked){ upd.teleCredit = S.uid; upd.origen = "tm"; } }
+      save(upd); });
     document.querySelectorAll("[data-pc]").forEach(b => b.onclick = () => { const k = b.dataset.pc, pc = a.pendCall || {}, now = Date.now();
       if (pc.tipo==="seg" && (k==="ok" || k==="no")){ closeModal(); return pcRapido(k==="ok" ? "fecha" : "no", id); }
       if (k==="ok"){ const el = $("#ap-date"); if (el){ el.scrollIntoView({behavior:"smooth", block:"center"}); el.focus(); toast("Pon la nueva fecha y hora y toca “Cambiar fecha”"); } return; }
