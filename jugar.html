@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>window.__t0 = Date.now();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>¡Juega y gana!</title>
 <meta name="theme-color" content="#f7efe0">
@@ -29,7 +30,7 @@ html,body{margin:0;min-height:100%;background:linear-gradient(#fffaf2,#f3e3c8);f
   var obj = function(fs){ var o = {}; for (var k in (fs||{})) o[k] = dv(fs[k]); return o; };
   var doc = function(p){ return fetch(base + p + "?key=" + encodeURIComponent(f.apiKey), {cache:"no-store"}).then(function(r){ if (!r.ok) throw new Error("rest " + r.status); return r.json(); }).then(function(d){ return obj(d.fields); }); };
   window.__jgPreCode = c; window.__jgPre = doc("juegos/" + encodeURIComponent(c)).then(function(J){ return J && J.pid ? doc("programs/" + encodeURIComponent(J.pid)).then(function(P){ return {J:J, P:P}; }) : null; });
-  window.__jgPre.catch(function(){}); } catch(e){} })();
+  window.__jgPre.catch(function(e){ window.__jgPreErr = String(e); }); } catch(e){} })();
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -46,8 +47,8 @@ window.today = () => laDate(Date.now());
 window.memberName = () => ""; window.firstName2 = n => String(n||"").trim().split(/\s+/)[0] || "";
 window.role = () => ""; window.ownerUid = () => ""; window.pagadorDe = id => id; window.render = () => {}; window.openModal = () => {}; window.closeModal = () => {};
 </script>
-<script src="propio.js?v=202612031750"></script>
-<script src="juego.js?v=202612031750"></script>
+<script src="propio.js?v=202612031810"></script>
+<script src="juego.js?v=202612031810"></script>
 <script>
 (function(){ const cfg = window.LUNAYA_CONFIG || {}; const qs = new URLSearchParams(location.search); const code = qs.get("j");
   if (!code){ document.getElementById("jg-early").innerHTML = "<i>🎁</i>Este link no está completo."; return; }
