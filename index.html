@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612071048"></script>
-<script src="anuncios.js?v=202612071048"></script>
-<script src="tabla.js?v=202612071048"></script>
-<script src="historia.js?v=202612071048"></script>
-<script src="credito.js?v=202612071048"></script>
-<script src="portal-listas.js?v=202612071048"></script>
-<script src="referidos.js?v=202612071048"></script>
-<script src="origen.js?v=202612071048"></script>
-<script src="perfil.js?v=202612071048"></script>
-<script src="propio.js?v=202612071048"></script>
-<script src="juego.js?v=202612071048"></script>
-<script src="depositos.js?v=202612071048"></script>
-<script src="canceladas.js?v=202612071048"></script>
-<script src="transfer.js?v=202612071048"></script>
-<script src="inventario.js?v=202612071048"></script>
+<script src="demo.js?v=202612071330"></script>
+<script src="anuncios.js?v=202612071330"></script>
+<script src="tabla.js?v=202612071330"></script>
+<script src="historia.js?v=202612071330"></script>
+<script src="credito.js?v=202612071330"></script>
+<script src="portal-listas.js?v=202612071330"></script>
+<script src="referidos.js?v=202612071330"></script>
+<script src="origen.js?v=202612071330"></script>
+<script src="perfil.js?v=202612071330"></script>
+<script src="propio.js?v=202612071330"></script>
+<script src="juego.js?v=202612071330"></script>
+<script src="depositos.js?v=202612071330"></script>
+<script src="canceladas.js?v=202612071330"></script>
+<script src="transfer.js?v=202612071330"></script>
+<script src="inventario.js?v=202612071330"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612071048";
+const APP_VER = "202612071330";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -2522,8 +2522,15 @@ async function guardarNota(id, a, txt){ txt = String(txt||"").trim(); const l = 
 const ST_TXT_R = a => a.status==="hecha" ? (a.sale ? "venta" : "demo hecha") : a.status==="no_se_hizo" ? "no se hizo" : a.status==="cancelada" ? "cancelada" : "agendada";
 const segTM = a => !!(a.pendCall && !a.pendCall.hecho && a.pendCall.tipo==="seg" && !a.sale); /* seguimiento que la telemarketer todavía tiene que agendar */
 const segVis = a => !!(a.segWhen && !a.sale && !segTM(a));
+/* Igual que isProgramTele() && teleApptOk(socio) en las reglas: la telemarketer del programa puede reportar y
+   reprogramar citas de los socios a los que tiene acceso (territorio de Dirección, o distribuidor —o su emprendedor—
+   que no la quitó), aunque no le lleguen los datos privados del cliente. */
+function teleProgAcceso(a){ if (!(role()==="tele" && !S.me?.upline) || !a) return false; const s = S.members[a.socioId]; if (!s) return false;
+  const tv = s.role==="admin" || (s.tipo!==DIST && (!s.upline || S.members[s.upline]?.role==="admin"));
+  const distOk = d => { const m = d ? S.members[d] : null; return !!m && m.tipo===DIST && !(m.teleNo||[]).includes(S.uid); };
+  return tv || distOk(a.socioId) || distOk(s.upline||""); }
 function apptItem(id,a,seg){ const t = seg ? a.segWhen : a.when;
-  if (role()==="tele" && a.teleId!==S.uid && a.agendo!==S.uid && !a._priv) return `<div class="appt" style="cursor:default;border-left-color:var(--line)"><span class="h"><span class="hora">${horaCita(a,t)}</span> Horario ocupado</span>${diaTxt(t)}<span class="note">Cita de ${esc(memberName(a.agendo||a.teleId))} con ${esc(memberName(a.socioId))}${a.zona?` · 📍 ${esc(a.zona)}`:""}</span></div>`;
+  if (role()==="tele" && a.teleId!==S.uid && a.agendo!==S.uid && !a._priv && !teleProgAcceso(a)) return `<div class="appt" style="cursor:default;border-left-color:var(--line)"><span class="h"><span class="hora">${horaCita(a,t)}</span> Horario ocupado</span>${diaTxt(t)}<span class="note">Cita de ${esc(memberName(a.agendo||a.teleId))} con ${esc(memberName(a.socioId))}${a.zona?` · 📍 ${esc(a.zona)}`:""}</span></div>`;
   const st = a.saleStatus||"pendiente";
   const tg = seg ? `<span class="tag tg-warn">🔁 Seguimiento</span>` : a.status==="hecha" ? (a.sale?`<span class="tag" style="color:#fff;background:${st==="aprobada"?"#15803d":st==="cancelada"?"#6b7280":"#7e22ce"}">Venta ${money(a.amount)} · ${st==="pendiente"?"en verificación":st}</span>`:`<span class="tag tg-good">Demo hecha</span>`) : a.status==="agendada" ? (a.when < Date.now()-3600e3 ? `<span class="tag tg-bad">Sin resultado</span>` : `<span class="tag tg-warn">Agendada</span>`) : `<span class="tag tg-mute">${APPT_ST[a.status]}</span>`;
   const est = estadoDe(a), serv = a.tipoVisita==="servicio", vend = a.sale && (a.saleStatus||"pendiente")!=="cancelada"; const vcol = a.saleStatus==="aprobada" ? ["#15803d","rgba(21,128,61,.16)"] : ["#7e22ce","rgba(126,34,206,.13)"];
@@ -2655,7 +2662,7 @@ async function transferAppt(id, to, clearReq){
 function openAppt(id, o0={}){
   const a = S.appts[id]; if (!a) return; S.openPrivState = !!a._priv; const r = role();
   /* Las telemarketers del programa también reportan y reprograman las citas de los socios a los que tienen acceso (si ven los datos del cliente, tienen acceso) */
-  const teleAcc = r==="tele" && !S.me?.upline && a._priv;
+  const teleAcc = r==="tele" && !S.me?.upline && (!!a._priv || teleProgAcceso(a));
   /* La líder (Carly) maneja completas las citas que sacó cualquier telemarketer del programa */
   const liderAcc = r==="tele" && S.me?.lider && !S.me?.upline && esTeleProg(a.agendo);
   const canResult = r==="admin" || a.socioId===S.uid || (r==="tele" && a.agendo===S.uid) || teleAcc || liderAcc || (isDist() && S.members[a.socioId]?.upline===S.uid); const canEdit = r==="admin" || a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || teleAcc || liderAcc;
