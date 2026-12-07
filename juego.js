@@ -570,15 +570,16 @@ async function startJuego(code, avance){
   function showForm(i, fresh){
     box.innerHTML = `<div class="jg-top">${fresh?"🎉 ¡Felicidades! 🎉":"Tu regalo te está esperando"}</div><h1 class="jg-h">¡Ganaste!</h1>${prizeHtml(i)}${relojHtml()}
       <div class="jg-card"><h3>¡Felicitaciones! 🎉</h3><p style="margin:0;color:#555">Déjanos tu nombre y tu celular: uno de nuestros representantes te va a llamar para coordinar la entrega de tu regalo.</p>
-        <input type="text" id="jg-name" placeholder="Tu nombre y apellido" autocomplete="name">
-        <input type="tel" id="jg-tel" placeholder="Tu celular (10 dígitos)" inputmode="tel" autocomplete="tel">
+        <form id="jg-form" autocomplete="on" onsubmit="return false" style="margin:0">
+        <input type="text" id="jg-name" name="name" placeholder="Tu nombre y apellido" autocomplete="name" autocapitalize="words" enterkeyhint="next">
+        <input type="tel" id="jg-tel" name="tel" placeholder="Tu celular (10 dígitos)" inputmode="tel" autocomplete="tel-national" enterkeyhint="done">
         <div class="jg-err" id="jg-err"></div>
-        <button class="jg-btn" id="jg-send">Reservar mi regalo</button>
+        <button class="jg-btn" id="jg-send" type="submit">Reservar mi regalo</button></form>
         <p style="margin:8px 0 0;font-size:12px;line-height:1.35;color:#666">Al tocar «Reservar mi regalo» confirmas que eres mayor de 18 años y autorizas que te llamemos o te escribamos por mensaje o WhatsApp para coordinar la entrega de tu regalo.</p></div>
       <p class="jg-small">Totalmente gratis. Un regalo por persona.</p>`;
     relojTick(); const tel = document.getElementById("jg-tel"); pxPaso("FormVisto");
     { let toco = false; const tq = () => { if (!toco){ toco = true; pxPaso("FormToque"); } }; tel.addEventListener("focus", tq); document.getElementById("jg-name").addEventListener("focus", tq); }
-    tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
+    tel.onchange = () => tel.oninput(); tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
     document.getElementById("jg-send").onclick = async () => {
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
       if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; pxPaso("FormError", {motivo:"nombre"}); return; }
@@ -628,7 +629,7 @@ async function startJuego(code, avance){
         <button class="jg-btn" id="jg-send">¡Quiero participar!</button></div>
       <p class="jg-small">No se requiere compra. Una participación por persona.</p>${reglas}`;
     const tel = document.getElementById("jg-tel");
-    tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
+    tel.onchange = () => tel.oninput(); tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
     document.getElementById("jg-send").onclick = async () => {
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
       if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; pxPaso("FormError", {motivo:"nombre"}); return; }
@@ -670,7 +671,7 @@ async function startJuego(code, avance){
         <button class="jg-btn" id="jg-send">¡Participar!</button></div>
       <p class="jg-small">Totalmente gratis. No se requiere compra.</p>${terms}`;
     const tel = document.getElementById("jg-tel"); setTimeout(() => { try { document.getElementById("jg-name").focus(); } catch {} }, 150);
-    tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
+    tel.onchange = () => tel.oninput(); tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
     document.getElementById("jg-send").onclick = async () => {
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
       if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; pxPaso("FormError", {motivo:"nombre"}); return; }
