@@ -173,6 +173,7 @@ body.jg{background:radial-gradient(ellipse at top,#fffdf7 0%,#faf3e3 55%,#f1e3c4
 .jg-prize{display:grid;justify-items:center;gap:8px}
 .jg-prize img{width:190px;height:190px;border-radius:50%;object-fit:cover;border:7px solid #e2bb4f;background:#fff;box-shadow:0 12px 30px rgba(120,90,20,.25);animation:jgpop .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes jgpop{from{transform:scale(.2)}to{transform:scale(1)}}
+.jg-prize.mini{grid-auto-flow:column;align-items:center;justify-content:center;gap:12px;margin:4px 0 8px}.jg-prize.mini img{width:78px;height:78px;border-width:4px}.jg-prize.mini .pn{font-size:22px}
 .jg-prize .pn{font-family:var(--serif);font-weight:700;font-size:30px;color:var(--acc);text-align:center}
 .jg-chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .jg-chip{background:#fff;border:1.5px solid #ead9ad;color:#14213d;border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:700}
@@ -566,16 +567,16 @@ async function startJuego(code, avance){
   function relojTick(){ const el = document.getElementById("jg-timer"); if (!el || !relojMs()) return; const f = saved.at + relojMs(), r = f - Date.now();
     if (r <= 0){ box.innerHTML = `<div class="jg-top">⏰ Se acabó el tiempo</div><div class="jg-h">Tu regalo ya no está reservado</div><p class="jg-p">Pídele a ${esc(ref)} que te mande un link nuevo.</p>`; return; }
     const h = Math.floor(r/3600e3), m = Math.floor(r%3600e3/60e3), s2 = Math.floor(r%60e3/1e3); el.textContent = `⏰ Reserva tu regalo en ${h}:${String(m).padStart(2,"0")}:${String(s2).padStart(2,"0")}`; setTimeout(relojTick, 1000); }
-  function prizeHtml(i){ const p = prizes[i] || {n:"Un regalo"}; return `<div class="jg-prize">${p.img?`<img src="${p.img}" alt="">`:`<div style="font-size:90px">🎁</div>`}<div class="pn">${esc(p.n)}</div></div>`; }
+  function prizeHtml(i, mini){ const p = prizes[i] || {n:"Un regalo"}; return `<div class="jg-prize${mini?" mini":""}">${p.img?`<img src="${p.img}" alt="">`:`<div style="font-size:${mini?50:90}px">🎁</div>`}<div class="pn">${esc(p.n)}</div></div>`; }
   function showForm(i, fresh){
-    box.innerHTML = `<div class="jg-top">${fresh?"🎉 ¡Felicidades! 🎉":"Tu regalo te está esperando"}</div><h1 class="jg-h">¡Ganaste!</h1>${prizeHtml(i)}${relojHtml()}
-      <div class="jg-card"><h3>¡Felicitaciones! 🎉</h3><p style="margin:0;color:#555">Déjanos tu nombre y tu celular: uno de nuestros representantes te va a llamar para coordinar la entrega de tu regalo.</p>
+    box.innerHTML = `<div class="jg-top">${fresh?"🎉 ¡Felicidades! 🎉":"Tu regalo te está esperando"}</div><h1 class="jg-h" style="margin-bottom:2px">¡Ganaste!</h1>${prizeHtml(i, true)}${relojHtml()}
+      <div class="jg-card" style="margin-top:6px"><p style="margin:0;color:#555">Déjanos tu nombre y tu celular: uno de nuestros representantes te va a llamar para coordinar la entrega de tu regalo.</p>
         <form id="jg-form" autocomplete="on" onsubmit="return false" style="margin:0">
         <input type="text" id="jg-name" name="name" placeholder="Tu nombre y apellido" autocomplete="name" autocapitalize="words" enterkeyhint="next">
         <input type="tel" id="jg-tel" name="tel" placeholder="Tu celular (10 dígitos)" inputmode="tel" autocomplete="tel-national" enterkeyhint="done">
         <div class="jg-err" id="jg-err"></div>
         <button class="jg-btn" id="jg-send" type="submit">Reservar mi regalo</button></form>
-        <p style="margin:8px 0 0;font-size:12px;line-height:1.35;color:#666">Al tocar «Reservar mi regalo» confirmas que eres mayor de 18 años y autorizas que te llamemos o te escribamos por mensaje o WhatsApp para coordinar la entrega de tu regalo.</p></div>
+        <p style="margin:6px 0 0;font-size:10.5px;line-height:1.3;color:#888">Al tocar «Reservar mi regalo» confirmas que eres mayor de 18 años y autorizas que te llamemos o escribamos (mensaje o WhatsApp) para coordinar la entrega de tu regalo.</p></div>
       <p class="jg-small">Totalmente gratis. Un regalo por persona.</p>`;
     relojTick(); const tel = document.getElementById("jg-tel"); pxPaso("FormVisto");
     { let toco = false; const tq = () => { if (!toco){ toco = true; pxPaso("FormToque"); } }; tel.addEventListener("focus", tq); document.getElementById("jg-name").addEventListener("focus", tq); }
@@ -598,8 +599,13 @@ async function startJuego(code, avance){
       } catch(e){ console.log(e); pxPaso("FormError", {motivo:"guardar", codigo:String(e && e.code || "")});
         /* el contador cambió mientras jugaba: se reintenta con el número nuevo */
         try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "Reservar mi regalo"; return document.getElementById("jg-send").click(); } } catch {}
+        /* Antes cualquier falla decía «Ese número ya participó» y la gente se iba. Ahora: 1ª falla se reintenta sola; 2ª pide tocar otra vez;
+           solo si el MISMO número falla 3 veces (y el contador está al día) se dice que ya participó. */
+        const fallas = (saved.fallas && saved.fallas.t === t ? saved.fallas.n : 0) + 1; saved.fallas = {t, n:fallas}; save();
         b.disabled = false; b.textContent = "Reservar mi regalo";
-        err.textContent = "Ese número ya participó en esta promoción. Si crees que es un error, avísale a " + ref + "."; }
+        if (fallas === 1){ err.textContent = ""; b.disabled = true; b.textContent = "Guardando…"; return setTimeout(() => { b.disabled = false; document.getElementById("jg-send").click(); }, 1500); }
+        err.textContent = fallas === 2 ? "No se pudo guardar. Revisa tu señal y toca «Reservar mi regalo» otra vez."
+          : "Ese número ya participó en esta promoción. Si crees que es un error, revisa que el número esté bien escrito."; }
     };
   }
   /* ===== Sorteo: sin juego, solo foto + formulario + reglas oficiales ===== */
