@@ -166,7 +166,7 @@ body.jg{background:radial-gradient(ellipse at top,#fffdf7 0%,#faf3e3 55%,#f1e3c4
 .jg-btn.sec{background:#fff;color:#14213d;box-shadow:none;border:1.5px solid #e4d2a4;font-size:16px;padding:14px}
 .jg-card{background:#fff;color:#1f1e1d;border-radius:22px;padding:20px 18px;display:grid;gap:12px;text-align:left;border:1.5px solid #ead9ad;box-shadow:0 12px 30px rgba(120,90,20,.12)}
 .jg-card h3{margin:0;font-family:var(--serif);font-size:24px;text-align:center;color:#14213d}
-.jg-card input[type=text],.jg-card input[type=tel]{width:100%;border:2px solid #d4a72c;border-radius:14px;padding:14px 16px;font-size:18px;background:#fffdf8;color:#1f1e1d}
+.jg-card input[type=text],.jg-card input[type=tel]{width:100%;box-sizing:border-box;border:2px solid #d4a72c;border-radius:14px;padding:14px 16px;font-size:18px;background:#fffdf8;color:#1f1e1d}
 .jg-card label.ck{display:flex;gap:10px;font-size:13.5px;color:#555;align-items:flex-start}
 .jg-card label.ck input{width:22px;height:22px;flex:none;margin-top:1px}
 .jg-err{color:#b4442f;font-weight:700;font-size:14px;min-height:18px}
@@ -571,7 +571,7 @@ async function startJuego(code, avance){
   function showForm(i, fresh){
     box.innerHTML = `<div class="jg-top">${fresh?"🎉 ¡Felicidades! 🎉":"Tu regalo te está esperando"}</div><h1 class="jg-h" style="margin-bottom:2px">¡Ganaste!</h1>${prizeHtml(i, true)}${relojHtml()}
       <div class="jg-card" style="margin-top:6px"><p style="margin:0;color:#555">Déjanos tu nombre y tu celular: uno de nuestros representantes te va a llamar para coordinar la entrega de tu regalo.</p>
-        <form id="jg-form" autocomplete="on" onsubmit="return false" style="margin:0">
+        <form id="jg-form" autocomplete="on" onsubmit="return false" style="margin:0;display:grid;gap:12px">
         <input type="text" id="jg-name" name="name" placeholder="Tu nombre y apellido" autocomplete="name" autocapitalize="words" enterkeyhint="next">
         <input type="tel" id="jg-tel" name="tel" placeholder="Tu celular (10 dígitos)" inputmode="tel" autocomplete="tel-national" enterkeyhint="done">
         <div class="jg-err" id="jg-err"></div>
