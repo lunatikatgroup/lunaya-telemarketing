@@ -576,12 +576,13 @@ async function startJuego(code, avance){
         <button class="jg-btn" id="jg-send">Reservar mi regalo</button>
         <p style="margin:8px 0 0;font-size:12px;line-height:1.35;color:#666">Al tocar «Reservar mi regalo» confirmas que eres mayor de 18 años y autorizas que te llamemos o te escribamos por mensaje o WhatsApp para coordinar la entrega de tu regalo.</p></div>
       <p class="jg-small">Totalmente gratis. Un regalo por persona.</p>`;
-    relojTick(); const tel = document.getElementById("jg-tel");
+    relojTick(); const tel = document.getElementById("jg-tel"); pxPaso("FormVisto");
+    { let toco = false; const tq = () => { if (!toco){ toco = true; pxPaso("FormToque"); } }; tel.addEventListener("focus", tq); document.getElementById("jg-name").addEventListener("focus", tq); }
     tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
     document.getElementById("jg-send").onclick = async () => {
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
-      if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; return; }
-      if (!t){ err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
+      if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; pxPaso("FormError", {motivo:"nombre"}); return; }
+      if (!t){ pxPaso("FormError", {motivo:"telefono"}); err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
       /* La dueña del link no se puede referir a sí misma: no se guarda ni suma (pedido de Katerine, 30 nov 2026) */
       if (window.Propio && Propio.esDuena(J, name, t)){ saved.propio = name.slice(0,60); save(); return showPropio(); }
       err.textContent = ""; const b = document.getElementById("jg-send"); b.disabled = true; b.textContent = "Guardando…";
@@ -593,7 +594,7 @@ async function startJuego(code, avance){
         try { await go(true); } catch(e1){ if (!qz()) throw e1; await go(false); }
         pxLead(lid);
         saved.done = true; saved.name = name; saved.tel = t; save(); showDone();
-      } catch(e){ console.log(e);
+      } catch(e){ console.log(e); pxPaso("FormError", {motivo:"guardar", codigo:String(e && e.code || "")});
         /* el contador cambió mientras jugaba: se reintenta con el número nuevo */
         try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "Reservar mi regalo"; return document.getElementById("jg-send").click(); } } catch {}
         b.disabled = false; b.textContent = "Reservar mi regalo";
@@ -630,8 +631,8 @@ async function startJuego(code, avance){
     tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
     document.getElementById("jg-send").onclick = async () => {
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
-      if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; return; }
-      if (!t){ err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
+      if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; pxPaso("FormError", {motivo:"nombre"}); return; }
+      if (!t){ pxPaso("FormError", {motivo:"telefono"}); err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
       if (!document.getElementById("jg-ok").checked){ err.textContent = "Marca la casilla para poder participar."; return; }
       err.textContent = ""; const b = document.getElementById("jg-send"); b.disabled = true; b.textContent = "Guardando…";
       if (demo || prueba){ saved.done = true; saved.name = name; return showSorteo(); }
@@ -672,8 +673,8 @@ async function startJuego(code, avance){
     tel.oninput = () => { const d = tel.value.replace(/\D/g,"").replace(/^1(?=\d{10})/,"").slice(0,10); tel.value = d.length>6 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : d.length>3 ? `(${d.slice(0,3)}) ${d.slice(3)}` : d; };
     document.getElementById("jg-send").onclick = async () => {
       const err = document.getElementById("jg-err"); const name = document.getElementById("jg-name").value.trim().replace(/\s+/g," "); const t = telOk(tel.value);
-      if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; return; }
-      if (!t){ err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
+      if (name.length < 3 || !/[a-záéíóúñ]{2}/i.test(name)) { err.textContent = "Escribe tu nombre."; pxPaso("FormError", {motivo:"nombre"}); return; }
+      if (!t){ pxPaso("FormError", {motivo:"telefono"}); err.textContent = "Escribe tu número completo de 10 dígitos, con código de área."; return; }
       if (!document.getElementById("jg-ok").checked){ err.textContent = "Marca la casilla para participar."; return; }
       err.textContent = ""; const b = document.getElementById("jg-send"); b.disabled = true; b.textContent = "Guardando…";
       if (demo || prueba){ saved.done = true; saved.name = name; return showRegalo(so, patro, premio); }
@@ -893,7 +894,7 @@ function anunciosResCard(ads, opt={}){ if (!(role()==="admin" || (window.esAsist
   const todosAds = ads; if (tsel) ads = ads.filter(([,j]) => tipoAd(j)===tsel);
   /* Cada cita queda con el prospecto que la originó: por el «📅 Agendar cita» del prospecto o, si se agendó o se le pasó
      a otra persona del territorio sin ese botón, por el mismo teléfono (cita hecha después de que jugó). */
-  const primero = citasDeProspectos();
+  const primero = citasDeProspectos(); if (!opt.ro && !opt.emp) S.adCodesRep = ads.map(([c]) => c);
   const rows = ads.map(([c,j]) => { const ls = Object.values(S.leads||{}).filter(l => l.code===c && l.kind==="jugador" && enR(l.at||0));
     const ap = Object.entries(primero).filter(([id,x]) => x.code===c && enR(x.at) && S.appts[id]).map(([id]) => S.appts[id]);
     const vt = ap.filter(esVentaAd), vs = vt.filter(a => (a.saleStatus||"pendiente")!=="cancelada"), dm = ap.filter(esDemoAd);
@@ -924,7 +925,7 @@ function anunciosResCard(ads, opt={}){ if (!(role()==="admin" || (window.esAsist
   const aligerarBtn = kbJ > 150 ? `<div class="row" style="margin:10px 0 0"><button class="btn small" data-aligerar="1">⚡ Hacer que los juegos carguen más rápido</button><span class="note">Las fotos de tus juegos de anuncios pesan ${kbJ} KB; se achican sin que cambie cómo se ven.</span></div>` : "";
   return `<div class="card" style="border-left:6px solid #be185d"><h2>${tit} <div class="chips">${Object.entries(lbl).map(([v,l]) => `<button class="chip ${p===v?"on":""}" data-adp="${v}">${l}</button>`).join("")}</div></h2>
     ${chipsT}<p class="note" style="margin-top:-6px">Por cada link de Meta.${MG && MG.at ? ` 💵 Lo invertido se actualiza solo desde Meta cada mañana (última vez ${new Date(MG.at).toLocaleString("es-US",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}).` : ""} Las citas, demos y ventas cuentan las que salieron del prospecto: agendadas con «📅 Agendar cita» o con su mismo teléfono, aunque se le hayan pasado a otra persona. Las ventas hechas incluyen las canceladas; una cita con venta cuenta como demostración.${p!=="todo"?" Entraron y jugaron solo se ven en «Desde el inicio».":""}</p>
-    ${esAdm ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn small ghost" id="adexcl" style="padding:2px 10px">🚫 Lista para excluir en Meta</button></div>` : ""}${esAdm && todoP && !tsel ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px">${Object.keys(RS).length ? `<span class="tag tg-warn">✏️ resumen ajustado</span>` : ""}<button class="btn small ghost" id="adres" style="padding:2px 10px">✏️ Editar resumen</button></div>` : ""}<div class="tiles"><div class="tile"><b>${m2(GS)}</b><span>💵 Invertido en total</span><small>${esAdm ? "toca el monto en la tabla para cambiarlo" : "desde el inicio"}</small></div>${todoP && GS ? `<div class="tile"><b>${cu(GS, TS.leads)}</b><span>Por prospecto</span></div><div class="tile"><b>${cu(GS, TS.citas)}</b><span>Por cita</span></div><div class="tile"><b>${cu(GS, TS.ventas)}</b><span>Por venta</span><small>${TS.monto ? "por cada $1 invertido entraron "+money((TS.monto||0)/GS) : ""}</small></div>` : ""}<div class="tile"><b>${TS.leads||0}</b><span>Prospectos</span></div><div class="tile"><b>${TS.citas||0}</b><span>Citas</span><small>${pc(TS.citas||0, TS.leads||0)} de los prospectos</small></div><div class="tile"><b>${TS.demos||0}</b><span>Demostraciones</span><small>${pc(TS.demos||0, TS.citas||0)} de las citas</small></div><div class="tile"><b>${TS.ventas||0}</b><span>Ventas hechas</span><small>${money(TS.monto||0)} en volumen${T.canc ? ` · incluye ${T.canc} cancelada${T.canc>1?"s":""}` : ""}</small></div><div class="tile"><b>${TS.aprob||0}</b><span>Ventas aprobadas</span><small>${money(TS.montoAp||0)} aprobado</small></div><div class="tile"><b>${TS.refs||0}</b><span>Referidos de esas visitas</span></div></div>
+    ${esAdm ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn small ghost" id="adrev" style="padding:2px 10px">🔍 Revisar ventas</button><button class="btn small ghost" id="adexcl" style="padding:2px 10px">🚫 Lista para excluir en Meta</button></div>` : ""}${esAdm && todoP && !tsel ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px">${Object.keys(RS).length ? `<span class="tag tg-warn">✏️ resumen ajustado</span>` : ""}<button class="btn small ghost" id="adres" style="padding:2px 10px">✏️ Editar resumen</button></div>` : ""}<div class="tiles"><div class="tile"><b>${m2(GS)}</b><span>💵 Invertido en total</span><small>${esAdm ? "toca el monto en la tabla para cambiarlo" : "desde el inicio"}</small></div>${todoP && GS ? `<div class="tile"><b>${cu(GS, TS.leads)}</b><span>Por prospecto</span></div><div class="tile"><b>${cu(GS, TS.citas)}</b><span>Por cita</span></div><div class="tile"><b>${cu(GS, TS.ventas)}</b><span>Por venta</span><small>${TS.monto ? "por cada $1 invertido entraron "+money((TS.monto||0)/GS) : ""}</small></div>` : ""}<div class="tile"><b>${TS.leads||0}</b><span>Prospectos</span></div><div class="tile"><b>${TS.citas||0}</b><span>Citas</span><small>${pc(TS.citas||0, TS.leads||0)} de los prospectos</small></div><div class="tile"><b>${TS.demos||0}</b><span>Demostraciones</span><small>${pc(TS.demos||0, TS.citas||0)} de las citas</small></div><div class="tile"><b>${TS.ventas||0}</b><span>Ventas hechas</span><small>${money(TS.monto||0)} en volumen${T.canc ? ` · incluye ${T.canc} cancelada${T.canc>1?"s":""}` : ""}</small></div><div class="tile"><b>${TS.aprob||0}</b><span>Ventas aprobadas</span><small>${money(TS.montoAp||0)} aprobado${RS.aprob !== undefined && +RS.aprob !== (T.aprob||0) ? ` · ✏️ escrito a mano (Lunaya cuenta ${T.aprob||0})` : ""}</small></div><div class="tile"><b>${TS.refs||0}</b><span>Referidos de esas visitas</span></div></div>
     ${T.comp ? `<p class="note" style="margin:8px 0 0">🔗 <b>Compartidos por WhatsApp:</b> ${T.comp} de los prospectos (y ${T.compCitas||0} de las citas) llegaron porque alguien que vio el anuncio le pasó el juego. Ya están sumados en los totales de Meta.</p>` : ""}
     ${rows.length ? `<div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>Anuncio</th><th class="n">Invertido</th><th class="n">Entraron</th><th class="n">Jugaron</th><th class="n">Prospectos</th><th class="n">Llamados</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas hechas</th><th class="n">Volumen hecho</th><th class="n">Aprobadas</th><th class="n">Volumen aprobado</th><th class="n">Referidos</th></tr></thead><tbody>${rows.map(x => `<tr><td><b>${esc(x.n)}</b>${x.ajustado ? ` <span class="tag tg-warn" title="Tiene números puestos a mano">✏️ ajustado</span>` : ""}${esAdm && todoP ? ` <button class="btn small ghost" data-adaj="${x.c}" style="padding:1px 8px">✏️ Editar</button>` : ""}${todoP && x.g && x.leads ? `<div class="note">${cu(x.g, x.leads)} por prospecto${x.citas ? " · "+cu(x.g, x.citas)+" por cita" : ""}</div>` : ""}</td><td class="n">${esAdm ? `<button class="btn small ghost" data-adg="${x.c}" style="padding:2px 8px">${x.g ? m2(x.g) : "＋ poner"}</button>` : (x.g ? m2(x.g) : "—")}${G[x.c] && G[x.c].at ? `<div class="note" style="font-size:10px">al ${fmt(G[x.c].at,{day:"numeric",month:"short"})}</div>` : ""}</td><td class="n">${cel(x.vis)}</td><td class="n">${cel(x.jug)}</td><td class="n">${x.leads}${x.comp ? `<br><small style="color:#92400e">🔗 ${x.comp} compartidos</small>` : ""}</td><td class="n">${x.llamados}</td><td class="n">${x.citas}</td><td class="n">${x.demos}</td><td class="n">${x.ventas}</td><td class="n">${money(x.monto)}</td><td class="n">${x.aprob}</td><td class="n">${money(x.montoAp)}</td><td class="n">${x.refs}</td></tr>`).join("")}<tr class="total"><td>Total</td><td class="n">${m2(GT)}</td><td class="n">${p==="todo"?T.vis:"—"}</td><td class="n">${p==="todo"?T.jug:"—"}</td><td class="n">${T.leads}</td><td class="n">${T.llamados}</td><td class="n">${T.citas}</td><td class="n">${T.demos}</td><td class="n">${T.ventas}</td><td class="n">${money(T.monto)}</td><td class="n">${T.aprob}</td><td class="n">${money(T.montoAp)}</td><td class="n">${T.refs}</td></tr></tbody></table></div>` : `<div class="empty">Todavía no hay prospectos de anuncios en este periodo.</div>`}${aligerarBtn}${tmCard}</div>`; }
 /* ===== Juegos más livianos: las fotos van dentro de la base, y si pesan mucho el juego tarda en abrir en Instagram/Facebook.
@@ -959,7 +960,31 @@ function citasDeProspectos(){
   const porTel = {}; L.forEach(l => { const t = telAd(l.tel || l.phone); if (t) (porTel[t] = porTel[t] || []).push(l); });
   Object.entries(S.appts||{}).forEach(([id,a]) => { if (o[id] || !a || a.tipoVisita==="servicio") return; const ls = porTel[telAd(a.phone)]; if (!ls) return;
     const cr = +a.createdAt || +a.when || 0; const l = ls.filter(x => (x.at||0) <= cr + 864e5).pop(); if (l) o[id] = {code:l.code, at:l.at||0}; });
+  /* Ventas que Katerine unió a mano a un prospecto desde «🔍 Revisar ventas» (config/main.adVinc = {apptId: leadId}) */
+  const V = (S.config && S.config.adVinc) || {}; Object.entries(V).forEach(([id, lid]) => { const l = (S.leads||{})[lid]; if (l && S.appts && S.appts[id]) o[id] = {code:l.code, at:l.at||0}; });
   return o; }
+/* 🔍 Revisar ventas: todas las ventas cuyo cliente se parece a un prospecto de estos anuncios (mismo teléfono o mismo nombre y apellido),
+   y si el reporte la está contando o por qué no. Desde aquí se puede unir a mano. */
+const nomAd = v => String(v||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").split(/\s+/).filter(w => w.length > 1);
+function revisarVentasAds(codes){ const primero = citasDeProspectos(); const L = Object.entries(S.leads||{}).filter(([,l]) => l && l.kind==="jugador" && codes.has(l.code));
+  const porTel = {}, porNom = {}; L.forEach(([lid,l]) => { const t = telAd(l.tel||l.phone); if (t) porTel[t] = [lid,l]; const n = nomAd(l.name); if (n.length >= 2) porNom[n.slice(0,2).join(" ")] = [lid,l]; });
+  const filas = []; Object.entries(S.appts||{}).forEach(([id,a]) => { if (!a || !a.sale || a.tipoVisita==="servicio") return;
+    const n = nomAd(a.client); let m = porTel[telAd(a.phone)], como = "tel"; if (!m && n.length >= 2){ m = porNom[n.slice(0,2).join(" ")]; como = "nombre"; } if (!m) return;
+    const [lid, l] = m, p = primero[id], ok = !!(p && codes.has(p.code)); let por = "";
+    if (!ok){ if (p) por = `Está contada en otro link (${esc((S.juegos[p.code]||{}).ref||p.code)})`;
+      else if (como==="nombre") por = "El teléfono de la cita no es el mismo del prospecto";
+      else por = "La cita se hizo antes de que jugara"; }
+    filas.push({id, a, lid, l, ok, por}); });
+  filas.sort((x,y) => (+y.a.when||0) - (+x.a.when||0)); return filas; }
+function verRevisarVentas(codes){ const F = revisarVentasAds(codes); const st = a => ({aprobada:"✅ Aprobada", cancelada:"❌ Cancelada"})[a.saleStatus] || "⏳ Pendiente";
+  const RS = (S.config && S.config.adResumen) || {}, AJ = (S.config && S.config.adAjuste) || {}; const aj = [...codes].filter(c => AJ[c] && (AJ[c].aprob !== undefined || AJ[c].ventas !== undefined));
+  const aviso = (RS.aprob !== undefined || RS.ventas !== undefined ? `<p class="note" style="color:#b45309">⚠️ En «Editar resumen» las ventas están escritas a mano (aprobadas: ${RS.aprob ?? "automático"}, hechas: ${RS.ventas ?? "automático"}). Ese número manda sobre lo que Lunaya cuenta y no cambia solo. Para que cuente solo, entra a «✏️ Editar resumen» y toca «Volver a automático».</p>` : "")
+    + (aj.length ? `<p class="note" style="color:#b45309">⚠️ ${aj.length} anuncio(s) tienen ventas escritas a mano con ✏️ en la tabla; esas tampoco cambian solas.</p>` : "");
+  openModal(`<h3>🔍 Ventas de los prospectos de anuncios</h3>${aviso}<p class="note" style="margin-top:-4px">Ventas cuyo cliente tiene el mismo teléfono, o el mismo nombre y apellido, que alguien que jugó en tus anuncios.</p>
+    ${F.length ? `<div class="list">${F.map(x => `<div class="item" style="cursor:default"><div style="min-width:0;flex:1"><div class="t">${esc(x.a.client||"")} · ${money(+x.a.amount||0)}</div><div class="m">${st(x.a)} · jugó como «${esc(x.l.name||"")}» · ${x.ok ? "✅ se cuenta en el reporte" : "❌ no se cuenta: " + x.por}</div></div>${x.ok ? "" : `<button class="btn small" data-vinc="${x.id}|${esc(x.lid)}">Contarla</button>`}</div>`).join("")}</div>` : `<div class="empty">No encontré ventas de clientes que hayan jugado en estos anuncios.</div>`}
+    <div class="row" style="margin-top:10px"><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
+      document.querySelectorAll("[data-vinc]").forEach(b => b.onclick = async () => { const [id, lid] = b.dataset.vinc.split("|");
+        try { await S.db.doc("config/main").set({adVinc:{[id]:lid}}, {merge:true}); (S.config.adVinc = S.config.adVinc || {})[id] = lid; toast("Listo: ya se cuenta"); verRevisarVentas(codes); render(); } catch(e){ writeErr(e); } }); }); }
 function citasTMAds(todos, ads, tsel, enR, primero){
   const socios = new Set(todos.map(([,j]) => j.socioId)); const codes = new Set(ads.map(([c]) => c)); const allCodes = new Set(todos.map(([c]) => c));
   const dueno = a => (typeof duenoOrig==="function" && duenoOrig(a)) || a.dueno || a.transferredFrom || a.socioId;
@@ -1174,6 +1199,7 @@ function bindJuego(){
   document.querySelectorAll("[data-pltmi]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(jgLink(b.dataset.pltmi)); toast("Link copiado"); } catch { toast(jgLink(b.dataset.pltmi)); } });
   document.querySelectorAll("[data-pltkit]").forEach(b => b.onclick = () => { const [c,m] = b.dataset.pltkit.split("|"); kitPlantilla(c, m); });
   { const ex = document.getElementById("adexcl"); if (ex) ex.onclick = () => metaExcluir(); }
+  { const rv = document.getElementById("adrev"); if (rv) rv.onclick = () => verRevisarVentas(new Set(S.adCodesRep || [])); }
   { const ar = document.getElementById("adres"); if (ar) ar.onclick = () => { const a = (S.config.adResumen||{});
     const F = [["gasto","💵 Invertido en total ($)"],["leads","Prospectos"],["citas","Citas"],["demos","Demostraciones"],["ventas","Ventas hechas"],["monto","Volumen hecho ($)"],["aprob","Ventas aprobadas"],["montoAp","Volumen aprobado ($)"],["refs","Referidos de esas visitas"]];
     openModal(`<h3>✏️ Editar resumen de anuncios</h3><p class="note" style="margin-top:-6px">Escribe los números correctos. <b>Deja vacío</b> lo que quieras que Lunaya siga sumando sola. El costo por prospecto, por cita y por venta se calcula solo con estos números.</p>
