@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612071330"></script>
-<script src="anuncios.js?v=202612071330"></script>
-<script src="tabla.js?v=202612071330"></script>
-<script src="historia.js?v=202612071330"></script>
-<script src="credito.js?v=202612071330"></script>
-<script src="portal-listas.js?v=202612071330"></script>
-<script src="referidos.js?v=202612071330"></script>
-<script src="origen.js?v=202612071330"></script>
-<script src="perfil.js?v=202612071330"></script>
-<script src="propio.js?v=202612071330"></script>
-<script src="juego.js?v=202612071330"></script>
-<script src="depositos.js?v=202612071330"></script>
-<script src="canceladas.js?v=202612071330"></script>
-<script src="transfer.js?v=202612071330"></script>
-<script src="inventario.js?v=202612071330"></script>
+<script src="demo.js?v=202612071551"></script>
+<script src="anuncios.js?v=202612071551"></script>
+<script src="tabla.js?v=202612071551"></script>
+<script src="historia.js?v=202612071551"></script>
+<script src="credito.js?v=202612071551"></script>
+<script src="portal-listas.js?v=202612071551"></script>
+<script src="referidos.js?v=202612071551"></script>
+<script src="origen.js?v=202612071551"></script>
+<script src="perfil.js?v=202612071551"></script>
+<script src="propio.js?v=202612071551"></script>
+<script src="juego.js?v=202612071551"></script>
+<script src="depositos.js?v=202612071551"></script>
+<script src="canceladas.js?v=202612071551"></script>
+<script src="transfer.js?v=202612071551"></script>
+<script src="inventario.js?v=202612071551"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612071330";
+const APP_VER = "202612071551";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1409,7 +1409,7 @@ function deudasKatCard(){ const p = pagPer("kdp"); const sem = String(p).startsW
       const itNom = x.it.filter(i => i.tipo!=="pase" && i.tipo!=="esp"), itPase = x.it.filter(i => i.tipo==="pase" || i.tipo==="esp");
       return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px"><div class="row" style="justify-content:space-between;background:var(--accent);color:#fff;border-radius:10px;padding:10px 12px;margin:-4px -4px 8px"><b style="font-size:19px;display:flex;align-items:center;gap:8px">${av(x.payer,30)}${esc(memberName(x.payer))}</b><b style="font-size:19px">${money(d.total)}</b></div>
         <div style="display:grid;gap:4px;margin:8px 0 6px"><div class="row" style="justify-content:space-between;gap:8px"><span><b>Para la nómina</b><div class="note">telemarketing${x.gar?" + garantizado":""} · entra al cuadre</div></span><b>${money(d.nomina)}</b></div>${d.pase?`<div class="row" style="justify-content:space-between;gap:8px;background:var(--accent-soft);border-radius:10px;padding:8px 10px"><span><b>${paraTiLab}</b><div class="note">comisión por cita · no entra al cuadre</div></span><b>${money(d.pase)}</b></div>`:""}</div>
-        ${sem ? (pd && pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : (semInfo(p) && !semInfo(p).curso && today() > semInfo(p).paga ? `<span class="tag tg-bad">⛔ vencido (límite ${diaPagoTxt(semInfo(p).paga)})</span> ` : "") + `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${d.nomina}" data-pm-p="${p}">✅ Marcar pagado (nómina ${money(d.nomina)})</button> ${waCobro(x.payer, d.nomina, p, itNom)}`) : `<div class="row" style="gap:6px;flex-wrap:wrap"><a href="#" class="tag tg-good" data-verpagos="${x.payer}|${d0}|${d1}" style="text-decoration:none">nómina pagada ${money(d.pagNom)} 🔍</a>${d.falta>0.005?`<span class="tag tg-bad">falta ${money(d.falta)}</span>`:`<span class="tag tg-good">✅ nómina al día</span>`}${d.favor>0.005?`<span class="tag tg-good">saldo a favor ${money(d.favor)}</span>`:""}</div>`}
+        ${sem ? (pd && pd.ok ? `<span class="tag tg-good">✅ pagado ${money(pd.monto)}</span>` : (semInfo(p) && !semInfo(p).curso && today() > semInfo(p).paga ? `<span class="tag tg-bad">⛔ vencido (límite ${diaPagoTxt(semInfo(p).paga)})</span> ` : "") + `<button class="btn small" data-pagomark="${k}" data-pm-payer="${x.payer}" data-pm-monto="${d.nomina}" data-pm-p="${p}">✅ Marcar pagado (nómina ${money(d.nomina)})</button> ${waCobro(x.payer, d.nomina, p, itNom)}`) : `<div class="row" style="gap:6px;flex-wrap:wrap"><a href="#" class="tag tg-good" data-verpagos="${x.payer}|${d0}|${d1}" style="text-decoration:none">nómina pagada ${money(d.pagNom)} 🔍</a>${d.falta>0.005?`<span class="tag tg-bad">falta ${money(d.falta)}</span><button class="btn small" data-verpagos="${x.payer}|${d0}|${d1}">✅ Marcar pagado</button>`:`<span class="tag tg-good">✅ nómina al día</span>`}${d.favor>0.005?`<span class="tag tg-good">saldo a favor ${money(d.favor)}</span>`:""}</div>`}
         ${itNom.map(detDeuda).join("")}${itPase.map(z => detDeuda(z)).join("")}</div>`; }).join("") : `<div class="empty">Nadie te debe de la nómina en este periodo.</div>`}</div>
     ${R.totPase>0.005?`<div class="card"><h2>💜 ${paraTiLab}<span class="note">comisión por cita</span></h2><p class="note" style="margin-top:-6px">El 5% (o el de su plan) por haber dado una cita, y el resto de un % especial (por ejemplo, de un 15%, el 10% que no es telemarketing). Es ingreso personal, no entra al cuadre de la nómina (sueldo y comisiones de las telemarketers, que cubren los distribuidores y, si falta, Katerine y Andrés).</p>
       <div class="tiles"><div class="tile acc"><b>${money(R.totPase)}</b><span>Tu comisión por cita</span><small>no entra al cuadre</small></div>${R.pagPase>0.005?`<div class="tile"><b>${money(R.pagPase)}</b><span>Ya cubierto</span><small>del pago, después de la nómina</small></div>`:""}${r2n(R.totPase-R.pagPase)>0.005?`<div class="tile"><b>${money(R.totPase-R.pagPase)}</b><span>Pendiente para ti</span><small>aparte de la falta de la nómina</small></div>`:""}</div>
