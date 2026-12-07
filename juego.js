@@ -575,8 +575,8 @@ async function startJuego(code, avance){
         <input type="text" id="jg-name" name="name" placeholder="Tu nombre y apellido" autocomplete="name" autocapitalize="words" enterkeyhint="next">
         <input type="tel" id="jg-tel" name="tel" placeholder="Tu celular (10 dígitos)" inputmode="tel" autocomplete="tel-national" enterkeyhint="done">
         <div class="jg-err" id="jg-err"></div>
-        <button class="jg-btn" id="jg-send" type="submit">Reservar mi regalo</button></form>
-        <p style="margin:6px 0 0;font-size:10.5px;line-height:1.3;color:#888">Al tocar «Reservar mi regalo» confirmas que eres mayor de 18 años y autorizas que te llamemos o escribamos (mensaje o WhatsApp) para coordinar la entrega de tu regalo.</p></div>
+        <button class="jg-btn" id="jg-send" type="submit">Reclamar mi regalo</button></form>
+        <p style="margin:6px 0 0;font-size:10.5px;line-height:1.3;color:#888">Al tocar «Reclamar mi regalo» confirmas que eres mayor de 18 años y autorizas que te llamemos o escribamos (mensaje o WhatsApp) para coordinar la entrega de tu regalo.</p></div>
       <p class="jg-small">Totalmente gratis. Un regalo por persona.</p>`;
     relojTick(); const tel = document.getElementById("jg-tel"); pxPaso("FormVisto");
     { let toco = false; const tq = () => { if (!toco){ toco = true; pxPaso("FormToque"); } }; tel.addEventListener("focus", tq); document.getElementById("jg-name").addEventListener("focus", tq); }
@@ -598,13 +598,13 @@ async function startJuego(code, avance){
         saved.done = true; saved.name = name; saved.tel = t; save(); showDone();
       } catch(e){ console.log(e); pxPaso("FormError", {motivo:"guardar", codigo:String(e && e.code || "")});
         /* el contador cambió mientras jugaba: se reintenta con el número nuevo */
-        try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "Reservar mi regalo"; return document.getElementById("jg-send").click(); } } catch {}
+        try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "Reclamar mi regalo"; return document.getElementById("jg-send").click(); } } catch {}
         /* Antes cualquier falla decía «Ese número ya participó» y la gente se iba. Ahora: 1ª falla se reintenta sola; 2ª pide tocar otra vez;
            solo si el MISMO número falla 3 veces (y el contador está al día) se dice que ya participó. */
         const fallas = (saved.fallas && saved.fallas.t === t ? saved.fallas.n : 0) + 1; saved.fallas = {t, n:fallas}; save();
-        b.disabled = false; b.textContent = "Reservar mi regalo";
+        b.disabled = false; b.textContent = "Reclamar mi regalo";
         if (fallas === 1){ err.textContent = ""; b.disabled = true; b.textContent = "Guardando…"; return setTimeout(() => { b.disabled = false; document.getElementById("jg-send").click(); }, 1500); }
-        err.textContent = fallas === 2 ? "No se pudo guardar. Revisa tu señal y toca «Reservar mi regalo» otra vez."
+        err.textContent = fallas === 2 ? "No se pudo guardar. Revisa tu señal y toca «Reclamar mi regalo» otra vez."
           : "Ese número ya participó en esta promoción. Si crees que es un error, revisa que el número esté bien escrito."; }
     };
   }
