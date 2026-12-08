@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612071551"></script>
-<script src="anuncios.js?v=202612071551"></script>
-<script src="tabla.js?v=202612071551"></script>
-<script src="historia.js?v=202612071551"></script>
-<script src="credito.js?v=202612071551"></script>
-<script src="portal-listas.js?v=202612071551"></script>
-<script src="referidos.js?v=202612071551"></script>
-<script src="origen.js?v=202612071551"></script>
-<script src="perfil.js?v=202612071551"></script>
-<script src="propio.js?v=202612071551"></script>
-<script src="juego.js?v=202612071551"></script>
-<script src="depositos.js?v=202612071551"></script>
-<script src="canceladas.js?v=202612071551"></script>
-<script src="transfer.js?v=202612071551"></script>
-<script src="inventario.js?v=202612071551"></script>
+<script src="demo.js?v=202612071700"></script>
+<script src="anuncios.js?v=202612071700"></script>
+<script src="tabla.js?v=202612071700"></script>
+<script src="historia.js?v=202612071700"></script>
+<script src="credito.js?v=202612071700"></script>
+<script src="portal-listas.js?v=202612071700"></script>
+<script src="referidos.js?v=202612071700"></script>
+<script src="origen.js?v=202612071700"></script>
+<script src="perfil.js?v=202612071700"></script>
+<script src="propio.js?v=202612071700"></script>
+<script src="juego.js?v=202612071700"></script>
+<script src="depositos.js?v=202612071700"></script>
+<script src="canceladas.js?v=202612071700"></script>
+<script src="transfer.js?v=202612071700"></script>
+<script src="inventario.js?v=202612071700"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612071551";
+const APP_VER = "202612071700";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -3465,6 +3465,74 @@ function respaldoLiderCard(){ if (!esLiderProg()) return ""; const lb = lastBk()
 function backupBanner(){ if (role()!=="admin" && !esLiderProg()) return ""; const lb = lastBk(); if (Date.now() - lb < 7*864e5) return "";
   return `<div class="banner warn" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>📦 ${lb ? `Tu último respaldo fue el ${fmt(lb,{day:"numeric",month:"short"})}.` : "Todavía no has hecho un respaldo."} Descarga el respaldo de la semana y guárdalo en tu Drive.</span><button class="btn small" data-act="backup-all">Descargar respaldo</button></div><div id="g-status" class="note"></div>`; }
 
+/* ===== Buzón de sugerencias: llega al correo de Katerine. No se guarda en Firestore. ===== */
+function pantallaLunaya(){
+  const t = ($("#title") && $("#title").textContent || "").trim();
+  return t || S.view || "";
+}
+function openBuzon(){
+  const secs = ["Citas","Leads","Ranking","Pagos","Cobranza","Postventa","Otra"];
+  openModal(`<h3>💡 Buzón de sugerencias</h3>
+    <p class="note" style="margin:0">¿Qué está pasando o qué mejorarías?</p>
+    <label class="f">Sección (opcional)<select class="i" id="bz-sec"><option value="">—</option>${secs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select></label>
+    <label class="f">Mensaje<textarea class="i" id="bz-msg" maxlength="4000" style="min-height:120px" placeholder="Cuéntale a Katerine"></textarea></label>
+    <div id="bz-err" class="banner bad" hidden style="margin:0"></div>
+    <div class="row"><button class="btn" type="button" id="bz-ok">Enviar</button><button class="btn ghost" type="button" data-close>Cancelar</button></div>`, () => {
+    let enviando = false;
+    const ok = $("#bz-ok");
+    const cerrar = () => { if (!enviando) closeModal(); };
+    const cancels = () => $("#modal").querySelectorAll("[data-close]");
+    cancels().forEach(b => b.onclick = cerrar);
+    const mbg = $("#mbg"); if (mbg) mbg.onclick = e => { if (e.target.id === "mbg") cerrar(); };
+    ok.onclick = async () => {
+      if (enviando) return;
+      const ta = $("#bz-msg");
+      const mensaje = (ta && ta.value || "").trim();
+      const err = $("#bz-err");
+      if (!mensaje){
+        if (err){ err.hidden = false; err.textContent = "Escribe tu sugerencia para poder enviarla."; }
+        if (ta) ta.focus();
+        return;
+      }
+      enviando = true;
+      ok.disabled = true;
+      cancels().forEach(b => b.disabled = true);
+      const textoBtn = ok.textContent;
+      ok.textContent = "Enviando…";
+      if (err) err.hidden = true;
+      const porId = memberName(S.uid);
+      const nombre = (porId && porId !== "—") ? porId : ((S.me && S.me.name) || S.email || "—");
+      const p = partsLA(Date.now());
+      const fecha = `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second} (America/Los_Angeles)`;
+      const seccion = ($("#bz-sec") && $("#bz-sec").value) || "";
+      try {
+        const r = await fetch("https://formsubmit.co/ajax/2b9672b2c45a536d2b3d271f8e74c35c", {
+          method: "POST",
+          headers: {"Content-Type":"application/json", "Accept":"application/json"},
+          body: JSON.stringify({
+            _subject: "Sugerencia Lunaya – " + nombre,
+            _template: "table",
+            _captcha: "false",
+            nombre, rol: role(), uid: S.uid || "", seccion, mensaje,
+            version: APP_VER, fecha, pantalla: pantallaLunaya()
+          })
+        });
+        let data = null;
+        try { data = await r.json(); } catch (e2) { data = null; }
+        if (!r.ok || !data || String(data.success) !== "true") throw new Error((data && data.message) || ("HTTP " + r.status));
+        openModal(`<h3>💡 Buzón de sugerencias</h3><p class="banner good" style="margin:0">¡Gracias! Tu sugerencia le llegó a Katerine</p><div class="row"><button class="btn" type="button" data-close>Cerrar</button></div>`);
+      } catch (e) {
+        console.log(e);
+        enviando = false;
+        ok.disabled = false;
+        ok.textContent = textoBtn;
+        cancels().forEach(b => { b.disabled = false; b.onclick = cerrar; });
+        if (err){ err.hidden = false; err.textContent = "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo. Tu mensaje sigue aquí."; }
+      }
+    };
+  });
+}
+
 /* ===== Mi perfil: foto ===== */
 function loadImg(src){ return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = src; }); }
 function openProfile(){
@@ -3482,8 +3550,10 @@ function openProfile(){
     <div class="eyebrow">Colores de la app</div><div class="temas">${TEMAS_APP.map(([k,l,a,b]) => `<button type="button" data-apptema="${k}" class="${temaApp()===k?"on":""}"><i style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></i>${l}</button>`).join("")}</div>
     <p class="note" style="margin:0">Solo cambia cómo la ves tú en este teléfono.</p>
     <p class="note" style="margin:0">Entras con: <b>${esc(S.email)}</b> · versión ${APP_VER}</p>
+    <div class="row"><button class="btn ghost" type="button" id="pf-sug">💡 Buzón de sugerencias</button></div>
     <div class="row"><button class="btn" id="pf-save">Guardar</button><button class="btn ghost" data-close>Cancelar</button><button class="btn small ghost" id="pf-out" style="margin-left:auto">Cerrar sesión</button></div>`, () => {
     $("#pf-out").onclick = () => { closeModal(); S.auth.signOut(); };
+    const sug = $("#pf-sug"); if (sug) sug.onclick = () => openBuzon();
     document.querySelectorAll(".temas [data-apptema]").forEach(b => b.onclick = () => { setTemaApp(b.dataset.apptema); document.querySelectorAll(".temas [data-apptema]").forEach(x => x.classList.toggle("on", x===b)); });
     const cv = $("#pf-cv"), ctx = cv.getContext("2d");
     const draw = () => { ctx.clearRect(0,0,OUT,OUT);
