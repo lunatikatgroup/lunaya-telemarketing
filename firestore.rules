@@ -1026,6 +1026,21 @@ service cloud.firestore {
     function codigoInvOk(c) {
       return c is string && c.matches('^[A-Za-z0-9][A-Za-z0-9_\\-]{0,39}$');
     }
+    /* 💡 Sugerencias del equipo para Lunaya: cada quien manda y ve las suyas; Katerine las ve todas y decide */
+    match /sugerencias/{id} {
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['by', 'txt', 'at', 'estado'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.txt is string && request.resource.data.txt.size() >= 5 && request.resource.data.txt.size() <= 2000
+        && request.resource.data.at is number
+        && request.resource.data.estado == 'nueva';
+      allow read: if isOwnerEmail() || (signedIn() && resource.data.by == request.auth.uid);
+      allow update: if isOwnerEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'nota', 'revAt'])
+        && request.resource.data.estado in ['nueva', 'aprobada', 'rechazada', 'lista']
+        && (!('nota' in request.resource.data) || (request.resource.data.nota is string && request.resource.data.nota.size() <= 500));
+      allow delete: if isOwnerEmail();
+    }
     match /inventario/{id} {
       function ficha() {
         return request.resource.data.keys().hasOnly(['codigo', 'nombre', 'cantidad', 'ubicacion', 'actualizado', 'by'])

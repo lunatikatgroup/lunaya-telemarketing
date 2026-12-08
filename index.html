@@ -214,25 +214,26 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612080730"></script>
-<script src="anuncios.js?v=202612080730"></script>
-<script src="tabla.js?v=202612080730"></script>
-<script src="historia.js?v=202612080730"></script>
-<script src="credito.js?v=202612080730"></script>
-<script src="portal-listas.js?v=202612080730"></script>
-<script src="referidos.js?v=202612080730"></script>
-<script src="origen.js?v=202612080730"></script>
-<script src="perfil.js?v=202612080730"></script>
-<script src="propio.js?v=202612080730"></script>
-<script src="juego.js?v=202612080730"></script>
-<script src="depositos.js?v=202612080730"></script>
-<script src="canceladas.js?v=202612080730"></script>
-<script src="transfer.js?v=202612080730"></script>
-<script src="inventario.js?v=202612080730"></script>
+<script src="demo.js?v=202612081303"></script>
+<script src="anuncios.js?v=202612081303"></script>
+<script src="tabla.js?v=202612081303"></script>
+<script src="historia.js?v=202612081303"></script>
+<script src="credito.js?v=202612081303"></script>
+<script src="portal-listas.js?v=202612081303"></script>
+<script src="referidos.js?v=202612081303"></script>
+<script src="origen.js?v=202612081303"></script>
+<script src="perfil.js?v=202612081303"></script>
+<script src="propio.js?v=202612081303"></script>
+<script src="juego.js?v=202612081303"></script>
+<script src="depositos.js?v=202612081303"></script>
+<script src="canceladas.js?v=202612081303"></script>
+<script src="transfer.js?v=202612081303"></script>
+<script src="inventario.js?v=202612081303"></script>
+<script src="ideas.js?v=202612081303"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612080730";
+const APP_VER = "202612081303";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -625,6 +626,7 @@ function subscribeAll(){
   /* Lo que Cobranza/Postventa le asigna a esta persona (por su correo) también sale en su agenda de Lunaya */
   if (S.me?.asistente && S.owners[0] && S.owners[0]!==S.email) S.unsub.push(S.db.collection("cagenda").where("asignada", "==", S.owners[0]).onSnapshot(s => { S.cagK = {}; s.docs.forEach(d => S.cagK[d.id] = d.data()); render(); }, () => { S.cagK = {}; }));
   if (S.email) S.unsub.push(S.db.collection("cagenda").where("asignada", "==", S.email).onSnapshot(s => { S.cag = {}; s.docs.forEach(d => S.cag[d.id] = d.data()); render(); }, e => { S.cag = {}; console.log("cagenda", e.code||e); }));
+  if (typeof cargarIdeas==="function") { S.ideasSub = false; cargarIdeas(); }
   S.unsub.push(S.db.collection("recordatorios").where("owner", "==", S.uid).onSnapshot(s => { S.recs = {}; s.docs.forEach(d => S.recs[d.id] = d.data()); render(); }, e => console.log("recordatorios", e)));
   if (S.me?.role === "tele" || S.me?.role === "admin" || S.isOwner || esBot()){ S.unsub.push(S.db.collection("presencia").onSnapshot(s => { S.presencia = {}; s.docs.forEach(d => S.presencia[d.id] = d.data()); render(); }, e => console.log("presencia", e))); if (S.me?.role==="tele") setTimeout(marcarPresencia, 1500); }
   if (S.isOwner || esBot() || S.me?.role === "admin") S.unsub.push(S.db.collection("depositospendientes").onSnapshot(s => { S.depositos = {}; s.docs.forEach(d => S.depositos[d.id] = d.data()); render(); }, e => console.log("depositos", e.code||e)));
@@ -771,6 +773,7 @@ function tabsFor(r){
   if (!cancelEnLeads && typeof veCanceladas==="function" && veCanceladas(r) && !tabs.some(t => t[0]==="cancel")) tabs.push(["cancel","Canceladas"]);
   if (veCobranza() && !tabs.some(t => t[0]==="cobra")) tabs = tabs.concat([["cobra","Cobranza"]]);
   if (typeof veInventario==="function" && veInventario() && !tabs.some(t => t[0]==="inv")) tabs.push(["inv","Inventario"]);
+  if (typeof viewIdeas==="function" && tabs.length && !tabs.some(t => t[0]==="ideas")){ const n = ideasNuevas(); tabs.push(["ideas", "💡 Ideas" + (n ? " ("+n+")" : "")]); }
   return tabs;
 }
 function syncNavHints(){
@@ -1736,8 +1739,8 @@ function render(){
   const needsWorld = (S.view==="registrar") || (S.view==="citas" && r==="tele");
   if (S.view==="registrar" && (r==="tele" || r==="admin")) html += enVivoCard();
   if (needsWorld && !worldOk()) html += worldPicker();
-  else html += ({hoy:viewHoy, registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`), cancel:(() => window.viewCanceladas ? viewCanceladas() : `<div class="card empty">Cargando…</div>`), inv:(() => window.viewInventario ? viewInventario() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
-  main.innerHTML = html; bindCommon(); setTimeout(() => { try { avisoReporteDia(); } catch {} }, 3000); setTimeout(mostrarNovedades, 1200); refreshChat(); if (S.view==="juego" && window.bindJuego) bindJuego(); if ((S.view==="depositos" || (S.view==="pagos" && S.f.pagSec==="depositos")) && window.bindDepositos) bindDepositos(); if (S.view==="trans" && window.bindTransferidos) bindTransferidos(); if ((S.view==="cancel" || (S.view==="juego" && S.f.leadArea==="cancel")) && window.bindCanceladas) bindCanceladas(); if (S.view==="inv" && window.bindInventario) bindInventario(); if (window.bindDemo) bindDemo();
+  else html += ({hoy:viewHoy, ideas:(() => viewIdeas()), registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`), cancel:(() => window.viewCanceladas ? viewCanceladas() : `<div class="card empty">Cargando…</div>`), inv:(() => window.viewInventario ? viewInventario() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
+  main.innerHTML = html; bindCommon(); setTimeout(() => { try { avisoReporteDia(); } catch {} }, 3000); setTimeout(mostrarNovedades, 1200); refreshChat(); if (S.view==="juego" && window.bindJuego) bindJuego(); if ((S.view==="depositos" || (S.view==="pagos" && S.f.pagSec==="depositos")) && window.bindDepositos) bindDepositos(); if (S.view==="trans" && window.bindTransferidos) bindTransferidos(); if ((S.view==="cancel" || (S.view==="juego" && S.f.leadArea==="cancel")) && window.bindCanceladas) bindCanceladas(); if (S.view==="inv" && window.bindInventario) bindInventario(); if (S.view==="ideas" && window.bindIdeas) bindIdeas(); if (window.bindDemo) bindDemo();
   if (S.openAppt && S.appts[S.openAppt] && !!S.appts[S.openAppt]._priv !== S.openPrivState && !document.querySelector(".modal input:focus,.modal textarea:focus")) openAppt(S.openAppt);
   if (fid){ const el = document.getElementById(fid); if (el){ el.focus(); if (sel && "setSelectionRange" in el) try { el.setSelectionRange(sel[0], sel[1]); } catch {} } }
 }
