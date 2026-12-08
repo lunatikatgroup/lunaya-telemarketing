@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612071715"></script>
-<script src="anuncios.js?v=202612071715"></script>
-<script src="tabla.js?v=202612071715"></script>
-<script src="historia.js?v=202612071715"></script>
-<script src="credito.js?v=202612071715"></script>
-<script src="portal-listas.js?v=202612071715"></script>
-<script src="referidos.js?v=202612071715"></script>
-<script src="origen.js?v=202612071715"></script>
-<script src="perfil.js?v=202612071715"></script>
-<script src="propio.js?v=202612071715"></script>
-<script src="juego.js?v=202612071715"></script>
-<script src="depositos.js?v=202612071715"></script>
-<script src="canceladas.js?v=202612071715"></script>
-<script src="transfer.js?v=202612071715"></script>
-<script src="inventario.js?v=202612071715"></script>
+<script src="demo.js?v=202612080730"></script>
+<script src="anuncios.js?v=202612080730"></script>
+<script src="tabla.js?v=202612080730"></script>
+<script src="historia.js?v=202612080730"></script>
+<script src="credito.js?v=202612080730"></script>
+<script src="portal-listas.js?v=202612080730"></script>
+<script src="referidos.js?v=202612080730"></script>
+<script src="origen.js?v=202612080730"></script>
+<script src="perfil.js?v=202612080730"></script>
+<script src="propio.js?v=202612080730"></script>
+<script src="juego.js?v=202612080730"></script>
+<script src="depositos.js?v=202612080730"></script>
+<script src="canceladas.js?v=202612080730"></script>
+<script src="transfer.js?v=202612080730"></script>
+<script src="inventario.js?v=202612080730"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612071715";
+const APP_VER = "202612080730";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -418,11 +418,18 @@ const inR = (ms, [a,b]) => ms >= a && ms < b;
 
 /* ===== Escrituras ===== */
 function chain(key, fn){ const p = (writeChains[key] || Promise.resolve()).then(fn, fn); writeChains[key] = p.catch(()=>{}); return p; }
+/* La cuota de Firestore a veces llega como resource-exhausted y a veces el texto trae 429
+   aunque el código diga permission-denied. No es lo mismo que «no tienes permiso». */
+function esCuota(e){
+  const c = String((e && e.code) || "").toLowerCase();
+  const m = String((e && (e.message || e.details)) || "").toLowerCase();
+  return c.includes("resource-exhausted") || e && e.status === 429 || /resource-exhausted|quota exceeded|too many requests|\b429\b/.test(c + " " + m);
+}
 function writeErr(e){
   console.log("db error", e);
-  if (e && e.code === "permission-denied" && esBot()) toast("El usuario de los bots no puede borrar, cambiar roles, suspender ni invitar. Eso lo hace Katerine.");
+  if (esCuota(e)) toast("La app llegó al límite diario del plan gratis. Se libera mañana; avísale a Katerine.");
+  else if (e && e.code === "permission-denied" && esBot()) toast("El usuario de los bots no puede borrar, cambiar roles, suspender ni invitar. Eso lo hace Katerine.");
   else if (e && e.code === "permission-denied") toast("No tienes permiso para hacer esto. Si crees que es un error, avísale a Katerine.");
-  else if (e && e.code === "resource-exhausted") toast("La app llegó al límite diario del plan gratis. Se libera mañana; avísale a Katerine.");
   else toast("No se pudo guardar. Revisa tu conexión e intenta de nuevo.");
 }
 function logCall(call){ try { if (role()==="tele" && call && call.socioId) S.db.doc("presencia/"+S.uid).set({socio:call.socioId, at:Date.now(), name:S.me?.name||""}).catch(()=>{}); } catch {}
@@ -2518,7 +2525,28 @@ async function guardarNota(id, a, txt){ txt = String(txt||"").trim(); const l = 
   if (!txt || (u && u.t===txt) || (!l.length && txt===(a.resNote||""))) return true;
   const ent = {at:Date.now(), by:S.uid, t:txt.slice(0,1000)};
   const nl = u && u.by===S.uid && Date.now()-u.at < 6*3600e3 ? [...l.slice(0,-1), ent] : [...(l.length || !a.resNote ? l : [{at:a.resultAt||0, by:a.resultBy||"", t:a.resNote, viejo:true}]), ent];
-  try { await S.db.doc("apptp/"+id).update({resNote:txt, notasLog:nl.slice(-30)}); return true; } catch(e){ writeErr(e); return false; } }
+  /* notasLog no está en la lista de la tele del programa ni de la líder: si se manda junto, se rechaza también resNote. */
+  const duena = role()==="admin" || a.socioId===S.uid || a.agendo===S.uid || a.dador===S.uid || a.dueno===S.uid;
+  const ref = S.db.doc("apptp/"+id);
+  try { await ref.update(duena ? {resNote:txt, notasLog:nl.slice(-30)} : {resNote:txt}); return true; }
+  catch(e){ if (duena && e && e.code==="permission-denied" && !esCuota(e)){ try { await ref.update({resNote:txt}); return true; } catch(e2){ writeErr(e2); return false; } } writeErr(e); return false; } }
+/* Datos del cliente en apptp. Una tele del programa solo puede tocar client, phone, city, address y notes
+   (y chat, seen, resNote en otros botones). Un set() completo cambia teleId, dir, up, tv y borra el resto: las reglas lo niegan. */
+function parcheCliente(n, phone, city, address, notes){
+  return {client:String(n||"").trim().slice(0,200), phone:String(phone||"").trim().slice(0,40), city:String(city||"").trim().slice(0,80), address:String(address||"").trim().slice(0,200), notes:String(notes||"").trim().slice(0,3000)};
+}
+async function guardarDatosCliente(id, a, patch){
+  const ref = S.db.doc("apptp/"+id);
+  try { await ref.update(patch); return "ok"; }
+  catch(e){
+    const falta = e && (e.code==="not-found" || /not.found/i.test(String(e.code||"")+" "+String(e.message||"")));
+    if (!falta) throw e;
+    if (S.uid !== a.agendo) return "ajena";
+    const sm = S.members[a.socioId] || {};
+    await ref.set({...patch, socioId:a.socioId, teleId:S.uid, dir: sm.tipo !== DIST && !sm.upline, up: sm.upline || "", tv: S.members[pagadorDe(a.socioId)]?.role==="admin", createdAt: a.createdAt || Date.now()});
+    return "ok";
+  }
+}
 const ST_TXT_R = a => a.status==="hecha" ? (a.sale ? "venta" : "demo hecha") : a.status==="no_se_hizo" ? "no se hizo" : a.status==="cancelada" ? "cancelada" : "agendada";
 const segTM = a => !!(a.pendCall && !a.pendCall.hecho && a.pendCall.tipo==="seg" && !a.sale); /* seguimiento que la telemarketer todavía tiene que agendar */
 const segVis = a => !!(a.segWhen && !a.sale && !segTM(a));
@@ -2768,17 +2796,17 @@ function openAppt(id, o0={}){
       $("#ar-extra").innerHTML = `<div class="grid2" style="margin-top:8px">${k==="hecha"?acb()+rb():""}${nb()}<div style="align-self:end"><button class="btn" id="ar-ok">${LBL[k]}</button></div></div>`; bindAc(); $("#ar-note") && $("#ar-note").focus();
       $("#ar-ok").onclick = () => saveR({status:k, sale:false, amount:0, segWhen:null, resultAt:Date.now(), resultBy:S.uid, ...(k==="no_se_hizo" && a.tipoVisita!=="servicio" ? {pendCall:{dia:addDays(today(),1), hora:"", at:Date.now(), by:S.uid, intentos:a.pendCall?.intentos||0, log:a.pendCall?.log||[], auto:true}} : {})}); });
     document.querySelectorAll("[data-ss]").forEach(b => b.onclick = () => save({saleStatus:b.dataset.ss, saleStatusAt:Date.now(), saleStatusBy:S.uid, saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:"Estado: "+(SALE_ST[b.dataset.ss]||b.dataset.ss)})}));
-    $("#fix-priv") && ($("#fix-priv").onclick = () => { const sm = S.members[a.socioId]||{};
+    $("#fix-priv") && ($("#fix-priv").onclick = () => {
       openModal(`<h3>Datos del cliente</h3><div class="grid2"><label class="f">Nombre del cliente<input class="i" id="fx-name"></label><label class="f">Teléfono<input class="i" id="fx-phone" inputmode="tel"></label><label class="f">Ciudad<input class="i" id="fx-city"></label><label class="f">Dirección<input class="i" id="fx-addr"></label><label class="f" style="grid-column:1/-1">Notas<textarea class="i" id="fx-notes"></textarea></label></div><div class="row"><button class="btn" id="fx-save">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`, () => {
         $("#fx-save").onclick = async () => { const n = $("#fx-name").value.trim(); if (!n){ toast("Escribe el nombre del cliente"); return; }
-          try { await S.db.doc("apptp/"+id).set({client:n, phone:$("#fx-phone").value.trim(), city:$("#fx-city").value.trim(), address:$("#fx-addr").value.trim(), notes:$("#fx-notes").value.trim(), socioId:a.socioId, teleId:a.agendo, dir: sm.tipo !== DIST && !sm.upline, up: sm.upline || "", createdAt:a.createdAt||Date.now()}); closeModal(); toast("Datos guardados"); setTimeout(()=>openAppt(id), 500); } catch(e){ writeErr(e); } }; }); });
+          try { const r = await guardarDatosCliente(id, a, parcheCliente(n, $("#fx-phone").value, $("#fx-city").value, $("#fx-addr").value, $("#fx-notes").value)); if (r==="ajena"){ toast("Esta cita no tiene ficha de cliente que puedas crear. La tiene que completar quien la agendó."); return; } closeModal(); toast("Datos guardados"); setTimeout(()=>openAppt(id), 500); } catch(e){ writeErr(e); } }; }); });
     $("#pd-save") && ($("#pd-save").onclick = () => { const v = $("#pd-v").value.trim(); save({pctDir: v==="" ? firebase.firestore.FieldValue.delete() : Math.max(0, Math.min(100, +v))}); });
     $("#ce-save") && ($("#ce-save").onclick = () => { const v = $("#ce-sel").value; save({catEmp: v || firebase.firestore.FieldValue.delete()}); });
     $("#lc-save") && ($("#lc-save").onclick = () => { const v = $("#lc-sel").value; save({teleCredit: v===a.agendo ? null : v, origen:"tm"}); });
     $("#ap-cli") && ($("#ap-cli").onclick = () => openModal(`<h3>Datos del cliente</h3><div class="grid2"><label class="f">Nombre del cliente<input class="i" id="ec-name" value="${esc(a.client||"")}"></label><label class="f">Teléfono<input class="i" id="ec-phone" inputmode="tel" value="${esc(a.phone||"")}"></label><label class="f">Ciudad<input class="i" id="ec-city" value="${esc(a.city||"")}"></label><label class="f">Dirección<input class="i" id="ec-addr" value="${esc(a.address||"")}"></label><label class="f" style="grid-column:1/-1">Notas<textarea class="i" id="ec-notes">${esc(a.notes||"")}</textarea></label></div><div class="row"><button class="btn" id="ec-save">Guardar</button><button class="btn ghost" id="ec-back">Cancelar</button></div>`, () => {
       $("#ec-back").onclick = () => openAppt(id);
       $("#ec-save").onclick = async () => { const n = $("#ec-name").value.trim(); if (!n){ toast("Escribe el nombre del cliente"); return; }
-        try { await S.db.doc("apptp/"+id).update({client:n, phone:$("#ec-phone").value.trim(), city:$("#ec-city").value.trim(), address:$("#ec-addr").value.trim(), notes:$("#ec-notes").value.trim()}); toast("Datos guardados"); setTimeout(() => openAppt(id), 400); } catch(e){ writeErr(e); } }; }));
+        try { const r = await guardarDatosCliente(id, a, parcheCliente(n, $("#ec-phone").value, $("#ec-city").value, $("#ec-addr").value, $("#ec-notes").value)); if (r==="ajena"){ toast("Esta cita no tiene ficha de cliente que puedas crear. La tiene que completar quien la agendó."); return; } toast("Datos guardados"); setTimeout(() => openAppt(id), 400); } catch(e){ writeErr(e); } }; }));
     $("#cr-save") && ($("#cr-save").onclick = () => { const v = $("#cr-sel").value; save({teleCredit: v || null, origen: v ? "tm" : (a.agendo===a.socioId ? "propia" : "dir")}); });
     $("#dv-back") && ($("#dv-back").onclick = () => { const to = a.devuelta.de; chain("appt:"+id, async () => { await transferAppt(id, to); await S.db.doc("appts/"+id).update({status:"agendada", pendCall:firebase.firestore.FieldValue.delete()}); }).then(() => { closeModal(); toast("Cita regresada a "+memberName(to)); render(); }, writeErr); });
     $("#tr-clr") && ($("#tr-clr").onclick = () => S.db.doc("appts/"+id).update({transferReq:firebase.firestore.FieldValue.delete()}).then(() => { delete S.appts[id]?.transferReq; closeModal(); toast("Solicitud cancelada"); render(); }, writeErr));
