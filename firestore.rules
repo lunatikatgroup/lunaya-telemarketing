@@ -125,7 +125,21 @@ service cloud.firestore {
     match /appts/{id} {
       allow read: if isMember();
       allow create: if isMember() && request.resource.data.teleId == request.auth.uid && noClientData();
-      allow update: if noClientData() && (isStaff()
+      allow update: if noClientData() && (
+         // Cualquier telemarketer del programa reporta, da seguimiento y rehace cualquier cita.
+         // Va primero: si no, las reglas se pasan del tope de 1000 expresiones antes de llegar aquí.
+         // No aprueba ventas y no cambia de socio ni de teleId.
+         // Si rehace (cambia when) puede pasarse el crédito (teleCredit) a ella misma.
+         (isProgramTele()
+             && request.resource.data.socioId == resource.data.socioId && request.resource.data.teleId == resource.data.teleId
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sale', 'amount', 'saleStatus', 'resultAt', 'resultBy', 'segWhen', 'refsDemo', 'acomp', 'entrenador', 'when', 'pasoPor', 'nomVenta', 'pendCall', 'saleLog', 'saleStatusAt', 'saleStatusBy', 'vent', 'origenBase', 'source', 'teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
+             && request.resource.data.get('saleStatus', 'pendiente') in [resource.data.get('saleStatus', 'pendiente'), 'pendiente']
+             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
+                 || (request.resource.data.get('rehechoPor', request.auth.uid) == request.auth.uid
+                     && request.resource.data.diff(resource.data).affectedKeys().hasAny(['when'])))
+             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen'])
+                 || request.resource.data.teleCredit == request.auth.uid))
+         || isStaff()
          || (isMember() && (resource.data.socioId == request.auth.uid || resource.data.teleId == request.auth.uid))
          // Las telemarketers del programa pueden pasar la cita de un socio a otro (ayudan cuando los socios están ocupados)
          || (isProgramTele() && teleApptOk(resource.data.socioId) && request.resource.data.teleId == resource.data.teleId
@@ -134,20 +148,6 @@ service cloud.firestore {
          || (isMember() && request.resource.data.socioId == request.auth.uid
              && (resource.data.get('transferredFrom', '') == request.auth.uid || resource.data.get('agendo', '') == request.auth.uid))
          || (isDist() && get(memberPath(resource.data.socioId)).data.get('upline', '') == request.auth.uid)
-         // Telemarketers del programa: reportan el resultado (venta, no venta, seguimiento) y reprograman las citas
-         // de los socios a los que tienen acceso (territorio de Dirección o distribuidor que no las quitó). No aprueban ventas.
-         // Si rehace (cambia la fecha) una cita de otra, puede pasar el crédito (teleCredit) a ella misma; teleId no se toca.
-         || (isProgramTele() && teleApptOk(resource.data.socioId)
-             && request.resource.data.socioId == resource.data.socioId && request.resource.data.teleId == resource.data.teleId
-             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sale', 'amount', 'saleStatus', 'resultAt', 'resultBy', 'segWhen', 'refsDemo', 'acomp', 'entrenador', 'when', 'pasoPor', 'nomVenta', 'pendCall', 'saleLog', 'saleStatusAt', 'saleStatusBy', 'vent', 'origenBase', 'source', 'teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
-             && request.resource.data.get('saleStatus', 'pendiente') in [resource.data.get('saleStatus', 'pendiente'), 'pendiente']
-             // rehechoPor/rehechoAt: solo al reprogramar (cambiar when) y anotándose a ella misma.
-             // teleCredit/origen: solo a ella misma y solo si también cambia when. Puede reagendar sin mover el crédito.
-             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
-                 || (request.resource.data.get('rehechoPor', request.auth.uid) == request.auth.uid
-                     && request.resource.data.diff(resource.data).affectedKeys().hasAny(['when'])))
-             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen'])
-                 || request.resource.data.teleCredit == request.auth.uid))
          // La líder maneja completas las citas que sacaron las telemarketers del programa
          || (liderDe(resource.data) && request.resource.data.socioId == resource.data.socioId && request.resource.data.teleId == resource.data.teleId && noClientData())
          // El patrocinador aprueba (o no) que le pasen una cita a su emprendedor
@@ -184,13 +184,21 @@ service cloud.firestore {
       function socioDoc() { return get(memberPath(request.resource.data.socioId)).data; }
       // tv = cita del territorio de Dirección: las telemarketers del programa la ven completa para darle seguimiento
       function teleVe() { return isProgramTele() && resource.data.get('tv', false) == true; }
-      allow read: if involved() || upline() || teleVe() || teleDistDe(resource.data) || liderDe(resource.data) || botVe(resource.data);
+      allow read: if involved() || upline() || isProgramTele() || teleVe() || teleDistDe(resource.data) || liderDe(resource.data) || botVe(resource.data);
       allow create: if isMember() && request.resource.data.teleId == request.auth.uid
          && request.resource.data.dir == (socioDoc().get('tipo', '') != 'Socio distribuidor' && socioDoc().get('upline', '') == '')
-         && request.resource.data.get('up', '') == socioDoc().get('upline', '');
+         && request.resource.data.get('up', '') == socioDoc().get('upline', '')
+         // La tele del programa completa la ficha de una cita que todavía no tiene datos, aunque la haya agendado otra.
+         || (isProgramTele()
+             && request.resource.data.keys().hasOnly(['client', 'phone', 'city', 'address', 'notes', 'socioId', 'teleId', 'dir', 'up', 'tv', 'createdAt'])
+             && request.resource.data.teleId is string && request.resource.data.teleId.size() > 0
+             && request.resource.data.socioId is string && request.resource.data.socioId.size() > 0
+             && request.resource.data.dir == (socioDoc().get('tipo', '') != 'Socio distribuidor' && socioDoc().get('upline', '') == '')
+             && request.resource.data.get('up', '') == socioDoc().get('upline', ''));
       // Cambios normales: no se toca a quién pertenece la cita.
       // Transferencia: la hace el socio dueño, su distribuidor o Dirección; la privacidad se recalcula para el nuevo socio.
-      allow update: if ((involved() || upline() || botVe(resource.data))
+      allow update: if (isProgramTele() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['client', 'phone', 'city', 'address', 'notes', 'chat', 'seen', 'resNote'])
+         || (involved() || upline() || botVe(resource.data))
          && request.resource.data.teleId == resource.data.teleId
          && ((request.resource.data.socioId == resource.data.socioId
               && request.resource.data.dir == resource.data.dir
@@ -220,8 +228,6 @@ service cloud.firestore {
              && request.resource.data.tv == tvDe(resource.data.socioId))
          // La líder corrige los datos del cliente y escribe en las citas de sus telemarketers
          || (liderDe(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['client', 'phone', 'city', 'address', 'notes', 'chat', 'seen', 'resNote']))
-         // Las telemarketers del programa se apoyan entre ellas: corrigen los datos del cliente de una cita que ven (no cambian de quién es)
-         || (isProgramTele() && (teleVe() || teleDistDe(resource.data)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['client', 'phone', 'city', 'address', 'notes', 'chat', 'seen', 'resNote']))
          // Corregir tv (territorio de Dirección) cuando quedó mal: solo se acepta el valor correcto según el socio de la cita
          || ((involved() || upline() || isAdmin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tv'])
              && request.resource.data.tv == tvDe(resource.data.socioId))

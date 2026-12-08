@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/cobranza-logic.test.cjs tests/credito.test.cjs tests/portal-listas.test.cjs tests/depositos.test.cjs tests/canceladas.test.cjs tests/transfer.test.cjs tests/tabla.test.cjs tests/historia.test.cjs tests/inventario.test.cjs tests/referidos.test.cjs tests/origen.test.cjs tests/perfil.test.cjs tests/propio.test.cjs tests/pagos-periodo.test.cjs tests/pendiente-socio.test.cjs tests/html-syntax.test.cjs tests/ranking-ventas.test.cjs",
-    "test:rules": "firebase emulators:exec --only firestore --project lunaya-demo \"node --test --test-concurrency=1 tests/cobranza.rules.test.cjs tests/perfiles.rules.test.cjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project lunaya-demo \"node --test --test-concurrency=1 tests/cobranza.rules.test.cjs tests/perfiles.rules.test.cjs tests/citas-tele.rules.test.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

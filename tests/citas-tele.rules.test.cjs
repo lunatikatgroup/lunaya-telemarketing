@@ -1,0 +1,68 @@
+/* Una tele del programa edita y rehace la cita de otro socio y otra tele,
+   aunque el distribuidor la haya quitado y la ficha no tenga tv. No puede borrarla ni aprobar la venta. */
+const test = require("node:test");
+const fs = require("fs");
+const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
+const { doc, getDoc, setDoc, updateDoc, deleteDoc } = require("firebase/firestore");
+
+let env;
+const ctx = (uid, email) => env.authenticatedContext(uid, { email: email || uid + "@x.com" }).firestore();
+
+test.before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "lunaya-demo",
+    firestore: { rules: fs.readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 }
+  });
+});
+test.after(async () => { if (env) await env.cleanup(); });
+test.beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, "members/lucia"), { role: "tele", name: "Lucia" });
+    await setDoc(doc(d, "members/francely"), { role: "tele", name: "Francely" });
+    await setDoc(doc(d, "members/jho"), { role: "socio", tipo: "Socio distribuidor", name: "Jhojanna", teleNo: ["lucia"] });
+    await setDoc(doc(d, "members/otra"), { role: "socio", name: "Otra", upline: "jho" });
+    await setDoc(doc(d, "members/ext"), { role: "tele", name: "Externa", upline: "jho" });
+    await setDoc(doc(d, "appts/c1"), { socioId: "otra", teleId: "francely", status: "agendada", sale: false, amount: 0, when: 1000, saleStatus: "pendiente" });
+    await setDoc(doc(d, "apptp/c1"), { socioId: "otra", teleId: "francely", client: "Zuleika", phone: "6195550101", city: "Chula Vista", address: "1 Main", notes: "n", dir: false, up: "", tv: false });
+  });
+});
+
+test("la tele del programa lee y corrige la ficha de una cita ajena", async () => {
+  const lucia = ctx("lucia");
+  const f = doc(lucia, "apptp/c1");
+  await assertSucceeds(getDoc(f));
+  await assertSucceeds(updateDoc(f, { client: "Zuleika Recio", phone: "6195550199", city: "National City", address: "2 Main", notes: "llamé" }));
+  await assertFails(deleteDoc(doc(lucia, "appts/c1")));
+  await assertFails(deleteDoc(f));
+});
+
+test("la tele del programa rehace la cita de otra tele y otro socio", async () => {
+  const lucia = ctx("lucia");
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), {
+    when: 2000, status: "agendada", sale: false, amount: 0,
+    rehechoPor: "lucia", rehechoAt: 9, teleCredit: "lucia", origen: "tm"
+  }));
+  await assertFails(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "aprobada" }));
+});
+
+test("una tele externa no entra a esa ficha ni la rehace", async () => {
+  const ext = ctx("ext");
+  await assertFails(getDoc(doc(ext, "apptp/c1")));
+  await assertFails(updateDoc(doc(ext, "apptp/c1"), { client: "No" }));
+  await assertFails(updateDoc(doc(ext, "appts/c1"), { when: 3000, rehechoPor: "ext", rehechoAt: 9, teleCredit: "ext", origen: "tm" }));
+});
+
+test("la tele del programa mueve el seguimiento sin aprobar la venta", async () => {
+  const lucia = ctx("lucia");
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { segWhen: 4000, status: "hecha", sale: false, amount: 0 }));
+});
+
+test("la tele del programa puede crear la ficha si todavía no existe", async () => {
+  const lucia = ctx("lucia");
+  await assertSucceeds(setDoc(doc(lucia, "apptp/c2"), {
+    client: "Nueva", phone: "6195550102", city: "SD", address: "3", notes: "",
+    socioId: "otra", teleId: "francely", dir: false, up: "jho", tv: false, createdAt: 1
+  }));
+});
