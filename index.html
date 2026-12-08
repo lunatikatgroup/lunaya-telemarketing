@@ -214,25 +214,25 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612071700"></script>
-<script src="anuncios.js?v=202612071700"></script>
-<script src="tabla.js?v=202612071700"></script>
-<script src="historia.js?v=202612071700"></script>
-<script src="credito.js?v=202612071700"></script>
-<script src="portal-listas.js?v=202612071700"></script>
-<script src="referidos.js?v=202612071700"></script>
-<script src="origen.js?v=202612071700"></script>
-<script src="perfil.js?v=202612071700"></script>
-<script src="propio.js?v=202612071700"></script>
-<script src="juego.js?v=202612071700"></script>
-<script src="depositos.js?v=202612071700"></script>
-<script src="canceladas.js?v=202612071700"></script>
-<script src="transfer.js?v=202612071700"></script>
-<script src="inventario.js?v=202612071700"></script>
+<script src="demo.js?v=202612071715"></script>
+<script src="anuncios.js?v=202612071715"></script>
+<script src="tabla.js?v=202612071715"></script>
+<script src="historia.js?v=202612071715"></script>
+<script src="credito.js?v=202612071715"></script>
+<script src="portal-listas.js?v=202612071715"></script>
+<script src="referidos.js?v=202612071715"></script>
+<script src="origen.js?v=202612071715"></script>
+<script src="perfil.js?v=202612071715"></script>
+<script src="propio.js?v=202612071715"></script>
+<script src="juego.js?v=202612071715"></script>
+<script src="depositos.js?v=202612071715"></script>
+<script src="canceladas.js?v=202612071715"></script>
+<script src="transfer.js?v=202612071715"></script>
+<script src="inventario.js?v=202612071715"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612071700";
+const APP_VER = "202612071715";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -2529,12 +2529,15 @@ function teleProgAcceso(a){ if (!(role()==="tele" && !S.me?.upline) || !a) retur
   const tv = s.role==="admin" || (s.tipo!==DIST && (!s.upline || S.members[s.upline]?.role==="admin"));
   const distOk = d => { const m = d ? S.members[d] : null; return !!m && m.tipo===DIST && !(m.teleNo||[]).includes(S.uid); };
   return tv || distOk(a.socioId) || distOk(s.upline||""); }
+/* La líder abre las citas que sacó una tele del programa (agendo = teleId público), igual que liderDe en las reglas,
+   aunque el crédito ya se haya pasado a otra (teleCredit) o no le lleguen los datos privados. */
+function liderVeCita(a){ return role()==="tele" && !!S.me?.lider && !S.me?.upline && !!a && esTeleProg(a.agendo); }
 function apptItem(id,a,seg){ const t = seg ? a.segWhen : a.when;
-  if (role()==="tele" && a.teleId!==S.uid && a.agendo!==S.uid && !a._priv && !teleProgAcceso(a)) return `<div class="appt" style="cursor:default;border-left-color:var(--line)"><span class="h"><span class="hora">${horaCita(a,t)}</span> Horario ocupado</span>${diaTxt(t)}<span class="note">Cita de ${esc(memberName(a.agendo||a.teleId))} con ${esc(memberName(a.socioId))}${a.zona?` · 📍 ${esc(a.zona)}`:""}</span></div>`;
+  if (role()==="tele" && a.teleId!==S.uid && a.agendo!==S.uid && !a._priv && !teleProgAcceso(a) && !liderVeCita(a)) return `<div class="appt" style="cursor:default;border-left-color:var(--line)"><span class="h"><span class="hora">${horaCita(a,t)}</span> Horario ocupado</span>${diaTxt(t)}<span class="note">Cita de ${esc(memberName(a.agendo||a.teleId))} con ${esc(memberName(a.socioId))}${a.zona?` · 📍 ${esc(a.zona)}`:""}</span></div>`;
   const st = a.saleStatus||"pendiente";
   const tg = seg ? `<span class="tag tg-warn">🔁 Seguimiento</span>` : a.status==="hecha" ? (a.sale?`<span class="tag" style="color:#fff;background:${st==="aprobada"?"#15803d":st==="cancelada"?"#6b7280":"#7e22ce"}">Venta ${money(a.amount)} · ${st==="pendiente"?"en verificación":st}</span>`:`<span class="tag tg-good">Demo hecha</span>`) : a.status==="agendada" ? (a.when < Date.now()-3600e3 ? `<span class="tag tg-bad">Sin resultado</span>` : `<span class="tag tg-warn">Agendada</span>`) : `<span class="tag tg-mute">${APPT_ST[a.status]}</span>`;
   const est = estadoDe(a), serv = a.tipoVisita==="servicio", vend = a.sale && (a.saleStatus||"pendiente")!=="cancelada"; const vcol = a.saleStatus==="aprobada" ? ["#15803d","rgba(21,128,61,.16)"] : ["#7e22ce","rgba(126,34,206,.13)"];
-  return `<button class="appt ${a.status}" data-appt="${id}" ${vend && !serv?`style="border-left-color:${vcol[0]};background:linear-gradient(90deg,${vcol[1]},transparent 70%)"`:serv?`style="border-left-color:#0f766e;background:linear-gradient(90deg,rgba(15,118,110,.13),transparent 65%)"`:esLeadMeta(a)?`style="border-left:6px solid #be185d;background:linear-gradient(90deg,rgba(190,24,93,.20),rgba(190,24,93,.04) 75%)"`:est?`style="border-left-color:#1d4ed8;background:linear-gradient(90deg,rgba(29,78,216,.10),transparent 60%)"`:""}><div class="row" style="justify-content:space-between"><span class="h"><span class="hora">${horaCita(a,t)}</span> ${esLeadMeta(a)?`<span class="tag" style="background:#be185d;color:#fff">📣 Cita lead</span> `:""}${esc(cName(a))} ${serv?`<span class="tag" style="background:#0f766e;color:#fff">🛠️ Servicio</span>`:""}${estTag(a)}${(() => { const o = origenCitaDe(id, a); return o==="vieja"?` <span class="tag tg-mute">Base vieja</span>`:o==="nuevo"?` <span class="tag tg-good">Base nueva</span>`:""; })()}${unread(a)?` <span class="tag tg-bad">💬 ${unread(a)} nuevo${unread(a)>1?"s":""}</span>`:(a.chat&&a.chat.length?` <span class="note">💬 ${a.chat.length}</span>`:"")}</span>${tg}</div>${diaTxt(t)}${a.resNote&&a.status!=="agendada"?`<div class="note">📝 ${esc(a.resNote.length>90?a.resNote.slice(0,90)+"…":a.resNote)}</div>`:""}<div class="note">${esc(a.city||"")}${a.address?" · "+esc(a.address):""}</div><div class="note">Socio: ${esc(memberName(a.socioId))} · ${esc(origenTxt(a))}</div></button>`;
+  return `<button class="appt ${a.status}" data-appt="${id}" ${seg?`data-seg="1" `:""}${vend && !serv?`style="border-left-color:${vcol[0]};background:linear-gradient(90deg,${vcol[1]},transparent 70%)"`:serv?`style="border-left-color:#0f766e;background:linear-gradient(90deg,rgba(15,118,110,.13),transparent 65%)"`:esLeadMeta(a)?`style="border-left:6px solid #be185d;background:linear-gradient(90deg,rgba(190,24,93,.20),rgba(190,24,93,.04) 75%)"`:est?`style="border-left-color:#1d4ed8;background:linear-gradient(90deg,rgba(29,78,216,.10),transparent 60%)"`:""}><div class="row" style="justify-content:space-between"><span class="h"><span class="hora">${horaCita(a,t)}</span> ${esLeadMeta(a)?`<span class="tag" style="background:#be185d;color:#fff">📣 Cita lead</span> `:""}${esc(cName(a))} ${serv?`<span class="tag" style="background:#0f766e;color:#fff">🛠️ Servicio</span>`:""}${estTag(a)}${(() => { const o = origenCitaDe(id, a); return o==="vieja"?` <span class="tag tg-mute">Base vieja</span>`:o==="nuevo"?` <span class="tag tg-good">Base nueva</span>`:""; })()}${unread(a)?` <span class="tag tg-bad">💬 ${unread(a)} nuevo${unread(a)>1?"s":""}</span>`:(a.chat&&a.chat.length?` <span class="note">💬 ${a.chat.length}</span>`:"")}</span>${tg}</div>${diaTxt(t)}${a.resNote&&a.status!=="agendada"?`<div class="note">📝 ${esc(a.resNote.length>90?a.resNote.slice(0,90)+"…":a.resNote)}</div>`:""}<div class="note">${esc(a.city||"")}${a.address?" · "+esc(a.address):""}</div><div class="note">Socio: ${esc(memberName(a.socioId))} · ${esc(origenTxt(a))}</div></button>`;
 }
 /* Territorio: resumen por socio o por telemarketer (hoy, semana, mes) */
 function terrResumen(){
@@ -2695,7 +2698,7 @@ function openAppt(id, o0={}){
       ${a.sale && (a.saleLog||[]).length ? `<div class="note" style="margin:4px 0">🧾 Cambios de la venta: ${(a.saleLog||[]).slice(-4).map(x => `${fmt(x.at,{day:"numeric",month:"short"})} · ${esc(memberName(x.by))} · ${esc(x.t)}`).join(" · ")}</div>` : ""}
       ${a.sale && (r!=="tele" || S.me?.lider || puedeAprobar())?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>`:""}`:""}
     ${canClient?`<button class="btn small ghost" id="ap-cli">✏️ Editar datos del cliente</button>`:""}
-    ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(a.when))}${ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">Cambiar fecha u hora</button></div>${r==="tele" && !S.me?.upline && S.uid!==a.teleId ? `<div class="f" style="margin-top:8px"><span>Al rehacer esta cita, ¿a quién le cuenta?</span><label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-me" value="me" checked style="margin-top:3px"> Esta cita me cuenta a mí</label><label style="display:flex;align-items:flex-start;gap:8px;margin-top:4px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-keep" value="keep" style="margin-top:3px"> Que le siga contando a ${esc(memberName(a.teleId))}</label></div>` : ""}`:""}
+    ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(o0.seg && segVis(a) ? a.segWhen : a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(o0.seg && segVis(a) ? a.segWhen : a.when))}${o0.seg && segVis(a) ? "" : ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">${o0.seg && segVis(a) ? "Cambiar fecha del seguimiento" : "Cambiar fecha u hora"}</button></div>${o0.seg && segVis(a) ? `<p class="note" id="ap-segh" style="margin:0 0 8px">Esto mueve el seguimiento. La demostración se queda en su día.</p>` : ""}${!(o0.seg && segVis(a)) && r==="tele" && !S.me?.upline && S.uid!==a.teleId ? `<div class="f" style="margin-top:8px"><span>Al rehacer esta cita, ¿a quién le cuenta?</span><label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-me" value="me" checked style="margin-top:3px"> Esta cita me cuenta a mí</label><label style="display:flex;align-items:flex-start;gap:8px;margin-top:4px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-keep" value="keep" style="margin-top:3px"> Que le siga contando a ${esc(memberName(a.teleId))}</label></div>` : ""}${segVis(a) && !o0.seg ? `<div class="eyebrow" id="ap-segh">Reprogramar el seguimiento</div><div class="grid2"><input class="i" type="date" id="ap-segdate" value="${laDate(a.segWhen)}" aria-label="Fecha del seguimiento">${timeSel("ap-segtime",laTime(a.segWhen))}<button class="btn small ghost" id="ap-segmove">Cambiar fecha del seguimiento</button></div><p class="note" style="margin:0 0 8px">Esto mueve el seguimiento. La demostración se queda en su día.</p>` : ""}`:""}
     ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Ese % reemplaza el cálculo automático. Del total, el % de telemarketing (normalmente 5%) entra a la nómina y el resto es ingreso tuyo, aparte, y no entra al cuadre. Vacío = cálculo normal.</p>` : ""}
     ${a.sale && esEmp(S.members[a.socioId]) && (r==="admin" || S.members[a.socioId]?.upline===S.uid) ? `<div class="eyebrow">💼 Comisión del emprendedor</div><div class="grid2"><select class="i" id="ce-sel"><option value="">Automático (${esc(CAT_TXT[(() => { const x = {...a}; delete x.catEmp; return catEmp(x); })()])})</option>${Object.entries(CAT_TXT).map(([k,l]) => `<option value="${k}" ${a.catEmp===k?"selected":""}>${esc(l)} · ${(planDe(pagaVenta(a)) || DEF_EMP)[k]}%</option>`).join("")}</select><div style="align-self:end"><button class="btn small ghost" id="ce-save">Guardar</button></div></div><p class="note" style="margin:2px 0 8px">Ahora cuenta como <b>${esc(CAT_TXT[catEmp(a)])}</b>. Si la cita se la diste tú, escoge “Solo, cita asignada”.</p>` : ""}
     ${r==="admin" && esEmp(S.members[a.socioId]) && a.status==="hecha" ? `<div class="eyebrow">🤝 Acompañamiento (Dirección)</div><div id="ac-edit"></div><button class="btn small ghost" id="ac-save" style="margin-top:6px">Guardar acompañamiento</button>` : ""}
@@ -2787,10 +2790,14 @@ function openAppt(id, o0={}){
       if (sponsorDe(to)){ chain("appt:"+id, () => pedirTransfer(id, to)).then(() => { closeModal(); toast(`Le pedimos permiso a ${memberName(sponsorDe(to))}. Cuando apruebe, la cita pasa sola a ${memberName(to)}.`); }, writeErr); return; }
       chain("appt:"+id, () => transferAppt(id, to)).then(() => { closeModal(); toast("Cita transferida a "+memberName(to)); }, writeErr); });
     $("#ap-move") &&($("#ap-move").onclick = () => { const d=$("#ap-date").value, t=timeVal("ap-time"); if (!(d&&t)) return;
+      /* El seguimiento solo cambia segWhen: las reglas no dejan anotar rehecho/crédito si no cambia when. */
+      if (o0.seg && segVis(a)){ save({segWhen:laToMs(d,t)}); return; }
       const upd = {when:laToMs(d,t), ...(+($("#ap-vent")?.value||0) !== ventDe(a) ? {vent:+($("#ap-vent")?.value||0)} : {}), status:"agendada", sale:false, amount:0, ...(a.pendCall && !a.pendCall.hecho ? {pendCall:{...a.pendCall, hecho:Date.now(), res:"reagendada", log:[...(a.pendCall.log||[]), {at:Date.now(), by:S.uid, r:"Reagendada para "+fmtWhen(laToMs(d,t))}]}} : {})};
       /* Si una tele del programa rehace (reagenda) la cita de otra: por defecto el crédito pasa a ella; puede dejarlo en quien lo tenía. teleId / agendo no se toca. */
       if (r==="tele" && !S.me?.upline && S.uid!==a.teleId){ upd.rehechoPor = S.uid; upd.rehechoAt = Date.now(); if (!$("#ap-cred-keep") || !$("#ap-cred-keep").checked){ upd.teleCredit = S.uid; upd.origen = "tm"; } }
       save(upd); });
+    $("#ap-segmove") && ($("#ap-segmove").onclick = () => { const d=$("#ap-segdate").value, t=timeVal("ap-segtime"); if (!(d&&t)) return; save({segWhen:laToMs(d,t)}); });
+    if (o0.seg && $("#ap-segh")) setTimeout(() => { const el = $("#ap-segh"); if (el) el.scrollIntoView({behavior:"smooth", block:"center"}); }, 250);
     document.querySelectorAll("[data-pc]").forEach(b => b.onclick = () => { const k = b.dataset.pc, pc = a.pendCall || {}, now = Date.now();
       if (pc.tipo==="seg" && (k==="ok" || k==="no")){ closeModal(); return pcRapido(k==="ok" ? "fecha" : "no", id); }
       if (k==="ok"){ const el = $("#ap-date"); if (el){ el.scrollIntoView({behavior:"smooth", block:"center"}); el.focus(); toast("Pon la nueva fecha y hora y toca “Cambiar fecha”"); } return; }
@@ -2924,7 +2931,7 @@ function openPerfil(id){ const m = S.members[id] || {}; const per = ["semana","m
     const pdl = document.getElementById("pp-del"); if (pdl) pdl.onclick = () => S.db.doc("members/"+id).update({planPase:firebase.firestore.FieldValue.delete()}).then(() => { toast("Plan quitado"); openPerfil(id); }, writeErr);
     const ub = document.getElementById("pf-unbl"); if (ub) ub.onclick = () => S.db.doc("members/"+id).update({bloqueado:firebase.firestore.FieldValue.delete()}).then(() => { toast("Acceso devuelto: "+memberName(id)); openPerfil(id); }, writeErr);
     document.querySelectorAll("[data-pper]").forEach(b => b.onclick = () => { S.f.pper = b.dataset.pper; openPerfil(id); });
-    document.querySelectorAll(".modal [data-appt]").forEach(b => b.onclick = () => openAppt(b.dataset.appt)); }); }
+    document.querySelectorAll(".modal [data-appt]").forEach(b => b.onclick = () => openAppt(b.dataset.appt, {seg: b.dataset.seg==="1"})); }); }
 /* Buscador de ventas: explica a qué telemarketer y a qué quincena le cuenta cada venta */
 function rkBuscar(q){ const n = String(q||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(); if (n.length < 3) return `<p class="note">Escribe al menos 3 letras.</p>`;
   const nm = a => String(a._priv && a.client ? a.client : (a.nomVenta||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -3096,7 +3103,7 @@ function citasDiaCard(enCitas){ const d = enCitas ? (S.f.day || today()) : (S.f.
 /* Clientes que no pudieron recibir y pidieron que los llamen otro día para dar nueva hora */
 const PC_MAX = 3; /* después de 3 "no contestó" sale de la lista (queda guardado en la cita) */
 const pcActivo = a => a.pendCall && !a.pendCall.hecho && !(a.pendCall.tipo==="seg" && (a.sale || !a.segWhen || a.status!=="hecha")) && !(a.status==="agendada" && a.when > (a.pendCall.at||0) && a.when > Date.now()); /* si ya tiene fecha nueva, no se cuenta */
-function pendLlamarCard(){ const r = role(); const vis = ([,a]) => r==="admin" || esAsist() || a.socioId===S.uid || a.teleId===S.uid || a.agendo===S.uid || a._priv || (r==="tele" && a.pendCall?.tipo==="seg" && a.socioId===S.world) || (isDist() && grupoDe(S.uid).some(m => m.id===a.socioId));
+function pendLlamarCard(){ const r = role(); const vis = ([,a]) => r==="admin" || esAsist() || a.socioId===S.uid || a.teleId===S.uid || a.agendo===S.uid || a._priv || teleProgAcceso(a) || liderVeCita(a) || (r==="tele" && a.pendCall?.tipo==="seg" && a.socioId===S.world) || (isDist() && grupoDe(S.uid).some(m => m.id===a.socioId));
   const todo = Object.entries(S.appts).filter(([,a]) => pcActivo(a)).filter(vis).sort((x,y) => x[1].pendCall.dia.localeCompare(y[1].pendCall.dia));
   if (!todo.length) return "";
   const enAg = ([,a]) => a.pendCall.agBy && a.pendCall.dia > today(); /* guardada en la agenda de una telemarketer: no sale en la lista de todos hasta ese día */
@@ -3130,10 +3137,14 @@ function pcRapido(k, id){ const a = S.appts[id]; if (!a) return; const pc = a.pe
   else if (k==="no"){ if (!confirm("¿El cliente ya no quiere la cita? Se marca como cancelada.")) return; up = {status:"cancelada", pendCall:{...pc, hecho:now, res:"no_quiere", log:[...(pc.log||[]), {at:now, by:S.uid, r:"Ya no quiere la cita"}]}}; }
   chain("appt:"+id, () => S.db.doc("appts/"+id).update(up)).then(() => { toast(k==="no" ? "Marcada: ya no quiere" : (up.pendCall.hecho ? `Sin respuesta ${PC_MAX} veces: salió de la lista` : "Anotado: se vuelve a llamar mañana")); render(); }, writeErr); }
 function citasEquipoCard(){ const tl = telesLunaya(); const f = S.f.lt || ""; const desde = Date.now() - 7*864e5;
-  const l = Object.entries(S.appts).filter(([,a]) => esTeleProg(a.agendo) && (a.when >= desde || a.createdAt >= desde) && (!f || a.agendo===f || a.teleId===f)).sort((x,y) => (y[1].createdAt||0) - (x[1].createdAt||0));
+  /* Una reagendada sigue siendo del equipo aunque el crédito (teleId) o quien la rehizo ya no sea quien la agendó primero. */
+  const deEquipo = a => esTeleProg(a.agendo) || esTeleProg(a.teleId) || esTeleProg(a.rehechoPor);
+  const reciente = a => (a.when||0) >= desde || (a.createdAt||0) >= desde || (a.rehechoAt||0) >= desde || (a.segWhen||0) >= desde;
+  const todas = Object.values(S.appts).filter(a => deEquipo(a) && reciente(a));
+  const l = Object.entries(S.appts).filter(([,a]) => deEquipo(a) && reciente(a) && (!f || a.agendo===f || a.teleId===f || a.rehechoPor===f)).sort((x,y) => Math.max(y[1].rehechoAt||0, y[1].createdAt||0) - Math.max(x[1].rehechoAt||0, x[1].createdAt||0));
   return `<div class="card"><h2>Citas de mi equipo<span class="note">últimos 7 días y próximas</span></h2>
-    <div class="chips" style="margin-bottom:10px"><button class="chip ${!f?"on":""}" data-lt="">Todas (${Object.values(S.appts).filter(a => esTeleProg(a.agendo) && (a.when >= desde || a.createdAt >= desde)).length})</button>${tl.map(t => `<button class="chip ${f===t.id?"on":""}" data-lt="${t.id}">${esc(firstName2(t.name))}</button>`).join("")}</div>
-    ${l.length ? `<div class="list">${l.slice(0,60).map(([id,a]) => `<div><div class="note" style="margin:0 0 3px 4px">📞 Sacó <b>${esc(memberName(a.agendo))}</b>${a.teleId!==a.agendo?` · crédito a ${esc(memberName(a.teleId))}`:""} · ${fmt(a.createdAt||a.when,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>${apptItem(id,a)}</div>`).join("")}</div>` : `<div class="empty">No hay citas en estos días.</div>`}</div>`; }
+    <div class="chips" style="margin-bottom:10px"><button class="chip ${!f?"on":""}" data-lt="">Todas (${todas.length})</button>${tl.map(t => `<button class="chip ${f===t.id?"on":""}" data-lt="${t.id}">${esc(firstName2(t.name))}</button>`).join("")}</div>
+    ${l.length ? `<div class="list">${l.slice(0,60).map(([id,a]) => `<div><div class="note" style="margin:0 0 3px 4px">📞 Sacó <b>${esc(memberName(a.agendo))}</b>${a.teleId!==a.agendo?` · crédito a ${esc(memberName(a.teleId))}`:""}${a.rehechoPor?` · reagendada por ${esc(memberName(a.rehechoPor))}`:""} · ${fmt(a.rehechoAt||a.createdAt||a.when,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>${apptItem(id,a)}</div>`).join("")}</div>` : `<div class="empty">No hay citas en estos días.</div>`}</div>`; }
 const firstName2 = n => String(n||"").trim().split(/\s+/)[0];
 function viewLider(){
   if (!S.me?.lider && !S.isOwner) return `<div class="card empty">Esta pantalla es solo para la líder del equipo.</div>`;
@@ -3748,7 +3759,7 @@ function bindCommon(){
   all("[data-pagsec]", b => b.onclick = () => { S.f.pagSec = b.dataset.pagsec; render(); });
   all("[data-go2]", b => b.onclick = () => go(b.dataset.go2));
   all("[data-world]", b => b.onclick = () => setWorld(b.dataset.world));
-  all("[data-appt]", b => b.onclick = () => openAppt(b.dataset.appt));
+  all("[data-appt]", b => b.onclick = () => openAppt(b.dataset.appt, {seg: b.dataset.seg==="1"}));
   all("[data-dok]", b => b.onclick = e => { e.preventDefault(); const [u,d] = b.dataset.dok.split("|"); if (!confirm(`¿Marcar el ${d} como día trabajado de ${memberName(u)}? Le suma al sueldo.`)) return; S.db.doc("members/"+u).update({diasOk:firebase.firestore.FieldValue.arrayUnion(d)}).then(() => { toast("Día marcado como trabajado"); render(); }, writeErr); });
   all("[data-pcv]", b => b.onclick = () => { S.f.pcv = b.dataset.pcv; render(); });
   all("[data-pcq]", b => b.onclick = e => { e.stopPropagation(); const [k,id] = b.dataset.pcq.split("|"); pcRapido(k, id); });
@@ -3767,7 +3778,7 @@ function bindCommon(){
       const qd = q.replace(/\D/g,""); const r = role(); const L = Object.entries(S.appts||{}).filter(([,a]) => r==="tele" || esAsist() || a.socioId===S.uid || quienDio(a)===S.uid || a.teleId===S.uid || a.agendo===S.uid || a.transferredFrom===S.uid || a.dador===S.uid || (isDist() && grupoDe(S.uid).some(m => m.id===a.socioId)))
         .filter(([,a]) => String(cName(a)||"").toLowerCase().includes(q) || (qd.length >= 4 && String(a.phone||"").replace(/\D/g,"").includes(qd))).sort((x,y) => (y[1].when||0)-(x[1].when||0)).slice(0,20);
       out.innerHTML = L.length ? `<div class="note" style="margin:8px 0 4px">${L.length} resultado(s)</div><div class="list">${L.map(([id,a]) => apptItem(id,a,false)).join("")}</div>` : `<div class="note" style="margin-top:8px">No encontré citas con ese nombre o teléfono.</div>`;
-      out.querySelectorAll("[data-appt]").forEach(b => b.onclick = () => openAppt(b.dataset.appt)); };
+      out.querySelectorAll("[data-appt]").forEach(b => b.onclick = () => openAppt(b.dataset.appt, {seg: b.dataset.seg==="1"})); };
     bq.oninput = run; if (bq.value) run(); }
   document.querySelectorAll("[data-metas]").forEach(b => b.onclick = openMetas);
   document.querySelectorAll("[data-tok]").forEach(b => b.onclick = () => { const id = b.dataset.tok, t = S.appts[id]?.transferReq; S.db.doc("appts/"+id).update({transferReq:{...t, ok:true, okAt:Date.now()}}).then(() => toast("Aprobado. La cita pasa a "+memberName(t.to)), writeErr); });
