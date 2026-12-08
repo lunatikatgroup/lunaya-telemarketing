@@ -134,11 +134,13 @@ service cloud.firestore {
              && request.resource.data.socioId == resource.data.socioId && request.resource.data.teleId == resource.data.teleId
              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sale', 'amount', 'saleStatus', 'resultAt', 'resultBy', 'segWhen', 'refsDemo', 'acomp', 'entrenador', 'when', 'pasoPor', 'nomVenta', 'pendCall', 'saleLog', 'saleStatusAt', 'saleStatusBy', 'vent', 'origenBase', 'source', 'teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
              && request.resource.data.get('saleStatus', 'pendiente') in [resource.data.get('saleStatus', 'pendiente'), 'pendiente']
-             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
-                 || (request.resource.data.get('rehechoPor', request.auth.uid) == request.auth.uid
-                     && request.resource.data.diff(resource.data).affectedKeys().hasAny(['when'])))
+             // El crédito (teleCredit) solo puede quedar en ella, con o sin cambiar el día.
+             // rehechoPor/rehechoAt solo al cambiar when, y anotándose a ella misma.
              && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen'])
-                 || request.resource.data.teleCredit == request.auth.uid))
+                 || (request.resource.data.teleCredit == request.auth.uid && request.resource.data.origen == 'tm'))
+             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['rehechoPor', 'rehechoAt'])
+                 || (request.resource.data.rehechoPor == request.auth.uid
+                     && request.resource.data.diff(resource.data).affectedKeys().hasAny(['when']))))
          || isStaff()
          || (isMember() && (resource.data.socioId == request.auth.uid || resource.data.teleId == request.auth.uid))
          // Las telemarketers del programa pueden pasar la cita de un socio a otro (ayudan cuando los socios están ocupados)

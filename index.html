@@ -214,26 +214,26 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612081345"></script>
-<script src="anuncios.js?v=202612081345"></script>
-<script src="tabla.js?v=202612081345"></script>
-<script src="historia.js?v=202612081345"></script>
-<script src="credito.js?v=202612081345"></script>
-<script src="portal-listas.js?v=202612081345"></script>
-<script src="referidos.js?v=202612081345"></script>
-<script src="origen.js?v=202612081345"></script>
-<script src="perfil.js?v=202612081345"></script>
-<script src="propio.js?v=202612081345"></script>
-<script src="juego.js?v=202612081345"></script>
-<script src="depositos.js?v=202612081345"></script>
-<script src="canceladas.js?v=202612081345"></script>
-<script src="transfer.js?v=202612081345"></script>
-<script src="inventario.js?v=202612081345"></script>
-<script src="ideas.js?v=202612081345"></script>
+<script src="demo.js?v=202612081430"></script>
+<script src="anuncios.js?v=202612081430"></script>
+<script src="tabla.js?v=202612081430"></script>
+<script src="historia.js?v=202612081430"></script>
+<script src="credito.js?v=202612081430"></script>
+<script src="portal-listas.js?v=202612081430"></script>
+<script src="referidos.js?v=202612081430"></script>
+<script src="origen.js?v=202612081430"></script>
+<script src="perfil.js?v=202612081430"></script>
+<script src="propio.js?v=202612081430"></script>
+<script src="juego.js?v=202612081430"></script>
+<script src="depositos.js?v=202612081430"></script>
+<script src="canceladas.js?v=202612081430"></script>
+<script src="transfer.js?v=202612081430"></script>
+<script src="inventario.js?v=202612081430"></script>
+<script src="ideas.js?v=202612081430"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612081345";
+const APP_VER = "202612081430";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -2808,7 +2808,17 @@ function openAppt(id, o0={}){
       $("#ec-back").onclick = () => openAppt(id);
       $("#ec-save").onclick = async () => { const n = $("#ec-name").value.trim(); if (!n){ toast("Escribe el nombre del cliente"); return; }
         try { const r = await guardarDatosCliente(id, a, parcheCliente(n, $("#ec-phone").value, $("#ec-city").value, $("#ec-addr").value, $("#ec-notes").value)); if (r==="ajena"){ toast("Esta cita no tiene ficha de cliente que puedas crear. La tiene que completar quien la agendó."); return; } toast("Datos guardados"); setTimeout(() => openAppt(id), 400); } catch(e){ writeErr(e); } }; }));
-    $("#cr-save") && ($("#cr-save").onclick = () => { const v = $("#cr-sel").value; save({teleCredit: v || null, origen: v ? "tm" : (a.agendo===a.socioId ? "propia" : "dir")}); });
+    $("#cr-save") && ($("#cr-save").onclick = () => { const v = $("#cr-sel").value; const prog = r==="tele" && !S.me?.upline;
+      if (!prog) { save({teleCredit: v || null, origen: v ? "tm" : (a.agendo===a.socioId ? "propia" : "dir")}); return; }
+      /* «Yo mismo» en una cita de otra tele es quedarse el crédito, no borrarlo. Si también cambió el día, se rehace en el mismo guardado. */
+      if (v && v !== S.uid && v !== (a.teleCredit || "")) { toast("Si la rehaces, el crédito te queda a ti."); return; }
+      const upd = {};
+      if (!v || v === S.uid) { upd.teleCredit = S.uid; upd.origen = "tm"; }
+      const d = $("#ap-date") && $("#ap-date").value, tm = $("#ap-time") && timeVal("ap-time");
+      if (d && tm) { const when = laToMs(d, tm), vent = +($("#ap-vent")?.value || 0);
+        if (when !== a.when || vent !== ventDe(a)) Object.assign(upd, {when, status:"agendada", sale:false, amount:0, ...(vent !== ventDe(a) ? {vent} : {}), ...(a.pendCall && !a.pendCall.hecho ? {pendCall:{...a.pendCall, hecho:Date.now(), res:"reagendada", log:[...(a.pendCall.log||[]), {at:Date.now(), by:S.uid, r:"Reagendada para "+fmtWhen(when)}]}} : {}), rehechoPor:S.uid, rehechoAt:Date.now()}); }
+      if (!Object.keys(upd).length) { toast("Sin cambios"); return; }
+      save(upd); });
     $("#dv-back") && ($("#dv-back").onclick = () => { const to = a.devuelta.de; chain("appt:"+id, async () => { await transferAppt(id, to); await S.db.doc("appts/"+id).update({status:"agendada", pendCall:firebase.firestore.FieldValue.delete()}); }).then(() => { closeModal(); toast("Cita regresada a "+memberName(to)); render(); }, writeErr); });
     $("#tr-clr") && ($("#tr-clr").onclick = () => S.db.doc("appts/"+id).update({transferReq:firebase.firestore.FieldValue.delete()}).then(() => { delete S.appts[id]?.transferReq; closeModal(); toast("Solicitud cancelada"); render(); }, writeErr));
     $("#tr-ya") && ($("#tr-ya").onclick = () => { const to = a.transferReq.to; chain("appt:"+id, () => transferAppt(id, to, true)).then(() => { closeModal(); toast("Cita pasada a "+memberName(to)); render(); }, writeErr); });

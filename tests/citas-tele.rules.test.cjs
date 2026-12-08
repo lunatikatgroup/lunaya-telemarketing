@@ -59,6 +59,28 @@ test("la tele del programa mueve el seguimiento sin aprobar la venta", async () 
   await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { segWhen: 4000, status: "hecha", sale: false, amount: 0 }));
 });
 
+test("rehacer una cita regresada, de otro día, y quedarse el crédito", async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, "members/kat"), { role: "admin", name: "Katerine Luna" });
+    await setDoc(doc(d, "appts/celia"), {
+      socioId: "kat", teleId: "francely", teleCredit: "francely", origen: "tm",
+      status: "no_se_hizo", sale: false, amount: 0, when: 1000, vent: 60, saleStatus: "pendiente",
+      devuelta: { at: 50, de: "rebeca", st: "no_se_hizo" },
+      pendCall: { dia: "2026-11-20", hora: "", at: 40, by: "francely", intentos: 2, hecho: null, log: [] }
+    });
+  });
+  const lucia = ctx("lucia");
+  const manana = Date.parse("2026-11-19T18:00:00-08:00");
+  await assertSucceeds(updateDoc(doc(lucia, "appts/celia"), {
+    when: manana, vent: 0, status: "agendada", sale: false, amount: 0,
+    pendCall: { dia: "2026-11-20", hora: "", at: 40, by: "francely", intentos: 2, hecho: 99, res: "reagendada", log: [{ at: 99, by: "lucia", r: "Reagendada" }] },
+    rehechoPor: "lucia", rehechoAt: 99, teleCredit: "lucia", origen: "tm"
+  }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/celia"), { teleCredit: "lucia", origen: "tm" }));
+  await assertFails(updateDoc(doc(lucia, "appts/celia"), { teleCredit: null, origen: "dir" }));
+});
+
 test("la tele del programa puede crear la ficha si todavía no existe", async () => {
   const lucia = ctx("lucia");
   await assertSucceeds(setDoc(doc(lucia, "apptp/c2"), {
