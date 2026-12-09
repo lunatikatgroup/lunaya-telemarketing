@@ -85,7 +85,12 @@
     let GS = GT;
     if (usar && RS) {
       ["leads", "citas", "demos", "ventas", "monto", "aprob", "montoAp", "refs"].forEach(k => {
-        if (RS[k] !== undefined && RS[k] !== null && RS[k] !== "") TS[k] = +RS[k];
+        /* Lo escrito a mano es el punto de partida: se le suma lo que Lunaya contó desde que se guardó (RS.base = lo que
+           Lunaya contaba en ese momento), y nunca queda por debajo de lo que Lunaya cuenta hoy. */
+        if (RS[k] !== undefined && RS[k] !== null && RS[k] !== "") {
+          const auto = +(T && T[k]) || 0, b = RS.base && RS.base[k] !== undefined ? +RS.base[k] : null;
+          TS[k] = Math.max(+RS[k] + (b === null ? 0 : Math.max(0, auto - b)), auto);
+        }
       });
       if (RS.gasto !== undefined && RS.gasto !== null && RS.gasto !== "") GS = +RS.gasto;
     }

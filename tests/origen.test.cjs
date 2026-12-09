@@ -106,4 +106,11 @@ test("adResumen solo se aplica al reporte de Katerine, no al de un distribuidor 
   assert.equal(b.TS.leads, 3);
   assert.equal(b.TS.citas, 1);
   assert.equal(b.GS, 10);
+  /* con base: lo escrito a mano + lo que Lunaya contó después; nunca menos que Lunaya */
+  const RS2 = { demos: 11, aprob: 4, base: { demos: 2, aprob: 1 } };
+  const g = O.aplicarResumenAd({ demos: 5, aprob: 3 }, 0, RS2, true);
+  assert.equal(g.TS.demos, 14);
+  assert.equal(g.TS.aprob, 6);
+  const h = O.aplicarResumenAd({ aprob: 5 }, 0, { aprob: 4 }, true);
+  assert.equal(h.TS.aprob, 5);
 });
