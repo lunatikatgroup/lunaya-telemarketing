@@ -434,7 +434,13 @@ function writeErr(e){
   else if (e && e.code === "permission-denied") toast("No tienes permiso para hacer esto. Si crees que es un error, avísale a Katerine.");
   else toast("No se pudo guardar. Revisa tu conexión e intenta de nuevo.");
 }
-function logCall(call){ try { if (role()==="tele" && call && call.socioId) S.db.doc("presencia/"+S.uid).set({socio:call.socioId, at:Date.now(), name:S.me?.name||""}).catch(()=>{}); } catch {}
+/* «En vivo»: cada escritura en presencia la leen TODAS las que tienen Lunaya abierta (1 lectura por persona).
+   Antes se escribía en cada llamada y cada minuto; ahora solo si cambia la base o pasaron 10 minutos. */
+let presUlt = {socio:null, at:0};
+function ponerPresencia(socio){ if (!S.db || !S.uid) return; const ahora = Date.now(); socio = socio || "";
+  if (socio === presUlt.socio && ahora - presUlt.at < 10*60e3) return; presUlt = {socio, at:ahora};
+  S.db.doc("presencia/"+S.uid).set({socio, at:ahora, name:S.me?.name||""}).catch(e => console.log("presencia", e)); }
+function logCall(call){ try { if (role()==="tele" && call && call.socioId) ponerPresencia(call.socioId); } catch {}
   const date = laDate(call.at); const id = `${date}_${S.uid}`;
   return chain("log:"+id, async () => { const d = S.logs[id] || {}; await S.db.doc("calllog/"+id).set({...d, date, teleId:S.uid, calls:[...(d.calls||[]), call]}); });
 }
@@ -908,7 +914,7 @@ function setWorld(id){ S.world = id || ""; try { localStorage.setItem("ly-world"
 /* En vivo: cada telemarketer avisa en qué base (socio) está trabajando; las demás lo ven al escoger socio */
 let presT = null;
 function marcarPresencia(){ if (role()!=="tele" || !S.db || !S.uid) return; clearInterval(presT);
-  const put = () => { if (document.hidden) return; S.db.doc("presencia/"+S.uid).set({socio:S.world||"", at:Date.now(), name:S.me?.name||""}).catch(e => console.log("presencia", e)); };
+  const put = () => { if (document.hidden) return; ponerPresencia(S.world||""); };
   put(); if (S.world) presT = setInterval(put, Lecturas.LATIDO_MS); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && role()==="tele") marcarPresencia(); });
 /* Tarjeta "En vivo": todas las telemarketers que están llamando ahora y en qué base */
