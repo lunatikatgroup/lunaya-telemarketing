@@ -171,13 +171,14 @@ test("la versión es la misma en version.txt, APP_VER y todos los ?v= de index.h
 });
 
 test("Pagos y cuadre: el código del cálculo no se tocó (mismos números)", () => {
-  /* Huella del bloque PERIODO (cuadre, nómina, deudas) tomada de main 3bc97e4. Si cambia, este PR tocó los números. */
+  /* Huella del bloque PERIODO (cuadre, nómina, deudas) de origin/main 23d2939.
+     Main la cambió después de 3bc97e4 (nómina y el reporte de Andrés). Este PR no toca ese bloque: la huella es la de main. */
   const a = html.indexOf("function addDays"), b = html.indexOf("/* ===== /PERIODO ===== */");
   assert.ok(a > 0 && b > a);
   const h = require("crypto").createHash("sha256").update(html.slice(a, b)).digest("hex");
   assert.equal(h, HUELLA_PERIODO);
 });
-const HUELLA_PERIODO = "df28f63f009bc738e90fc84ec807e0849c37df870dd20ea3e2aa2f59c37f3b8d";
+const HUELLA_PERIODO = "6335c8d3da0de244f9fa1e3d0801cc528ef2d81b16e1f9ea9e6cee0291e6d958";
 
 /* ---------- Las consultas de las listas perezosas son las mismas de antes ---------- */
 function abridoresReales(me, extra = {}) {
