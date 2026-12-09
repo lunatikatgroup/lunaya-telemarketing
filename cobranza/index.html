@@ -184,7 +184,10 @@ function semanaDe(fecha){ if (!fecha) return ""; const t = today(); if (fecha===
 
 function boot(){
   const cfg = window.LUNAYA_CONFIG || {}; if (!window.firebase || !cfg.firebase){ $("#main").innerHTML = `<div class="card"><h2>Falta configurar</h2></div>`; return; }
-  firebase.initializeApp(cfg.firebase); S.auth = firebase.auth(); S.db = firebase.firestore(); S.owners = (cfg.owners||[]).map(x => String(x).toLowerCase());
+  firebase.initializeApp(cfg.firebase); S.auth = firebase.auth(); S.db = firebase.firestore();
+  /* Copia en el dispositivo (la misma que usa Lunaya): al volver a entrar solo se leen los documentos que cambiaron, no toda la lista otra vez */
+  try { S.db.enablePersistence({synchronizeTabs:true}).catch(e => console.log("persist", e && e.code)); } catch(e){}
+  S.owners = (cfg.owners||[]).map(x => String(x).toLowerCase());
   S.auth.onAuthStateChanged(u => {
     S.unsub.forEach(f => { try { f(); } catch(e){} }); S.unsub = [];
     S.user = u; S.uid = u?.uid||""; S.email = (u?.email||"").toLowerCase();

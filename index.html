@@ -214,26 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612082105"></script>
-<script src="anuncios.js?v=202612082105"></script>
-<script src="tabla.js?v=202612082105"></script>
-<script src="historia.js?v=202612082105"></script>
-<script src="credito.js?v=202612082105"></script>
-<script src="portal-listas.js?v=202612082105"></script>
-<script src="referidos.js?v=202612082105"></script>
-<script src="origen.js?v=202612082105"></script>
-<script src="perfil.js?v=202612082105"></script>
-<script src="propio.js?v=202612082105"></script>
-<script src="juego.js?v=202612082105"></script>
-<script src="depositos.js?v=202612082105"></script>
-<script src="canceladas.js?v=202612082105"></script>
-<script src="transfer.js?v=202612082105"></script>
-<script src="inventario.js?v=202612082105"></script>
-<script src="ideas.js?v=202612082105"></script>
+<script src="demo.js?v=202612082110"></script>
+<script src="anuncios.js?v=202612082110"></script>
+<script src="tabla.js?v=202612082110"></script>
+<script src="historia.js?v=202612082110"></script>
+<script src="credito.js?v=202612082110"></script>
+<script src="portal-listas.js?v=202612082110"></script>
+<script src="referidos.js?v=202612082110"></script>
+<script src="origen.js?v=202612082110"></script>
+<script src="lecturas.js?v=202612082110"></script>
+<script src="perfil.js?v=202612082110"></script>
+<script src="propio.js?v=202612082110"></script>
+<script src="juego.js?v=202612082110"></script>
+<script src="depositos.js?v=202612082110"></script>
+<script src="canceladas.js?v=202612082110"></script>
+<script src="transfer.js?v=202612082110"></script>
+<script src="inventario.js?v=202612082110"></script>
+<script src="ideas.js?v=202612082110"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612082105";
+const APP_VER = "202612082110";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -481,7 +482,35 @@ function undoCall(at){
 
 /* ===== Arranque (Firebase) ===== */
 const onErr = e => { console.log(e); if (e && e.code === "permission-denied") return; S.timedOut = true; render(); };
-function teardown(){ S.unsub.forEach(u => { try { u(); } catch {} }); S.unsub = []; S.tdSubs = {}; S.ldSubs = {}; S.subscribed = false; S.cancelSub = false; S.pdSub = null; S.pdAll = null; S.invSub = false;
+/* ===== Lecturas perezosas (lecturas.js): lo que solo sirve en una pantalla se escucha solo mientras esa pantalla está abierta ===== */
+const LZ = Lecturas.crear();
+const LZ_ABRIR = {
+  presencia: () => S.db.collection("presencia").onSnapshot(s => { S.presencia = {}; s.docs.forEach(d => S.presencia[d.id] = d.data()); render(); }, e => console.log("presencia", e)),
+  inventario: () => { const us = [
+    S.db.collection("inventario").onSnapshot(s => { S.inventario = {}; s.docs.forEach(d => S.inventario[d.id] = d.data()); render(); }, e => console.log("inventario", e.code||e)),
+    S.db.collection("inventarioMov").onSnapshot(s => { S.invMov = {}; s.docs.forEach(d => S.invMov[d.id] = d.data()); render(); }, e => console.log("inventarioMov", e.code||e)),
+    S.db.collection("inventarioPed").onSnapshot(s => { S.invPed = {}; s.docs.forEach(d => S.invPed[d.id] = d.data()); render(); }, e => console.log("inventarioPed", e.code||e)),
+    S.db.collection("inventarioPrestamo").onSnapshot(s => { S.invPre = {}; s.docs.forEach(d => S.invPre[d.id] = d.data()); render(); }, e => console.log("inventarioPrestamo", e.code||e))];
+    return () => us.forEach(u => { try { u(); } catch {} }); }
+};
+/* Cada clave de escucha perezosa → cómo se abre (devuelve cómo cerrarla) */
+function lzAbrir(k){
+  if (LZ_ABRIR[k]) return LZ_ABRIR[k];
+  const i = k.indexOf(":"), fam = k.slice(0, i), arg = k.slice(i+1);
+  if (fam === "listas") return () => abrirListasLeads(arg);
+  if (fam === "canceladas") return () => abrirCanceladas(arg);
+  if (fam === "invites") return () => abrirInvitaciones(arg);
+  return null;
+}
+function lzCtx(){ return { view:S.view, role:S.me?.role, isOwner:S.isOwner, bot:esBot(), veInventario: typeof veInventario==="function" && veInventario(),
+  listas: modoListasLeads(), canceladas: llaveCanceladas(), invites: modoInvitaciones() }; }
+function lzCerrada(k){ const f = k.split(":")[0]; if (f==="presencia") S.presencia = {}; else if (f==="invites") S.invites = {}; }
+function sincLecturas(){
+  if (!S.subscribed || !S.db || !S.uid) return;
+  const c = lzCtx();
+  LZ.sync(Lecturas.quiere(c), lzAbrir, lzCerrada, Lecturas.disponibles(c));
+}
+function teardown(){ S.unsub.forEach(u => { try { u(); } catch {} }); S.unsub = []; LZ.cerrarTodo(lzCerrada); S.tdSubs = {}; S.ldSubs = {}; S.subscribed = false; S.cancelSub = false; S.pdSub = null; S.pdAll = null; S.invSub = false;
   S.members = {}; S.appts = {}; S.logs = {}; S.config = {}; S.cconfig = null; S.cconfigTried = false; S.invites = {}; S.drives = {}; S.me = null; S.loaded = {me:false, members:false, appts:false, logs:false}; S.portalSub = false; S.portalPropio = false; S.credSub = false; inviteDone = false; ownerDone = false; }
 function leerCconfig(){
   if (!S.db || !S.uid || S.cconfigTried) return;
@@ -527,7 +556,7 @@ function startData(){
     if (S.isOwner && !(s.metadata && s.metadata.fromCache) && (!S.me || S.me.role !== "admin")) ensureOwner();
     const active = S.isOwner || (S.me && ["admin","tele","socio","bot"].includes(S.me.role) && !S.me.bloqueado);
     if (sinTele()) { S.loaded.members = true; S.loaded.appts = true; S.loaded.logs = true; }
-    else if (active && !S.subscribed) subscribeAll(); else if (active) subInvites();
+    else if (active && !S.subscribed) subscribeAll();
     if (!active && S.pendingCode && !inviteDone) acceptInvite(S.pendingCode).then(ok => { if (!ok && !inviteDone && S.pendingCode){ toast("Ese enlace de invitación ya se usó o no existe. Pide uno nuevo."); clearCode(); render(); } });
     render();
   }, onErr));
@@ -575,51 +604,60 @@ function subPagosDist(){ const all = !!(S.isOwner || S.me?.role==="admin" || esB
   if (S.pdSub && S.pdAll === all) return; if (S.pdSub) { try { S.pdSub(); } catch {} } S.pdAll = all;
   const q = all ? S.db.collection("pagosdist") : S.db.collection("pagosdist").where("payer", "==", S.uid);
   S.pdSub = q.onSnapshot(s => { S.pagosDist = {}; s.docs.forEach(d => S.pagosDist[d.id] = d.data()); render(); }, e => console.log("pagosdist", e)); S.unsub.push(() => { try { S.pdSub && S.pdSub(); } catch {} }); }
-function asegurarCanceladas(){
-  if (S.cancelSub || !S.db) return;
+/* Qué lista de ventas canceladas corresponde a esta persona: "todas" (Katerine, bot, directores, telemarketers del programa), "dist|uid" (la de un director con listas propias) o "" (ninguna) */
+function llaveCanceladas(){
+  if (!S.db) return "";
   const dist = typeof distCancelDe==="function" ? distCancelDe() : "";
   const ver = !dist && (S.isOwner || esBot() || S.me?.role==="admin" || (S.me?.role==="tele" && !S.me?.upline));
-  if (!dist && !ver) return;
-  S.cancelSub = true;
+  return dist ? "dist|"+dist : ver ? "todas" : "";
+}
+function abrirCanceladas(llave){
+  const dist = llave.startsWith("dist|") ? llave.slice(5) : "";
   const col = dist ? S.db.collection("members/"+dist+"/ventascanceladas") : S.db.collection("ventascanceladas");
   /* La regla deja leer solo si mal_credito no es true. Una lista sin ese filtro
      la rechaza Firestore entera, y la pantalla se queda en cero. */
-  S.unsub.push(col.where("mal_credito", "!=", true).onSnapshot(s => {
+  return col.where("mal_credito", "!=", true).onSnapshot(s => {
     S.canceladas = {}; s.docs.forEach(d => S.canceladas[d.id] = d.data()); S.cancelErr = ""; render();
-  }, e => { S.cancelErr = e.code || "error"; console.log("canceladas", e.code||e); render(); }));
+  }, e => { S.cancelErr = e.code || "error"; console.log("canceladas", e.code||e); render(); });
 }
 /* Listas de Leads (cartucho, cumpleaños, crédito). Katerine, su cuenta de bots y las telemarketers del programa
    leen la colección compartida portallists, la misma que llena la cuenta de bots.
    Todos los demás (distribuidores, emprendedores y otros directores) no: las suyas viven en
    members/{su uid}/portallists y empiezan vacías. */
-function asegurarListasLeads(){
-  if (!S.db || !S.uid) return;
-  const propio = typeof leadsPropios === "function" && leadsPropios();
-  if (propio) {
-    if (S.portalPropio) return;
-    S.portalPropio = true;
-    S.unsub.push(S.db.collection("members/"+S.uid+"/hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito propio", e.code||e)));
-    S.unsub.push(S.db.collection("members/"+S.uid+"/portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal propio", e.code||e)));
-    /* Mis documentos, enlaces y contactos (opcional): solo los ve el dueño del perfil */
-    S.unsub.push(S.db.collection("members/"+S.uid+"/perfil").onSnapshot(s => { S.miPerfil = {}; s.docs.forEach(d => S.miPerfil[d.id] = d.data()); render(); }, e => console.log("mi perfil", e.code||e)));
-    return;
-  }
+function modoListasLeads(){
+  if (!S.db || !S.uid) return "";
+  if (typeof leadsPropios === "function" && leadsPropios()) return "propio";
   const telePrograma = S.me?.role === "tele" && !S.me?.upline;
-  const ve = !!(S.isOwner || (typeof esBot === "function" && esBot()) || telePrograma);
-  if (!S.portalSub && ve) {
-    S.portalSub = true;
-    S.unsub.push(S.db.collection("portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal", e.code||e)));
+  return (S.isOwner || (typeof esBot === "function" && esBot()) || telePrograma) ? "compartido" : "";
+}
+function abrirListasLeads(modo){
+  const us = [];
+  if (modo === "propio") {
+    us.push(S.db.collection("members/"+S.uid+"/hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito propio", e.code||e)));
+    us.push(S.db.collection("members/"+S.uid+"/portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal propio", e.code||e)));
+    /* Mis documentos, enlaces y contactos (opcional): solo los ve el dueño del perfil */
+    us.push(S.db.collection("members/"+S.uid+"/perfil").onSnapshot(s => { S.miPerfil = {}; s.docs.forEach(d => S.miPerfil[d.id] = d.data()); render(); }, e => console.log("mi perfil", e.code||e)));
+  } else {
+    us.push(S.db.collection("portallists").onSnapshot(s => { S.portal = {}; s.docs.forEach(d => S.portal[d.id] = Object.assign({id:d.id}, d.data())); render(); }, e => console.log("portal", e.code||e)));
+    us.push(S.db.collection("hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito", e.code||e)));
   }
-  if (!S.credSub && ve) {
-    S.credSub = true;
-    S.unsub.push(S.db.collection("hcredito").onSnapshot(s => { S.hcredito = {}; s.docs.forEach(d => S.hcredito[d.id] = d.data()); render(); }, e => console.log("hcredito", e.code||e)));
-  }
+  return () => us.forEach(u => { try { u(); } catch {} });
+}
+/* Invitaciones: Dirección y la líder ("todas", aunque la marquen líder después de entrar) o el socio distribuidor ("propias") */
+function modoInvitaciones(){
+  if (S.isOwner || S.me?.role === "admin" || esBot() || (S.me?.role === "tele" && S.me?.lider)) return "todas";
+  if (S.me?.role === "socio" && S.me?.tipo === "Socio distribuidor") return "propias";
+  return "";
+}
+function abrirInvitaciones(modo){
+  const q = modo === "propias" ? S.db.collection("invites").where("invitedBy", "==", S.uid) : S.db.collection("invites");
+  return q.onSnapshot(s => { S.invites = {}; s.docs.forEach(d => S.invites[d.id] = d.data()); render(); }, e => console.log(e));
 }
 function subscribeAll(){
   if (S.subscribed) return; S.subscribed = true;
   const from = addMonths(today().slice(0,8)+"01", -1);
   const loadTimer = setTimeout(() => { if (!S.loaded.appts){ S.timedOut = true; render(); } }, 12000);
-  S.unsub.push(S.db.collection("members").onSnapshot(s => { S.members = {}; s.docs.forEach(d => S.members[d.id] = d.data()); if (S.members[S.uid]) S.me = S.members[S.uid]; S.loaded.members = true; if (S.subscribed) { subPagosDist(); subTeleDists(); subLider(); asegurarCanceladas(); asegurarListasLeads(); } render(); }, onErr));
+  S.unsub.push(S.db.collection("members").onSnapshot(s => { S.members = {}; s.docs.forEach(d => S.members[d.id] = d.data()); if (S.members[S.uid]) S.me = S.members[S.uid]; S.loaded.members = true; if (S.subscribed) { subPagosDist(); subTeleDists(); subLider(); } render(); }, onErr));
   S.apub = {}; S.privs = {};
   S.unsub.push(S.db.collection("appts").onSnapshot(s => { S.apub = {}; s.docs.forEach(d => S.apub[d.id] = d.data()); S.loaded.appts = true; clearTimeout(loadTimer); S.timedOut = false; mergeAppts(); render(); setTimeout(migrarGrupos, 1500); setTimeout(heredarAgendas, 5000); }, onErr));
   const privQ = [["teleId", S.uid], ["socioId", S.uid], ["dador", S.uid], ["dueno", S.uid]]; if (S.me?.role === "tele" && !S.me?.upline) privQ.push(["tv", true]); if (S.isOwner || S.me?.role === "admin") privQ.push(["up", S.uid]);
@@ -636,24 +674,17 @@ function subscribeAll(){
   if (S.email) S.unsub.push(S.db.collection("cagenda").where("asignada", "==", S.email).onSnapshot(s => { S.cag = {}; s.docs.forEach(d => S.cag[d.id] = d.data()); render(); }, e => { S.cag = {}; console.log("cagenda", e.code||e); }));
   if (typeof cargarIdeas==="function") { S.ideasSub = false; cargarIdeas(); }
   S.unsub.push(S.db.collection("recordatorios").where("owner", "==", S.uid).onSnapshot(s => { S.recs = {}; s.docs.forEach(d => S.recs[d.id] = d.data()); render(); }, e => console.log("recordatorios", e)));
-  if (S.me?.role === "tele" || S.me?.role === "admin" || S.isOwner || esBot()){ S.unsub.push(S.db.collection("presencia").onSnapshot(s => { S.presencia = {}; s.docs.forEach(d => S.presencia[d.id] = d.data()); render(); }, e => console.log("presencia", e))); if (S.me?.role==="tele") setTimeout(marcarPresencia, 1500); }
+  /* "En vivo" (presencia) se escucha solo en Registrar y Citas: ver sincLecturas(). Aquí solo se avisa en qué base trabaja la telemarketer. */
+  if (S.me?.role === "tele") setTimeout(marcarPresencia, 1500);
   if (S.isOwner || esBot() || S.me?.role === "admin") S.unsub.push(S.db.collection("depositospendientes").onSnapshot(s => { S.depositos = {}; s.docs.forEach(d => S.depositos[d.id] = d.data()); render(); }, e => console.log("depositos", e.code||e)));
-  if (typeof veInventario === "function" && veInventario()) {
-    S.unsub.push(S.db.collection("inventario").onSnapshot(s => { S.inventario = {}; s.docs.forEach(d => S.inventario[d.id] = d.data()); render(); }, e => console.log("inventario", e.code||e)));
-    S.unsub.push(S.db.collection("inventarioMov").onSnapshot(s => { S.invMov = {}; s.docs.forEach(d => S.invMov[d.id] = d.data()); render(); }, e => console.log("inventarioMov", e.code||e)));
-    S.unsub.push(S.db.collection("inventarioPed").onSnapshot(s => { S.invPed = {}; s.docs.forEach(d => S.invPed[d.id] = d.data()); render(); }, e => console.log("inventarioPed", e.code||e)));
-    S.unsub.push(S.db.collection("inventarioPrestamo").onSnapshot(s => { S.invPre = {}; s.docs.forEach(d => S.invPre[d.id] = d.data()); render(); }, e => console.log("inventarioPrestamo", e.code||e)));
-  }
-  asegurarCanceladas();
+  /* Inventario (4 colecciones) se escucha solo en la pestaña Inventario: ver sincLecturas(). */
+  /* Ventas canceladas, listas de Leads e invitaciones: se escuchan al entrar a su pantalla (sincLecturas). */
   if (typeof esEmp==="function" && esEmp(S.me)) S.unsub.push(S.db.collection("ctransfer").where("emprendedorId","==",S.uid).onSnapshot(s => { S.ctrans = {}; s.docs.forEach(d => S.ctrans[d.id] = d.data()); render(); }, e => console.log("ctransfer", e.code||e)));
-  asegurarListasLeads();
   if (S.me?.role === "tele") S.unsub.push(S.db.collection("drives").onSnapshot(s => { S.drives = {}; s.docs.forEach(d => S.drives[d.id] = d.data()); render(); }, e => console.log(e)));
   else S.unsub.push(S.db.doc("drives/"+S.uid).onSnapshot(s => { if (s.exists) S.drives[S.uid] = s.data(); else delete S.drives[S.uid]; render(); }, e => console.log(e)));
   if (S.me?.role === "socio" && S.me?.tipo === "Socio distribuidor"){
-    S.unsub.push(S.db.collection("invites").where("invitedBy", "==", S.uid).onSnapshot(s => { S.invites = {}; s.docs.forEach(d => S.invites[d.id] = d.data()); render(); }, e => console.log(e)));
     S.unsub.push(S.db.collection("apptp").where("up", "==", S.uid).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.privs.up = m; mergeAppts(); render(); }, e => console.log(e)));
   }
-  subInvites();
   if (window.subJuegos) subJuegos();
 }
 const esTeleProg = uid => { const m = S.members[uid]; return !!m && (m.role==="tele" || m.prevRole==="tele") && !m.upline; };
@@ -678,11 +709,6 @@ function subTeleDists(){
 function teleAccCard(did){ const d = S.members[did]; if (!d) return ""; const no = d.teleNo || []; const tl = telesLunaya();
   return `<div class="card"><h2>${did===S.uid?"Telemarketers del programa Lunaya":"Telemarketers en el grupo de "+esc(d.name)}</h2><p class="note" style="margin-top:-6px">Entran solas a tu mundo: ven tus citas y las de tu grupo, los clientes, el historial y los prospectos de la ruleta, para agendarte y darte seguimiento. Quita la palomita a la que no quieras.</p>
     ${tl.length?`<div class="list">${tl.map(t=>`<label class="item" style="cursor:pointer"><span class="nm-av">${av(t.id,30)}<b>${esc(t.name)}</b>${t.lider?' <span class="note">líder</span>':""}</span><input type="checkbox" data-tacc="${did}|${t.id}" ${no.includes(t.id)?"":"checked"} style="width:22px;height:22px"></label>`).join("")}</div>`:`<div class="empty">No hay telemarketers del programa todavía.</div>`}</div>`; }
-/* Invitaciones: Dirección y la líder (aunque la marquen líder después de entrar) */
-function subInvites(){
-  if (S.invSub || !(S.isOwner || S.me?.role === "admin" || esBot() || (S.me?.role === "tele" && S.me?.lider))) return; S.invSub = true;
-    S.unsub.push(S.db.collection("invites").onSnapshot(s => { S.invites = {}; s.docs.forEach(d => S.invites[d.id] = d.data()); render(); }, e => console.log(e)));
-}
 const clearCode = () => { S.pendingCode = ""; try { localStorage.removeItem("ly-code"); } catch {} };
 const MEMBER_ROLE = r => r==="tele" ? "tele" : r==="admin" ? "admin" : "socio";
 /* Invitación por enlace o código: entra directo con el rol de la invitación */
@@ -889,7 +915,7 @@ function setWorld(id){ S.world = id || ""; try { localStorage.setItem("ly-world"
 let presT = null;
 function marcarPresencia(){ if (role()!=="tele" || !S.db || !S.uid) return; clearInterval(presT);
   const put = () => { if (document.hidden) return; ponerPresencia(S.world||""); };
-  put(); if (S.world) presT = setInterval(put, 10*60e3); }
+  put(); if (S.world) presT = setInterval(put, Lecturas.LATIDO_MS); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && role()==="tele") marcarPresencia(); });
 /* Tarjeta "En vivo": todas las telemarketers que están llamando ahora y en qué base */
 const PRES_MS = 60*60e3;
@@ -1716,6 +1742,7 @@ function render(){
   if (S.view==="depositos") { S.view = "pagos"; S.f.pagSec = "depositos"; }
   if (!tabs.some(t => t[0]===S.view)) { S.view = tabs.some(t => t[0]==="hoy") ? "hoy" : (tabs[0] ? tabs[0][0] : "hoy"); S.f.leadArea = ""; S.f.credito = false; }
   sincronizarHistoria();
+  sincLecturas();
   $("#nav").hidden = false;
   $("#nav").classList.toggle("many", tabs.length > 5); $("#nav").classList.toggle("mas", tabs.length > 7);
   pintarAtras();

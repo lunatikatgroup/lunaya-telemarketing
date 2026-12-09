@@ -127,6 +127,8 @@ const entrevistadores = () => [...new Set([...(isOwner() ? [S.email] : []), ...S
 
 /* ===== Arranque ===== */
 function boot(){ const cfg = window.LUNAYA_CONFIG || {}; firebase.initializeApp(cfg.firebase); S.auth = firebase.auth(); S.db = firebase.firestore();
+  /* Copia en el dispositivo (la misma que usa Lunaya): al volver a entrar solo se leen los documentos que cambiaron, no toda la lista otra vez */
+  try { S.db.enablePersistence({synchronizeTabs:true}).catch(e => console.log("persist", e && e.code)); } catch(e){}
   S.owners = (cfg.owners||[]).map(x => x.toLowerCase());
   S.auth.onAuthStateChanged(u => { S.unsub.forEach(f => { try { f(); } catch {} }); S.unsub = []; S.user = u; S.email = (u?.email||"").toLowerCase(); S.loaded = false; S.cfg = {}; S.cands = {};
     pfHeader(); if (!u) return render(); pfCargar();
