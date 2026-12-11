@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612101608"></script>
-<script src="anuncios.js?v=202612101608"></script>
-<script src="tabla.js?v=202612101608"></script>
-<script src="historia.js?v=202612101608"></script>
-<script src="credito.js?v=202612101608"></script>
-<script src="portal-listas.js?v=202612101608"></script>
-<script src="referidos.js?v=202612101608"></script>
-<script src="origen.js?v=202612101608"></script>
-<script src="lecturas.js?v=202612101608"></script>
-<script src="perfil.js?v=202612101608"></script>
-<script src="propio.js?v=202612101608"></script>
-<script src="juego.js?v=202612101608"></script>
-<script src="depositos.js?v=202612101608"></script>
-<script src="canceladas.js?v=202612101608"></script>
-<script src="transfer.js?v=202612101608"></script>
-<script src="inventario.js?v=202612101608"></script>
-<script src="ideas.js?v=202612101608"></script>
+<script src="demo.js?v=202612111358"></script>
+<script src="anuncios.js?v=202612111358"></script>
+<script src="tabla.js?v=202612111358"></script>
+<script src="historia.js?v=202612111358"></script>
+<script src="credito.js?v=202612111358"></script>
+<script src="portal-listas.js?v=202612111358"></script>
+<script src="referidos.js?v=202612111358"></script>
+<script src="origen.js?v=202612111358"></script>
+<script src="lecturas.js?v=202612111358"></script>
+<script src="perfil.js?v=202612111358"></script>
+<script src="propio.js?v=202612111358"></script>
+<script src="juego.js?v=202612111358"></script>
+<script src="depositos.js?v=202612111358"></script>
+<script src="canceladas.js?v=202612111358"></script>
+<script src="transfer.js?v=202612111358"></script>
+<script src="inventario.js?v=202612111358"></script>
+<script src="ideas.js?v=202612111358"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612101608";
+const APP_VER = "202612111358";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1213,8 +1213,15 @@ function pagadorDe(sid){ const m = S.members[sid]; if (!m) return ""; if (m.role
 function costoTMd(a){ const c = com(); const t = S.members[a.teleId] || {}; const pct = (t.pct ?? "") === "" ? +c.pct : +t.pct; const lider = byRole("tele").some(x => x.lider && !x.upline && x.id!==a.teleId) && !t.lider ? +c.liderPct : 0;
   return {pct, lider, total:pct+lider, txt: lider ? `${pct}% ${t.name||"telemarketer"} + ${lider}% líder` : `${pct}% ${t.name||"telemarketer"}${t.lider?" (líder)":""}`}; }
 function costoTM(a){ return costoTMd(a).total; }
+/* Nivel 9 o DFP (financiada por el distribuidor): la venta cuenta como aprobada y como volumen, pero NO paga comisiones
+   (ni a la telemarketer, ni la cita pasada, ni el % de telemarketing que paga el distribuidor). a.sinCom = "nivel9" | "dfp" */
+const SINCOM_TXT = {nivel9:"Nivel 9", dfp:"DFP"};
+const sinCom = a => !!a && !!SINCOM_TXT[a.sinCom];
+const comBase = a => sinCom(a) ? 0 : (+a.amount||0);
+const sinComSel = a => `<div class="eyebrow" style="margin-top:6px">¿Paga comisiones?</div><div class="opts">${[["","Sí, normal"],["nivel9","🚫 Nivel 9"],["dfp","🚫 DFP"]].map(([k,l]) => `<button class="opt ${(a.sinCom||"")===k?"on":""}" data-sincom="${k}">${l}</button>`).join("")}</div><p class="note" style="margin:0 0 6px">Nivel 9 y DFP cuentan como venta aprobada y volumen, pero no pagan comisión a la telemarketer ni a quien dio la cita.</p>`;
+const sinComTag = a => sinCom(a) ? ` <span class="tag tg-mute" title="No paga comisiones">🚫 ${SINCOM_TXT[a.sinCom]} · sin comisión</span>` : "";
 function aportes(r){ const c = com(); const out = {};
-  Object.values(S.appts).forEach(a => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(a.when||0, r) || origenDe(a)!=="tm") return;
+  Object.values(S.appts).forEach(a => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(a.when||0, r) || origenDe(a)!=="tm" || sinCom(a)) return;
     const t = S.members[a.teleId]; if (t && t.upline) return; /* telemarketers propias de un distribuidor: no es el programa */
     const p = pagaVenta(a); if (!p) return; const pm = S.members[p] || {};
     if (planPase(p)){ const da = quienDio(a); if (da && da !== p && da !== a.socioId && da === ownerUid()) return; } /* plan especial: la cita que le dieron se cobra solo con su % de cita pasada */ const otroDir = pm.role==="admin" && p!==ownerUid(); const d = pm.role==="admin" ? costoTMd(a) : null; const pct = d ? d.total : aporteDe(p); /* Dirección: % real de la telemarketer + 1% de la líder (Carly en sus propias citas: solo su %) */
@@ -1271,11 +1278,11 @@ function teleNominaCard(){ const p = ["quin","quinant","mes","mesant"].includes(
   const v = aprobTele(S.uid, rg).sort((a,b) => aprobAt(a) - aprobAt(b));
   const pend = Object.values(S.appts).filter(a => a.teleId===S.uid && a.sale && (a.saleStatus||"pendiente")==="pendiente" && (a.when||0) < rg[1]).length;
   const g = {}; v.forEach(a => { const k = pagaVenta(a) || a.socioId; (g[k] ||= []).push(a); });
-  const tot = v.reduce((t,a)=>t+(+a.amount||0),0);
+  const tot = v.reduce((t,a)=>t+(+a.amount||0),0), totC = v.reduce((t,a)=>t+comBase(a),0);
   let h = `<div class="card"><h2>Detalle para mi pago ${periodChips(["quin","quinant","mes","mesant"])}</h2><p class="note" style="margin-top:-6px">Se paga cada quincena lo que se <b>aprobó antes del corte</b> (del 1 al 14 se paga el 15; del 15 al día antes de fin de mes se paga el 30): nombre del cliente, monto de la venta y tu comisión (${pct}%).${pend?` Tienes ${pend} venta(s) en verificación: pasan a la quincena en que las aprueben.`:""}</p>
-    ${v.length ? `<div class="tiles"><div class="tile"><b>${v.length}</b><span>Ventas aprobadas</span></div><div class="tile"><b>${money(tot)}</b><span>Volumen</span></div><div class="tile acc"><b>${money(tot*pct/100)}</b><span>Tu comisión</span></div></div>
-    ${Object.entries(g).map(([k,l]) => { const vol = l.reduce((t,a)=>t+(+a.amount||0),0); return `<details style="margin-top:8px"><summary style="cursor:pointer"><b>${esc(memberName(k))}</b> · ${l.length} venta(s) · ${money(vol)} · tu comisión <b>${money(vol*pct/100)}</b></summary>
-      <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th class="n">Venta</th><th class="n">Tu comisión</th></tr></thead><tbody>${l.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nom(a))}</b></td><td>${esc(memberName(a.socioId))}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${money((+a.amount||0)*pct/100)}</td></tr>`).join("")}</tbody></table></div></details>`; }).join("")}` : `<div class="empty">No tienes ventas aprobadas en este periodo.</div>`}</div>`;
+    ${v.length ? `<div class="tiles"><div class="tile"><b>${v.length}</b><span>Ventas aprobadas</span></div><div class="tile"><b>${money(tot)}</b><span>Volumen</span></div><div class="tile acc"><b>${money(totC*pct/100)}</b><span>Tu comisión</span>${totC<tot?`<small>las de Nivel 9 o DFP no pagan comisión</small>`:""}</div></div>
+    ${Object.entries(g).map(([k,l]) => { const vol = l.reduce((t,a)=>t+(+a.amount||0),0), volC = l.reduce((t,a)=>t+comBase(a),0); return `<details style="margin-top:8px"><summary style="cursor:pointer"><b>${esc(memberName(k))}</b> · ${l.length} venta(s) · ${money(vol)} · tu comisión <b>${money(volC*pct/100)}</b></summary>
+      <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th class="n">Venta</th><th class="n">Tu comisión</th></tr></thead><tbody>${l.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nom(a))}</b>${sinComTag(a)}</td><td>${esc(memberName(a.socioId))}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${money(comBase(a)*pct/100)}</td></tr>`).join("")}</tbody></table></div></details>`; }).join("")}` : `<div class="empty">No tienes ventas aprobadas en este periodo.</div>`}</div>`;
   /* La líder ve además lo que cada distribuidor tiene que pagar, con el detalle de cada venta */
   if (S.me?.lider && !S.me?.upline) h += liderNominaCard(rg, p) + aporteDetalle(p);
   return h; }
@@ -1283,10 +1290,10 @@ function teleNominaCard(){ const p = ["quin","quinant","mes","mesant"].includes(
 function liderNominaCard(rg, p){ const lp = +(planTeleDe("").liderPct||0); const ids = new Set(commissions(rg, "").map(x => x.t.id).filter(id => id !== S.uid));
   const base = Object.values(S.appts).filter(a => ids.has(a.teleId) && a.tipoVisita!=="servicio" && a.sale && a.status==="hecha" && inR(a.when||0, rg) && a.when <= Date.now());
   const v = base.filter(a => a.saleStatus==="aprobada").sort((a,b) => a.when - b.when); const pend = base.filter(a => (a.saleStatus||"pendiente")==="pendiente");
-  const vol = v.reduce((t,a)=>t+(+a.amount||0),0);
+  const vol = v.reduce((t,a)=>t+(+a.amount||0),0), volC = v.reduce((t,a)=>t+comBase(a),0);
   return `<div class="card"><h2>👑 Tu ${lp}% como líder <span class="note">${PLABEL[p]||rangoTxt(p)}</span></h2><p class="note" style="margin-top:-6px">Ganas el ${lp}% de cada venta aprobada de las citas de tu equipo (no cuenta sobre tus propias ventas: esas ya están arriba con tu %). Cuenta en el mes de la demostración.${pend.length?` Hay ${pend.length} venta(s) del equipo en verificación: suman cuando las aprueben (${pend.map(a => esc(nomCli(a))+" de "+esc(firstName2(memberName(a.teleId)))).join(", ")}).`:""}</p>
-    ${v.length ? `<div class="tiles"><div class="tile"><b>${v.length}</b><span>Ventas del equipo</span></div><div class="tile"><b>${money(vol)}</b><span>Volumen</span></div><div class="tile acc"><b>${money(vol*lp/100)}</b><span>Tu ${lp}% de líder</span></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Telemarketer</th><th>Vendió</th><th class="n">Venta</th><th class="n">Tu ${lp}%</th></tr></thead><tbody>${v.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(a))}</b>${leadTag(a)}</td><td>${esc(memberName(a.teleId))}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${money((+a.amount||0)*lp/100)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Todavía no hay ventas aprobadas del equipo en este periodo.</div>`}</div>`; }
+    ${v.length ? `<div class="tiles"><div class="tile"><b>${v.length}</b><span>Ventas del equipo</span></div><div class="tile"><b>${money(vol)}</b><span>Volumen</span></div><div class="tile acc"><b>${money(volC*lp/100)}</b><span>Tu ${lp}% de líder</span></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Telemarketer</th><th>Vendió</th><th class="n">Venta</th><th class="n">Tu ${lp}%</th></tr></thead><tbody>${v.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(a))}</b>${leadTag(a)}</td><td>${esc(memberName(a.teleId))}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${money(comBase(a)*lp/100)}${sinComTag(a)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Todavía no hay ventas aprobadas del equipo en este periodo.</div>`}</div>`; }
 /* ===== Comisión por pasar una cita (5%): quien dio la cita cobra; paga la compañía por donde pasó la venta ===== */
 const PASE_PCT = () => +(S.config.pasePct ?? 5);
 /* Dueño original de la cita: el primer socio que la tuvo. Si pasa de mano en mano (Katerine → Rebeca → Andrés → Catalina),
@@ -1302,7 +1309,7 @@ function quienDio(a){ if (a.transferredFrom && a.transferredFrom !== a.socioId) 
 const esDirX = u => !!u && (u===ownerUid() || S.members[u]?.role==="admin");
 const sinPaseDir = (a, da, paga) => esLeadMeta(a) && esDirX(da) && esDirX(paga);
 function pases(r){ const out = [];
-  Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(a.when||0, r)) return; const da = quienDio(a); if (!da || da === a.socioId) return;
+  Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(a.when||0, r) || sinCom(a)) return; const da = quienDio(a); if (!da || da === a.socioId) return;
     const sm = S.members[a.socioId] || {}; const paga = pagaVenta(a); if (!paga || paga === da || sinPaseDir(a, da, paga)) return;
     const pp = planPase(paga); const dm = S.members[da] || {}; const pct = pp ? (da===ownerUid() ? +pp.dir : +pp.dist) : PASE_PCT(); const m = (+a.amount||0) * pct / 100; out.push({id, a, dio:da, paga, pct, m}); });
   return out; }
@@ -1326,17 +1333,17 @@ const ventaAt = a => Math.min(a.when || Infinity, a.resultAt || Infinity) === In
 function deudasSemana(rg){ const out = {}; const D = p => (out[p] ||= {payer:p, a:{}}); const add = (p, to, tipo, a, id, pct, m) => { const k = to+"|"+tipo; const x = (D(p).a[k] ||= {to, tipo, m:0, rows:[]}); x.m += m; x.rows.push({a, id, pct, m}); };
   Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(aprobAt(a), rg)) return; const amt = +a.amount||0; const sm = S.members[a.socioId] || {};
     const paga = pagaVenta(a); if (!paga) return; const pm = S.members[paga] || {}; 
-    const da = quienDio(a);
-    const t = S.members[a.teleId]; const esTM = origenDe(a)==="tm" && !(t && t.upline);
+    const da = quienDio(a); const nc = sinCom(a);
+    const t = S.members[a.teleId]; const esTM = origenDe(a)==="tm" && !(t && t.upline) && !nc;
     /* Comisión especial (pctDir): Dirección pone un % total (ej. 15% con una emprendedora nueva). Reemplaza el telemarketing y la cita pasada.
        De ese total, el % de telemarketing entra a la nómina; el resto es ingreso personal (aparte) y no entra al cuadre. */
-    if (a.pctDir && paga!==ownerUid()){ const pct = +a.pctDir; let tmPct = 0;
+    if (a.pctDir && paga!==ownerUid() && !nc){ const pct = +a.pctDir; let tmPct = 0;
       if (esTM && !(planPase(paga) && da && da!==paga && da!==a.socioId && da===ownerUid())){ const ppT = planPase(paga), pasadaOtro = ppT && da && da!==paga && da!==a.socioId && da!==ownerUid(); tmPct = pm.role==="admin" ? costoTM(a) : (pasadaOtro ? +(ppT.tmOtro ?? 5) : aporteDe(paga)); }
       const rp = repartoPctDir(pct, tmPct, esTM); if (rp.tmPct) add(paga, ownerUid(), "tm", a, id, rp.tmPct, amt*rp.tmPct/100); if (rp.restPct) add(paga, ownerUid(), "esp", a, id, rp.restPct, amt*rp.restPct/100); return; }
     /* programa de telemarketing (solo distribuidores; Dirección paga directo a sus telemarketers) */
     if (esTM && paga!==ownerUid() && !(planPase(paga) && da && da!==paga && da!==a.socioId && da===ownerUid())){ const ppT = planPase(paga), pasadaOtro = ppT && da && da!==paga && da!==a.socioId && da!==ownerUid(); const pct = pm.role==="admin" ? costoTM(a) : (pasadaOtro ? +(ppT.tmOtro ?? 5) : aporteDe(paga)); add(paga, ownerUid(), "tm", a, id, pct, amt*pct/100); } /* plan especial: cita que le pasa Andrés u otro distribuidor = acuerdo de ellos (10%) + 5% de telemarketing */
     /* cita pasada */
-    if (da && da!==a.socioId && da!==paga && !sinPaseDir(a, da, paga)){ const pp = planPase(paga), dm = S.members[da] || {}; const pct = pp ? (da===ownerUid() ? +pp.dir : +pp.dist) : PASE_PCT(); const m = amt*pct/100;
+    if (!nc && da && da!==a.socioId && da!==paga && !sinPaseDir(a, da, paga)){ const pp = planPase(paga), dm = S.members[da] || {}; const pct = pp ? (da===ownerUid() ? +pp.dir : +pp.dist) : PASE_PCT(); const m = amt*pct/100;
       /* Si la cita la pasó un emprendedor, el que vendió le paga a su patrocinador (ej. Katerine) y el patrocinador le paga al emprendedor */
       const dp = esEmp(dm) ? (pagadorDe(da) || da) : da;
       if (dp !== da){ if (dp !== paga) add(paga, dp, "pase", a, id, pct, m); add(dp, da, "emp", a, id, pct, m); } else add(paga, da, "pase", a, id, pct, m); }
@@ -1466,7 +1473,7 @@ function waCobro(payer, monto, p, items){ const m = S.members[payer] || {}; cons
   const num = tel.length===10 ? "1"+tel : tel; return `<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(txt)}">📲 Recordar por WhatsApp</a>${tel ? "" : ' <span class="note">(no tiene teléfono en su perfil)</span>'}`; }
 /* Dirección (Katerine): lo que le toca apartar de SUS ventas y las de su grupo (ej. Rebeca), igual que el reporte de Andrés */
 function miAporteCard(){ const K = ownerUid(); if (S.uid!==K && !esAsist()) return ""; const p = pagPer("mp"); const sem = String(p).startsWith("w:"); const rg = range(p);
-  const tm = []; Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(aprobAt(a), rg) || origenDe(a)!=="tm") return; const t = S.members[a.teleId]; if (t && t.upline) return;
+  const tm = []; Object.entries(S.appts).forEach(([id,a]) => { if (!a.sale || a.saleStatus!=="aprobada" || !inR(aprobAt(a), rg) || origenDe(a)!=="tm" || sinCom(a)) return; const t = S.members[a.teleId]; if (t && t.upline) return;
     if (pagaVenta(a)!==K) return; const d = costoTMd(a); tm.push({a, id, pct:d.total, m:(+a.amount||0)*d.total/100}); });
   const gs = garSemana(rg); const otros = Object.keys(S.members).filter(u => u!==K).reduce((t,u)=>t+garPctDe(u),0); const miPct = Math.max(0, 100 - otros); const gar = gs.reduce((t,g)=>t+g.cobra,0)*miPct/100;
   const d = deudasSemana(rg)[K]; const otrosIt = d ? Object.values(d.a) : []; const emps = otrosIt.filter(x => x.tipo==="emp"), pas = otrosIt.filter(x => x.tipo==="pase");
@@ -1507,7 +1514,7 @@ function nominaTeleCard(p){ const own = p==null || p===""; if (own) p = pagPer("
   const tot = rows.reduce((t,x)=>t+x.total,0); const st = a => a.saleStatus || "pendiente";
   return `<div class="card"><h2>🧾 Nómina de telemarketers ${own?pagChips("ntp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2><p class="note" style="margin-top:-6px">Sueldo + comisión de cada una, con el detalle de sus órdenes. La comisión se paga solo sobre ventas <b>aprobadas</b>.</p>
     ${rows.length ? rows.map(x => { const vs = nominaVentas(x.t, rg); return `<details style="margin-top:6px"><summary style="cursor:pointer"><b>${esc(x.t.name)}</b> · ${money(x.total)} <span class="note">(sueldo ${money(x.sueldo)}${x.ajustado ? " ✏️" : ""}${x.base && !x.cumple && x.cerrado ? " · no llegó a la meta "+x.citasReq+"/"+x.req : ""} + comisión ${money(x.comision)})</span></summary>
-      <div class="tbl-wrap"><table><thead><tr><th>Fecha cita</th><th>Cliente</th><th>Vendió</th><th>Estado</th><th class="n">Venta</th><th class="n">Comisión ${x.pct}%</th></tr></thead><tbody>${vs.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td>${esc(nomCli(a))}${leadTag(a)}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}</td><td>${st(a)==="aprobada"?'<span style="color:#15803d;font-weight:700">aprobada</span>':st(a)==="cancelada"?'<span class="note">cancelada</span>':'<span style="color:#7e22ce">en verificación</span>'}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${st(a)==="aprobada"?money((+a.amount||0)*x.pct/100):"—"}</td></tr>`).join("") || `<tr><td colspan="6" class="note">Sin ventas en este periodo.</td></tr>`}</tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Fecha cita</th><th>Cliente</th><th>Vendió</th><th>Estado</th><th class="n">Venta</th><th class="n">Comisión ${x.pct}%</th></tr></thead><tbody>${vs.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td>${esc(nomCli(a))}${leadTag(a)}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}</td><td>${st(a)==="aprobada"?'<span style="color:#15803d;font-weight:700">aprobada</span>':st(a)==="cancelada"?'<span class="note">cancelada</span>':'<span style="color:#7e22ce">en verificación</span>'}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${st(a)==="aprobada"?money(comBase(a)*x.pct/100)+sinComTag(a):"—"}</td></tr>`).join("") || `<tr><td colspan="6" class="note">Sin ventas en este periodo.</td></tr>`}</tbody></table></div>
       <p class="note">Citas: ${x.citasReq}${x.base?" de "+x.req+" requeridas":""} · días trabajados ${x.dias}/${x.diasMes}${x.lead?" · 1% de líder "+money(x.lead):""}</p>${S.isOwner ? `<div class="row" style="gap:6px;align-items:center;margin:4px 0"><span class="note">Sueldo de esta quincena: <b>${money(x.sueldo)}</b>${x.ajustado ? ` (puesto a mano · el cálculo daba ${money(x.sueldoAuto)})` : ""}</span><button class="btn small ghost" style="padding:2px 10px" data-sueldoaj="${x.t.id}|${x.kq}|${Math.round(x.sueldoAuto*100)/100}">✏️ Editar sueldo</button></div>` : ""}${x.sinRep && x.sinRep.length ? `<div class="banner warn" style="margin-top:6px">📵 <b>${x.sinRep.length} día(s) sin llamadas reportadas</b> (no cuentan para el sueldo): ${x.sinRep.map(d => `<span style="white-space:nowrap">${fmt(laToMs(d,"12:00"),{weekday:"short",day:"numeric",month:"short"})}${role()==="admin" ? ` <button class="btn small ghost" style="padding:1px 8px" data-dok="${x.t.id}|${d}">✅ Sí trabajó</button>` : ""}</span>`).join(" · ")}</div>` : ""}</details>`; }).join("") : `<div class="empty">No hay nómina en este periodo.</div>`}
     <div class="row" style="justify-content:space-between;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--accent);color:#fff"><b>Total nómina</b><b style="font-family:var(--serif);font-size:22px">${money(tot)}</b></div>
     <div class="row" style="margin-top:8px"><button class="btn small" data-nomcsv="${p}">📥 Descargar nómina completa (Excel)</button></div></div>`; }
@@ -1537,7 +1544,7 @@ function garantizadoDirDatos(rg){ const c = planTeleDe(""); const kq = laDate(rg
   return {rows, total: r2n(rows.reduce((s,x)=>s+x.monto,0))}; }
 function repartoDatos(rg){ const c = cuadreDatos(rg); const K = ownerUid(); const A = byRole("admin").map(m => m.id).find(id => id!==K) || "";
   const nomIds = new Set(c.nom.map(x => x.t.id)); const com = {K:0, A:0, D:0};
-  Object.values(S.appts).forEach(a => { if (!nomIds.has(a.teleId) || !a.sale || a.saleStatus!=="aprobada" || a.tipoVisita==="servicio" || !enCorte(a, rg)) return;
+  Object.values(S.appts).forEach(a => { if (!nomIds.has(a.teleId) || !a.sale || a.saleStatus!=="aprobada" || a.tipoVisita==="servicio" || !enCorte(a, rg) || sinCom(a)) return;
     const g = grupoPago(a); const NY = NYC_DIST(); const k = g===K || (NY && g===NY) ? "K" : g===A ? "A" : "D"; com[k] += (+a.amount||0) * costoTM(a) / 100; });
   /* la comisión calculada por venta y la de la nómina pueden diferir en centavos: el ajuste va a los distribuidores */
   com.D = Math.max(0, c.coms - com.K - com.A);
@@ -1551,7 +1558,7 @@ function desgloseCuadre(tipo, rg){ if (!rg) return; const K = ownerUid(), NY = N
   const filas = [];
   if (tipo==="ing" || tipo==="all") Object.values(deudasSemana(rg)).forEach(d => { if (S.members[d.payer]?.role==="admin" || (NY && d.payer===NY)) return; Object.values(d.a).forEach(x => { if (x.to!==K || x.tipo!=="tm") return; x.rows.forEach(r => filas.push({g:"De los socios · "+memberName(d.payer), a:r.a, pct:r.pct, m:r.m})); }); });
   if (tipo!=="ing"){ const nomIds = new Set(commissions(rg, "").map(x => x.t.id));
-    Object.values(S.appts).forEach(a => { if (!nomIds.has(a.teleId) || !a.sale || a.saleStatus!=="aprobada" || a.tipoVisita==="servicio" || !enCorte(a, rg)) return;
+    Object.values(S.appts).forEach(a => { if (!nomIds.has(a.teleId) || !a.sale || a.saleStatus!=="aprobada" || a.tipoVisita==="servicio" || !enCorte(a, rg) || sinCom(a)) return;
       const g = grupoPago(a); const k = g===K || (NY && g===NY) ? "K" : g===A ? "A" : "D"; if (k==="D" || (tipo!=="all" && tipo!==k)) return;
       filas.push({g:"Comisión de "+(k==="K" ? "Katerine" : firstName(memberName(A)||"Andrés")), a, pct:costoTM(a), m:(+a.amount||0)*costoTM(a)/100}); }); }
   const grupos = {}; filas.forEach(f => (grupos[f.g] ||= []).push(f)); const tot = filas.reduce((t,f) => t+f.m, 0);
@@ -1669,7 +1676,7 @@ function commissions(r, up=""){
   const c = planTeleDe(up); const teles = [...byRole("tele"), ...byRole("baja").filter(t => t.prevRole==="tele" && (t.leftAt||0) >= r[0] && t.sinNomina===false)].filter(t => (t.upline||"")===up && !t.sinNomina);
   /* la comisión se paga sobre ventas aprobadas */
   /* se paga lo APROBADO dentro del periodo (fecha de aprobación); lo que no está aprobado pasa al siguiente */
-  const rows = teles.map(t => { const e = teleEval(t.id, r); const ap = aprobTele(t.id, r); return {t, monto:ap.reduce((n,a)=>n+(+a.amount||0),0), ventas:ap.length, pend:e.pend, cancel:e.cancel}; });
+  const rows = teles.map(t => { const e = teleEval(t.id, r); const ap = aprobTele(t.id, r); return {t, monto:ap.reduce((n,a)=>n+comBase(a),0), ventas:ap.length, pend:e.pend, cancel:e.cancel}; });
   const teamMonto = rows.reduce((s,x)=>s+x.monto,0);
   /* Plan propio por persona (ej. Francelis: sin sueldo, 3%); si no tiene, usa el plan general */
   return rows.map(x => { const pct = (x.t.pct ?? "") === "" ? c.pct : +x.t.pct; const base = (x.t.sueldo ?? "") === "" ? c.sueldo : +x.t.sueldo;
@@ -2748,7 +2755,7 @@ function openAppt(id, o0={}){
     <div id="ap-hist"></div>
     <div>${a.phone?`<div><a href="tel:${esc(String(a.phone).replace(/[^0-9+]/g,""))}" style="color:inherit"><b>📞 ${esc(a.phone)}</b></a></div>`:""}${a.city||a.address?`<div>${esc([a.address,a.city].filter(Boolean).join(", "))}</div><a class="btn small ghost" style="margin-top:6px;display:inline-block" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([a.address,a.city].filter(Boolean).join(", "))}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a>`:""}<div class="note">Socio: ${esc(memberName(a.socioId))} · agendó ${esc(memberName(a.teleId))} · fuente ${esc(a.source||"")}</div></div>
     ${a.notes?`<p style="white-space:pre-wrap;margin:0">${esc(a.notes)}</p>`:""}
-    ${soloEstado ? `<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div><p class="note" style="margin:0">Como líder puedes aprobar o cancelar esta venta.</p>` : ""}
+    ${soloEstado ? `<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>${sinComSel(a)}<p class="note" style="margin:0">Como líder puedes aprobar o cancelar esta venta.</p>` : ""}
     ${canResult && a.tipoVisita==="servicio" ? `<div class="eyebrow">🛠️ Servicio</div><div class="opts"><button class="opt ${a.status==="hecha"?"on":""}" data-sv="hecha">✅ Hecho</button><button class="opt ${a.status==="no_se_hizo"?"on":""}" data-sv="no_se_hizo">❌ No hecho</button></div>
       ${a._priv ? `<label class="f" style="margin-top:6px">Nota del servicio<textarea class="i" id="sv-note" maxlength="1000" placeholder="Ej: se cambió la válvula; vuelve en 6 meses…">${esc(notaMia(a))}</textarea></label><button class="btn small ghost" id="sv-nsave">Guardar nota</button>` : ""}` : ""}
     ${canResult && a.tipoVisita!=="servicio"?`<div class="eyebrow">Resultado de la cita</div><div class="opts">
@@ -2759,7 +2766,7 @@ function openAppt(id, o0={}){
       <button class="opt ${a.pendCall&&!a.pendCall.hecho?"on":""}" data-ar="llamar">📞 No pudo, llamar para reagendar</button>
       <button class="opt ${a.status==="cancelada"?"on":""}" data-ar="cancelada">Cancelada</button></div><div id="ar-extra"></div>
       ${a.sale && (a.saleLog||[]).length ? `<div class="note" style="margin:4px 0">🧾 Cambios de la venta: ${(a.saleLog||[]).slice(-4).map(x => `${fmt(x.at,{day:"numeric",month:"short"})} · ${esc(memberName(x.by))} · ${esc(x.t)}`).join(" · ")}</div>` : ""}
-      ${a.sale && (r!=="tele" || S.me?.lider || puedeAprobar())?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>`:""}`:""}
+      ${a.sale && (r!=="tele" || S.me?.lider || puedeAprobar())?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>${sinComSel(a)}`:""}`:""}
     ${canClient?`<button class="btn small ghost" id="ap-cli">✏️ Editar datos del cliente</button>`:""}
     ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(o0.seg && segVis(a) ? a.segWhen : a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(o0.seg && segVis(a) ? a.segWhen : a.when))}${o0.seg && segVis(a) ? "" : ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">${o0.seg && segVis(a) ? "Cambiar fecha del seguimiento" : "Cambiar fecha u hora"}</button></div>${o0.seg && segVis(a) ? `<p class="note" id="ap-segh" style="margin:0 0 8px">Esto mueve el seguimiento. La demostración se queda en su día.</p>` : ""}${!(o0.seg && segVis(a)) && r==="tele" && !S.me?.upline && S.uid!==a.teleId ? `<div class="f" style="margin-top:8px"><span>Al rehacer esta cita, ¿a quién le cuenta?</span><label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-me" value="me" checked style="margin-top:3px"> Esta cita me cuenta a mí</label><label style="display:flex;align-items:flex-start;gap:8px;margin-top:4px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-keep" value="keep" style="margin-top:3px"> Que le siga contando a ${esc(memberName(a.teleId))}</label></div>` : ""}${segVis(a) && !o0.seg ? `<div class="eyebrow" id="ap-segh">Reprogramar el seguimiento</div><div class="grid2"><input class="i" type="date" id="ap-segdate" value="${laDate(a.segWhen)}" aria-label="Fecha del seguimiento">${timeSel("ap-segtime",laTime(a.segWhen))}<button class="btn small ghost" id="ap-segmove">Cambiar fecha del seguimiento</button></div><p class="note" style="margin:0 0 8px">Esto mueve el seguimiento. La demostración se queda en su día.</p>` : ""}`:""}
     ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Ese % reemplaza el cálculo automático. Del total, el % de telemarketing (normalmente 5%) entra a la nómina y el resto es ingreso tuyo, aparte, y no entra al cuadre. Vacío = cálculo normal.</p>` : ""}
@@ -2830,6 +2837,7 @@ function openAppt(id, o0={}){
           saveR({status:"hecha", sale:true, amount:amt, saleStatus:a.saleStatus||"pendiente", resultAt: a.sale && a.resultAt ? a.resultAt : Date.now(), ...(a.sale && +a.amount !== amt ? {saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:`Monto: ${money(+a.amount||0)} → ${money(amt)}`})} : {}), resultBy: a.sale && a.resultBy ? a.resultBy : S.uid, ...(ps ? {pasoPor:ps.value} : {})}); }; return; }
       $("#ar-extra").innerHTML = `<div class="grid2" style="margin-top:8px">${k==="hecha"?acb()+rb():""}${nb()}<div style="align-self:end"><button class="btn" id="ar-ok">${LBL[k]}</button></div></div>`; bindAc(); $("#ar-note") && $("#ar-note").focus();
       $("#ar-ok").onclick = () => saveR({status:k, sale:false, amount:0, segWhen:null, resultAt:Date.now(), resultBy:S.uid, ...(k==="no_se_hizo" && a.tipoVisita!=="servicio" ? {pendCall:{dia:addDays(today(),1), hora:"", at:Date.now(), by:S.uid, intentos:a.pendCall?.intentos||0, log:a.pendCall?.log||[], auto:true}} : {})}); });
+    document.querySelectorAll("[data-sincom]").forEach(b => b.onclick = () => { const k = b.dataset.sincom; save({sinCom: k ? k : firebase.firestore.FieldValue.delete(), saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:"Comisiones: "+(k ? SINCOM_TXT[k]+" (sin comisión)" : "normal")})}); });
     document.querySelectorAll("[data-ss]").forEach(b => b.onclick = () => save({saleStatus:b.dataset.ss, saleStatusAt:Date.now(), saleStatusBy:S.uid, saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:"Estado: "+(SALE_ST[b.dataset.ss]||b.dataset.ss)})}));
     $("#fix-priv") && ($("#fix-priv").onclick = () => {
       openModal(`<h3>Datos del cliente</h3><div class="grid2"><label class="f">Nombre del cliente<input class="i" id="fx-name"></label><label class="f">Teléfono<input class="i" id="fx-phone" inputmode="tel"></label><label class="f">Ciudad<input class="i" id="fx-city"></label><label class="f">Dirección<input class="i" id="fx-addr"></label><label class="f" style="grid-column:1/-1">Notas<textarea class="i" id="fx-notes"></textarea></label></div><div class="row"><button class="btn" id="fx-save">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`, () => {
