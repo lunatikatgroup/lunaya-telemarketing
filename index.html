@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612082110"></script>
-<script src="anuncios.js?v=202612082110"></script>
-<script src="tabla.js?v=202612082110"></script>
-<script src="historia.js?v=202612082110"></script>
-<script src="credito.js?v=202612082110"></script>
-<script src="portal-listas.js?v=202612082110"></script>
-<script src="referidos.js?v=202612082110"></script>
-<script src="origen.js?v=202612082110"></script>
-<script src="lecturas.js?v=202612082110"></script>
-<script src="perfil.js?v=202612082110"></script>
-<script src="propio.js?v=202612082110"></script>
-<script src="juego.js?v=202612082110"></script>
-<script src="depositos.js?v=202612082110"></script>
-<script src="canceladas.js?v=202612082110"></script>
-<script src="transfer.js?v=202612082110"></script>
-<script src="inventario.js?v=202612082110"></script>
-<script src="ideas.js?v=202612082110"></script>
+<script src="demo.js?v=202612101608"></script>
+<script src="anuncios.js?v=202612101608"></script>
+<script src="tabla.js?v=202612101608"></script>
+<script src="historia.js?v=202612101608"></script>
+<script src="credito.js?v=202612101608"></script>
+<script src="portal-listas.js?v=202612101608"></script>
+<script src="referidos.js?v=202612101608"></script>
+<script src="origen.js?v=202612101608"></script>
+<script src="lecturas.js?v=202612101608"></script>
+<script src="perfil.js?v=202612101608"></script>
+<script src="propio.js?v=202612101608"></script>
+<script src="juego.js?v=202612101608"></script>
+<script src="depositos.js?v=202612101608"></script>
+<script src="canceladas.js?v=202612101608"></script>
+<script src="transfer.js?v=202612101608"></script>
+<script src="inventario.js?v=202612101608"></script>
+<script src="ideas.js?v=202612101608"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612082110";
+const APP_VER = "202612101608";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -2301,6 +2301,7 @@ function socioEval(id, r){
   const pc = partirCitasLista(apEnt), pd = partirCitasLista(apEnt.filter(([,a]) => a.status==="hecha")), pv = partirCitasLista(apEnt.filter(([,a]) => a.sale && (a.saleStatus||"pendiente")!=="cancelada"));
   return {referidos:box.nuevos, baseVieja:box.baseVieja, repetidos:box.baseVieja, citas:ap.length, citasNuevas:pc.nueva, citasViejas:pc.vieja, citasSin:pc.sin, proximas:ap.length-past.length, pasadas:past.length, demos:demos.length, demosNuevas:pd.nueva, demosViejas:pd.vieja, noHizo:noHizo.length, canc:canc.length, sinRes:sinRes.length, ventasNuevas:pv.nueva, ventasViejas:pv.vieja,
     ventas:ventas.length, aprob:aprob.length, ventCanc:sales.length-ventas.length, monto:sum(ventas), montoAprob:sum(aprob), conRes:past.length-sinRes.length,
+    ventasU:new Set([...ventas, ...aprob]).size,
     ...["tm","asig","propia"].reduce((o,k) => { const c = ap.filter(a=>origenDe(a)===k), v = ventas.filter(a=>origenDe(a)===k); o["c_"+k]=c.length; o["v_"+k]=v.length; o["m_"+k]=sum(v); return o; }, {}),
     refsDemo: demos.reduce((t,a)=>t+(+a.refsDemo||0),0),
     dadores: ap.filter(a=>origenDe(a)==="asig").reduce((o,a)=>{ const d = dadorDe(a); o[d]=(o[d]||0)+1; return o; }, {})};
@@ -3067,16 +3068,16 @@ function viewRanking(){ if (role()==="tele" && !S.rkIni){ S.rkIni = 1; S.f.perio
   h += board("Telemarketers · monto aprobado", teles, [["citas","citas"],["demos","demostraciones"],["ventas","ventas hechas"],["hecho","vendido (con lo que falta aprobar)"],["aprob","aprobadas"]], "monto", false, "rkt");
   h += board("Distribuidores y emprendedores", soc, [["referidos","referidos"],["citas","citas"],["demos","demostraciones"],["ventas","ventas"]], "monto");
   /* Ventas aprobadas: lo que ya se aprobó (lo que cuenta para comisiones) */
-  const socA = socios().map(s => { const e = socioEval(s.id, rg); return {id:s.id, name:s.name, ventas:e.ventas, aprob:e.aprob, monto:e.montoAprob||0}; }).filter(x => x.aprob).sort((a,b)=>b.monto-a.monto||b.aprob-a.aprob);
-  const teleA = telesLunaya().map(t => { const e = teleEval(t.id, rg); return {id:t.id, name:t.name, citas:e.citas, demos:e.demos, ventas:e.ventas, aprob:e.aprob, monto:e.montoAprob||0}; }).filter(x => x.aprob || x.citas).sort((a,b)=>b.monto-a.monto||b.aprob-a.aprob||b.citas-a.citas);
+  const socA = socios().map(s => { const e = socioEval(s.id, rg); return {id:s.id, name:s.name, ventas:e.ventasU, aprob:e.aprob, monto:e.montoAprob||0}; }).filter(x => x.aprob).sort((a,b)=>b.monto-a.monto||b.aprob-a.aprob);
+  const teleA = telesLunaya().map(t => { const e = teleEval(t.id, rg); return {id:t.id, name:t.name, citas:e.citas, demos:e.demos, ventas:e.ventasU, aprob:e.aprob, monto:e.montoAprob||0}; }).filter(x => x.aprob || x.citas).sort((a,b)=>b.monto-a.monto||b.aprob-a.aprob||b.citas-a.citas);
   h += board("✅ Ventas aprobadas · distribuidores y emprendedores", socA, [["aprob","aprobadas"],["ventas","ventas en total"]], "monto", true);
   /* Por distribución: lo que vende cada emprendedor suma a la distribución de su patrocinador (Jorge → Andrés, Rebeca → Katerine) */
   const dg = {}; socios().forEach(s => { const e = socioEval(s.id, rg); if (!e.aprob && !e.ventas) return; const d = pagadorDe(s.id) || s.id;
-    const x = dg[d] ||= {id:d, name:"", ventas:0, aprob:0, monto:0, gente:0}; x.ventas += e.ventas; x.aprob += e.aprob; x.monto += e.montoAprob||0; if (e.aprob) x.gente++; });
+    const x = dg[d] ||= {id:d, name:"", ventas:0, aprob:0, monto:0, gente:0}; x.ventas += e.ventasU; x.aprob += e.aprob; x.monto += e.montoAprob||0; if (e.aprob) x.gente++; });
   const distA = Object.values(dg).filter(x => x.aprob).map(x => { const m = S.members[x.id] || {}; const dn = m.distNombre || (x.id===ownerUid() ? "Lunatikat Group" : "");
     return {...x, name: (dn ? dn + " · " : "") + (m.name || memberName(x.id))}; }).sort((a,b)=>b.monto-a.monto||b.aprob-a.aprob);
   h += board("✅ Ventas aprobadas · por distribución", distA, [["aprob","aprobadas"],["gente","personas vendieron"],["ventas","ventas en total"]], "monto", true);
-  h += board("✅ Ventas aprobadas · telemarketers", teleA, [["citas","citas"],["demos","demostraciones"],["ventas","ventas"],["aprob","aprobadas"]], "monto", true, "rkt");
+  h += board("✅ Ventas aprobadas · telemarketers", teleA, [["citas","citas"],["demos","demostraciones"],["ventas","ventas (hechas o aprobadas)"],["aprob","aprobadas"]], "monto", true, "rkt");
   h += efectividadCard(rg, p);
   h += `<div class="card"><h2>🔍 ¿Por qué no me cuenta una venta?</h2><p class="note" style="margin-top:-6px">Escribe el nombre del cliente y Lunaya te dice de quién es la venta, si está aprobada, cuándo se aprobó y en qué quincena cuenta.</p><div class="row"><input class="i" id="rk-q" placeholder="Ej.: Amalia Figueroa" value="${esc(S.f.rkq||"")}" style="flex:1;min-width:160px"><button class="btn small" id="rk-qb">Buscar</button></div>${S.f.rkq ? rkBuscar(S.f.rkq) : ""}</div>`;
   /* Para comprobar: qué órdenes aprobadas le cuentan a cada telemarketer en este periodo (fecha de aprobación) */
