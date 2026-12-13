@@ -1,1 +1,73 @@
-{"at": 1797169098682, "fuente": "Meta", "por": {"RNHUPUPL": 452.52, "C3GQ45AX": 57.07, "BGNX4KSF": 18.92}, "otros": [{"k": "52588122230610", "n": "Tabla de bambú", "gasto": 28.98, "clics": 382, "llegaron": 250, "compras": 0, "monto": 0, "activo": false}, {"k": "52588726482410", "n": "Tabla de bambú (ventas)", "gasto": 54.21, "clics": 192, "llegaron": 175, "compras": 0, "monto": 0, "activo": false}]}
+{
+ "at": 1797169098682,
+ "fuente": "Meta",
+ "por": {
+  "RNHUPUPL": 452.52,
+  "C3GQ45AX": 57.07,
+  "BGNX4KSF": 18.92
+ },
+ "otros": [
+  {
+   "k": "52588122230610",
+   "n": "Tabla de bambú",
+   "gasto": 28.98,
+   "clics": 382,
+   "llegaron": 250,
+   "compras": 0,
+   "monto": 0,
+   "activo": false
+  },
+  {
+   "k": "52588726482410",
+   "n": "Tabla de bambú (ventas)",
+   "gasto": 54.21,
+   "clics": 192,
+   "llegaron": 175,
+   "compras": 0,
+   "monto": 0,
+   "activo": false
+  }
+ ],
+ "historial": {
+  "2026-12-06": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 294.67
+  },
+  "2026-12-07": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 308.01
+  },
+  "2026-12-08": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 331.44
+  },
+  "2026-12-09": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 355.38
+  },
+  "2026-12-10": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 382.41
+  },
+  "2026-12-11": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 406.91
+  },
+  "2026-12-12": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 429.95
+  },
+  "2026-12-13": {
+   "BGNX4KSF": 18.92,
+   "C3GQ45AX": 57.07,
+   "RNHUPUPL": 452.52
+  }
+ }
+}
