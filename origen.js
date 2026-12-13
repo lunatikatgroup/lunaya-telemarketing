@@ -96,5 +96,56 @@
     }
     return { TS, GS };
   }
-  return { esAd, es4en14, adActivo, adsDe, usarResumenAd, aplicarResumenAd, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
+  /* ===== Fechas del reporte de anuncios =====
+     El periodo se corta a medianoche, hora del Pacífico (America/Los_Angeles): quien llama a estas fechas las compara con ese rango.
+     Citas, demostraciones y referidos cuentan el día de la CITA (when, o createdAt si no tiene día).
+     Ventas hechas, volumen hecho, ventas aprobadas y volumen aprobado cuentan el día en que se REGISTRÓ la venta
+     (resultAt; si no está, el día en que se aprobó, el de la cita o el de creación). */
+  function fechaCita(a) { return +(a && (a.when || a.createdAt)) || 0; }
+  function fechaVenta(a) { return +(a && (a.resultAt || a.saleStatusAt || a.when || a.createdAt)) || 0; }
+  /* Lo invertido en un periodo, con el historial diario de gasto-meta.json.
+     historial["AAAA-MM-DD"] = {código: acumulado de Meta a esa fecha}. ini y fin (fin no incluido) y hoy son "AAAA-MM-DD".
+     cur = acumulado de hoy por anuncio.
+     fijo(código, fecha) = true si ese anuncio no viene de Meta cada mañana y su monto a mano ya estaba puesto antes de esa fecha
+     (no cambió: en el periodo suma 0).
+     Devuelve {modo, desde, per, total}:
+       "exacto"  hay corte al inicio del periodo: es lo gastado de verdad (corte final − corte inicial; si el periodo sigue abierto, el final es el acumulado de hoy).
+       "parcial" no hay corte al inicio: es lo gastado desde el primer corte guardado (`desde`). No es todo el periodo.
+       "sin"     no alcanza para calcularlo. per vacío y total null: en pantalla es «—», con el acumulado aparte.
+     Un anuncio sin corte queda en null y no entra en el total: no esconde lo que sí se conoce ni presenta su acumulado como si fuera del periodo. */
+  function gastoPeriodo(o) {
+    const hist = (o && o.hist) || {}, codes = (o && o.codes) || [], cur = (o && o.cur) || {};
+    const fijo = (o && o.fijo) || (() => false);
+    const abierto = o.hoy < o.fin;
+    const r2 = n => Math.round((+n || 0) * 100) / 100;
+    const val = (d, c) => {
+      const h = hist[d];
+      if (h && h[c] !== undefined && h[c] !== null) return +h[c] || 0;
+      if (fijo(c, d)) return +cur[c] || 0;
+      return null;
+    };
+    const finDe = c => (abierto ? (+cur[c] || 0) : val(o.fin, c));
+    const calc = ini => {
+      const hayCorte = !!hist[ini];
+      if (!hayCorte && !codes.every(c => fijo(c, ini))) return null;
+      const per = {}; let total = 0, conCorte = 0;
+      for (const c of codes) {
+        const s = val(ini, c), e = finDe(c);
+        if (s === null || e === null) { per[c] = null; continue; }
+        per[c] = r2(Math.max(0, e - s)); total += per[c];
+        if (hayCorte && hist[ini][c] !== undefined && hist[ini][c] !== null) conCorte++;
+      }
+      /* Corte de inicio sin poder cerrar ningún anuncio de ese corte (falta el corte final): no inventar un cero. */
+      if (hayCorte && conCorte === 0) return null;
+      return { per, total: r2(total) };
+    };
+    const completo = r => !!r && codes.every(c => r.per[c] !== null);
+    let r = calc(o.ini);
+    if (completo(r) || (r && hist[o.ini])) return { modo: "exacto", desde: o.ini, per: r.per, total: r.total };
+    const tope = abierto ? o.hoy : o.fin;
+    const E = Object.keys(hist).sort().find(d => d > o.ini && d < o.fin && d <= tope);
+    if (E) { r = calc(E); if (r) return { modo: "parcial", desde: E, per: r.per, total: r.total }; }
+    return { modo: "sin", desde: null, per: {}, total: null };
+  }
+  return { esAd, es4en14, adActivo, adsDe, usarResumenAd, aplicarResumenAd, fechaCita, fechaVenta, gastoPeriodo, tipo, grupo, raizRef, etiqueta, color, colorSocio, contar, ETQ };
 });

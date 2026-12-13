@@ -1,0 +1,36 @@
+name: Historial de lo invertido en Meta
+# Cada vez que la tarea de la mañana reescribe gasto-meta.json, se conserva `historial`
+# y se guarda el corte del día (así el reporte muestra lo invertido del periodo, no el acumulado).
+on:
+  push:
+    branches: [main]
+    paths: [gasto-meta.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: gasto-historial
+  cancel-in-progress: false
+jobs:
+  historial:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Agregar el corte de hoy
+        run: |
+          git show HEAD~1:gasto-meta.json > /tmp/gasto-antes.json 2>/dev/null || echo '{}' > /tmp/gasto-antes.json
+          node scripts/gasto-historial.cjs gasto-meta.json /tmp/gasto-antes.json
+      - name: Guardar
+        run: |
+          if git diff --quiet -- gasto-meta.json; then echo "Nada que guardar"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gasto-meta.json
+          git commit -m "Historial de lo invertido en Meta"
+          git push
