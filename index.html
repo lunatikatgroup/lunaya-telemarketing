@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612130814"></script>
-<script src="anuncios.js?v=202612130814"></script>
-<script src="tabla.js?v=202612130814"></script>
-<script src="historia.js?v=202612130814"></script>
-<script src="credito.js?v=202612130814"></script>
-<script src="portal-listas.js?v=202612130814"></script>
-<script src="referidos.js?v=202612130814"></script>
-<script src="origen.js?v=202612130814"></script>
-<script src="lecturas.js?v=202612130814"></script>
-<script src="perfil.js?v=202612130814"></script>
-<script src="propio.js?v=202612130814"></script>
-<script src="juego.js?v=202612130814"></script>
-<script src="depositos.js?v=202612130814"></script>
-<script src="canceladas.js?v=202612130814"></script>
-<script src="transfer.js?v=202612130814"></script>
-<script src="inventario.js?v=202612130814"></script>
-<script src="ideas.js?v=202612130814"></script>
+<script src="demo.js?v=202612141134"></script>
+<script src="anuncios.js?v=202612141134"></script>
+<script src="tabla.js?v=202612141134"></script>
+<script src="historia.js?v=202612141134"></script>
+<script src="credito.js?v=202612141134"></script>
+<script src="portal-listas.js?v=202612141134"></script>
+<script src="referidos.js?v=202612141134"></script>
+<script src="origen.js?v=202612141134"></script>
+<script src="lecturas.js?v=202612141134"></script>
+<script src="perfil.js?v=202612141134"></script>
+<script src="propio.js?v=202612141134"></script>
+<script src="juego.js?v=202612141134"></script>
+<script src="depositos.js?v=202612141134"></script>
+<script src="canceladas.js?v=202612141134"></script>
+<script src="transfer.js?v=202612141134"></script>
+<script src="inventario.js?v=202612141134"></script>
+<script src="ideas.js?v=202612141134"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612130814";
+const APP_VER = "202612141134";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -3280,7 +3280,9 @@ function rdDatos(ids, rg){ const e = embudoDe(ids, rg); const set = new Set(ids)
   const ap = sv.filter(a => a.saleStatus==="aprobada"), ca = sv.filter(a => a.saleStatus==="cancelada"); const sum = l => l.reduce((t,a)=>t+(+a.amount||0),0);
   return {refs:e.leads, citas:e.citas, demos:e.demos, ventas:e.ventas, vol:e.monto, aprob:ap.length, volAp:sum(ap), cancel:ca.length, volCa:sum(ca)}; }
 function rdFilas(){ const p = RD_P[S.f.rdp] ? S.f.rdp : "semant"; const rg = range(p); const por = S.f.rdm==="socio" ? "socio" : "dist";
-  const L = por==="dist" ? Object.entries(S.members).filter(([,m]) => m.role==="admin" || m.tipo===DIST).map(([id]) => ({id, nom:distNombre(id), sub:memberName(id), d:rdDatos(metaGrupo(id), rg)}))
+  const L = por==="dist" ? Object.entries(S.members).filter(([,m]) => m.role==="admin" || m.tipo===DIST).map(([id]) => { const G = metaGrupo(id); /* cada emprendedor (y el propio distribuidor) también por separado, debajo de su distribución */
+        const subs = G.length > 1 ? G.map(u => ({id:u, nom:memberName(u) + (u===id ? " (propio)" : ""), tipo:u===id ? "" : (S.members[u]?.tipo||""), d:rdDatos([u], rg)})).filter(x => x.d.refs || x.d.citas || x.d.demos || x.d.ventas || x.d.aprob).sort((a,b) => (a.id===id ? -1 : b.id===id ? 1 : 0) || b.d.volAp - a.d.volAp || b.d.citas - a.d.citas) : [];
+        return {id, nom:distNombre(id), sub:memberName(id), d:rdDatos(G, rg), subs}; })
     : socios().filter(x => x.role!=="baja").map(x => ({id:x.id, nom:memberName(x.id), sub:x.tipo||"", d:rdDatos([x.id], rg)}));
   const rows = L.sort((a,b) => b.d.volAp - a.d.volAp || b.d.vol - a.d.vol || b.d.citas - a.d.citas); const T = rows.reduce((o,r) => { for (const k in r.d) o[k] = (o[k]||0) + r.d[k]; return o; }, {});
   return {p, rg, por, rows, T, titulo:`${RD_P[p]} · ${rangoTxt(p)}`}; }
@@ -3289,8 +3291,8 @@ function repDistCard(){ if (role()!=="admin" && !esAsist() && !(role()==="tele" 
   const fila = (n, sub, d, tot) => `<tr class="${tot?"total":""}"><td>${tot ? n : `<b>${esc(n)}</b>${sub?`<div class="note">${esc(sub)}</div>`:""}`}</td><td class="n">${d.refs||0}</td><td class="n">${d.citas||0}</td><td class="n">${d.demos||0}</td><td class="n">${d.ventas||0}</td><td class="n">${money(d.vol||0)}</td><td class="n">${d.aprob||0}<div class="note">${money(d.volAp||0)}</div></td><td class="n">${d.cancel||0}</td><td class="n">${pcT(d.demos||0, d.citas||0)}</td><td class="n">${pcT(d.ventas||0, d.demos||0)}</td><td class="n">${pcT(d.aprob||0, (d.aprob||0)+(d.cancel||0))}</td></tr>`;
   return `<div class="card" style="border:2px solid var(--accent,#c8664a)"><h2>📋 Reporte de distribuidores <div class="chips">${Object.entries(RD_P).map(([k,l]) => `<button class="chip ${p===k?"on":""}" data-rdp="${k}">${l}</button>`).join("")}</div></h2>
     <div class="chips" style="margin-top:-4px"><button class="chip ${por==="dist"?"on":""}" data-rdm="dist">Por distribución</button><button class="chip ${por==="socio"?"on":""}" data-rdm="socio">Por socio</button></div>
-    <p class="note">${rangoTxt(p)}. ${por==="dist" ? "Cada distribución suma al distribuidor y a sus emprendedores." : "Cada socio por separado."} Las ventas cuentan en el día de la cita.</p>
-    <div class="tbl-wrap"><table><thead><tr><th>${por==="dist"?"Distribución":"Socio"}</th><th class="n">Referencias</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th><th class="n">Volumen</th><th class="n">Aprobadas</th><th class="n">Canceladas</th><th class="n">Cita→demo</th><th class="n">Demo→venta</th><th class="n">% aprobadas</th></tr></thead><tbody>${rows.map(r => fila(r.nom, r.sub, r.d)).join("")}${fila("Total", "", T, true)}</tbody></table></div>
+    <p class="note">${rangoTxt(p)}. ${por==="dist" ? "Cada distribución suma al distribuidor y a sus emprendedores; debajo sale cada uno por separado (↳)." : "Cada socio por separado."} Las ventas cuentan en el día de la cita.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>${por==="dist"?"Distribución":"Socio"}</th><th class="n">Referencias</th><th class="n">Citas</th><th class="n">Demos</th><th class="n">Ventas</th><th class="n">Volumen</th><th class="n">Aprobadas</th><th class="n">Canceladas</th><th class="n">Cita→demo</th><th class="n">Demo→venta</th><th class="n">% aprobadas</th></tr></thead><tbody>${rows.map(r => fila(r.nom, r.sub, r.d) + (r.subs||[]).map(x => fila("↳ " + x.nom, x.tipo, x.d).replace('<tr class="">', '<tr style="font-size:.9em;opacity:.85">')).join("")).join("")}${fila("Total", "", T, true)}</tbody></table></div>
     <div class="row" style="margin-top:8px"><button class="btn small" data-act="rd-pdf">📄 Imprimir / PDF</button></div></div>`; }
 function repDistPdf(){ const {por, rows, T, titulo} = rdFilas(); const td = v => `<td style="text-align:right">${v}</td>`;
   const fila = (n, sub, d, tot) => `<tr${tot?' class="tot"':""}><td>${esc(n)}${sub?`<div style="color:#888;font-size:11px">${esc(sub)}</div>`:""}</td>${td(d.refs||0)}${td(d.citas||0)}${td(d.demos||0)}${td(d.ventas||0)}${td(money(d.vol||0))}${td((d.aprob||0)+" · "+money(d.volAp||0))}${td((d.cancel||0)+(d.volCa?" · "+money(d.volCa):""))}${td(pcT(d.demos||0,d.citas||0))}${td(pcT(d.ventas||0,d.demos||0))}${td(pcT(d.aprob||0,(d.aprob||0)+(d.cancel||0)))}</tr>`;
@@ -3299,7 +3301,7 @@ function repDistPdf(){ const {por, rows, T, titulo} = rdFilas(); const td = v =>
     <div class="t"><div><b>${T.refs||0}</b>Referencias</div><div><b>${T.citas||0}</b>Citas</div><div><b>${T.demos||0}</b>Demostraciones</div><div><b>${T.ventas||0}</b>Ventas</div><div><b>${money(T.vol||0)}</b>Volumen vendido</div><div><b>${T.aprob||0} · ${money(T.volAp||0)}</b>Aprobadas</div><div><b>${T.cancel||0}</b>Canceladas</div></div>
     <div class="t" style="margin-top:10px"><div><b>${pcT(T.citas||0,T.refs||0)}</b>Referencia → cita</div><div><b>${pcT(T.demos||0,T.citas||0)}</b>Cita → demostración</div><div><b>${pcT(T.ventas||0,T.demos||0)}</b>Demo → venta</div><div><b>${pcT(T.aprob||0,(T.aprob||0)+(T.cancel||0))}</b>Ventas aprobadas</div></div>
     <table><tr><th>${por==="dist"?"Distribución":"Socio"}</th><th>Referencias</th><th>Citas</th><th>Demos</th><th>Ventas</th><th>Volumen</th><th>Aprobadas</th><th>Canceladas</th><th>Cita→demo</th><th>Demo→venta</th><th>% aprobadas</th></tr>
-    ${rows.map(r => fila(r.nom, r.sub, r.d)).join("")}${fila("Total", "", T, true)}</table>
+    ${rows.map(r => fila(r.nom, r.sub, r.d) + (r.subs||[]).map(x => fila("↳ " + x.nom, x.tipo, x.d).replace("<tr>", '<tr style="font-size:11px;color:#555">')).join("")).join("")}${fila("Total", "", T, true)}</table>
     <p style="color:#888;font-size:12px;margin-top:18px">${por==="dist" ? "Cada distribución incluye al distribuidor y a sus emprendedores. " : ""}Las ventas cuentan en el día de la cita. Generado con Lunaya · ${fmt(Date.now(),{day:"numeric",month:"long",year:"numeric"})}</p></body></html>`;
   const w = window.open(URL.createObjectURL(new Blob([html], {type:"text/html"})), "_blank"); if (!w) toast("Permite abrir ventanas para ver el reporte"); }
 /* ===== Estadísticas tipo embudo: por distribución, por socio o por telemarketer ===== */
