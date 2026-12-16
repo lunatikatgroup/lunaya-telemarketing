@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612160955"></script>
-<script src="anuncios.js?v=202612160955"></script>
-<script src="tabla.js?v=202612160955"></script>
-<script src="historia.js?v=202612160955"></script>
-<script src="credito.js?v=202612160955"></script>
-<script src="portal-listas.js?v=202612160955"></script>
-<script src="referidos.js?v=202612160955"></script>
-<script src="origen.js?v=202612160955"></script>
-<script src="lecturas.js?v=202612160955"></script>
-<script src="perfil.js?v=202612160955"></script>
-<script src="propio.js?v=202612160955"></script>
-<script src="juego.js?v=202612160955"></script>
-<script src="depositos.js?v=202612160955"></script>
-<script src="canceladas.js?v=202612160955"></script>
-<script src="transfer.js?v=202612160955"></script>
-<script src="inventario.js?v=202612160955"></script>
-<script src="ideas.js?v=202612160955"></script>
+<script src="demo.js?v=202612160957"></script>
+<script src="anuncios.js?v=202612160957"></script>
+<script src="tabla.js?v=202612160957"></script>
+<script src="historia.js?v=202612160957"></script>
+<script src="credito.js?v=202612160957"></script>
+<script src="portal-listas.js?v=202612160957"></script>
+<script src="referidos.js?v=202612160957"></script>
+<script src="origen.js?v=202612160957"></script>
+<script src="lecturas.js?v=202612160957"></script>
+<script src="perfil.js?v=202612160957"></script>
+<script src="propio.js?v=202612160957"></script>
+<script src="juego.js?v=202612160957"></script>
+<script src="depositos.js?v=202612160957"></script>
+<script src="canceladas.js?v=202612160957"></script>
+<script src="transfer.js?v=202612160957"></script>
+<script src="inventario.js?v=202612160957"></script>
+<script src="ideas.js?v=202612160957"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612160955";
+const APP_VER = "202612160957";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1608,7 +1608,7 @@ function nominaDoc(p, modo, solo){ const rg = range(p); const c = cuadreDatos(rg
   else cuerpo = filas.map(x => { const vs = nominaVentas(x.t, rg);
     return `<div class="tm"><div>👤 ${esc(x.t.name)}${x.t.lider?' <span>· líder</span>':""}</div><b>${money(x.total)}</b></div><table><tr><th>Fecha cita</th><th>Cliente</th><th>Vendió</th><th>Estado</th><th class="n">Venta</th><th class="n">Comisión ${x.pct}%</th></tr>${vs.map((a,i) => `${i===0 || grupoPago(vs[i-1])!==grupoPago(a) ? `<tr><td colspan="6" style="background:#fdf8ef;font-weight:700;color:#7a2840">${esc(memberName(grupoPago(a)))} <span style="font-weight:400;color:#a07a1a;font-size:12px">· paga esta distribución</span></td></tr>` : ""}<tr><td>${fmt(a.when,{day:"numeric",month:"short"})}</td><td>${esc(nomCli(a))}${leadTag(a)}</td><td>${esc(memberName(a.socioId))}${pasoTag(a)}${a.socioId!==grupoPago(a) ? ' <span style="color:#a07a1a;font-size:11px">emprendedor</span>' : ""}</td><td>${stTxt(a)}</td>${R(money(+a.amount||0))}${R(st(a)==="aprobada"?money((+a.amount||0)*x.pct/100):"—")}</tr>${i===vs.length-1 || grupoPago(vs[i+1])!==grupoPago(a) ? (() => { const g = grupoPago(a), L = vs.filter(v => grupoPago(v)===g && st(v)==="aprobada"), vol = L.reduce((t,v)=>t+(+v.amount||0),0); return `<tr style="background:#f3e7ea"><td colspan="4" style="font-weight:700;color:#7a2840">Total ${esc(firstName(memberName(g)))} · ${L.length} aprobada${L.length===1?"":"s"}</td>${R("<b>"+money(vol)+"</b>")}${R("<b>"+money(vol*x.pct/100)+"</b>")}</tr>`; })() : ""}`).join("") || `<tr><td colspan="6" style="color:#888">Sin ventas en este periodo.</td></tr>`}
       <tr><td colspan="5">Comisión por sus ventas aprobadas</td>${R(money(x.own))}</tr>${x.lead?`<tr><td colspan="5">1% de líder (ventas del equipo)</td>${R(money(x.lead))}</tr>`:""}
-      <tr><td colspan="5">Garantizado${x.base ? ` (${money(x.base)} al mes · ${x.dias}/${x.diasMes} días · citas ${x.citasReq} de ${x.req}${x.cerrado && !x.cumple ? " · no llegó a la meta" : ""})` : " (no tiene)"}</td>${R(money(x.sueldo))}</tr>
+      <tr><td colspan="5">Garantizado${x.base ? ` (${money(x.base)} al mes · ${x.dias}/${x.diasMes} días · citas ${x.citasReq} de ${x.req}${x.cerrado && !x.cumple ? " · no llegó a la meta de citas" : ""})` : " (no tiene)"}</td>${R(money(x.sueldo))}</tr>
       <tr class="tot"><td colspan="5">Total a pagar a ${esc(x.t.name)}</td>${R(money(x.total))}</tr></table>`; }).join("") || "<p>No hay nómina en este periodo.</p>";
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nómina · ${esc(titulo)}</title><style>body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#222;margin:22px}h1{color:#7a2840;font-family:Georgia,serif;margin:0}h2{color:#7a2840;font-family:Georgia,serif;font-size:19px;margin:22px 0 6px}p.s{color:#a07a1a;margin:4px 0 16px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #eee;padding:6px 6px;text-align:left}th{background:#f7efe0}td.n,th.n{text-align:right}tr.tot td{font-weight:800;background:#fbf3e6}.t{display:flex;flex-wrap:wrap;gap:10px}.t div{border:1px solid #e8d9b8;border-radius:12px;padding:10px 14px;min-width:150px}.t b{display:block;font-size:20px;color:#7a2840}.big{margin-top:22px;padding:16px;border-radius:14px;background:#7a2840;color:#fff;font-size:18px;display:flex;justify-content:space-between}.btn{position:fixed;right:14px;top:14px;padding:10px 14px;border:0;border-radius:10px;background:#7a2840;color:#fff;font-weight:700}@media print{.btn{display:none}}.tm{margin:30px 0 8px;padding:12px 16px;border-radius:12px;background:#14213d;color:#fff;font:800 24px -apple-system,Helvetica,Arial,sans-serif;display:flex;justify-content:space-between;align-items:center;gap:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.tm span{font-weight:500;font-size:15px;color:#e2bb4f}.tm b{font-size:20px;color:#e2bb4f;white-space:nowrap}</style></head><body>
     <button class="btn" onclick="print()">🖨️ Imprimir / Guardar PDF</button><h1>${solo ? "Mi pago · "+esc(memberName(solo)) : "Nómina de telemarketing"}</h1><p class="s">${esc(titulo)} · ${modo==="socio"?"por socio":"por telemarketer"} · Lunatikat Group</p>
@@ -1691,7 +1691,8 @@ function commissions(r, up=""){
     const sd = sueldoDe(x.t, r, base);
     /* Requisito del sueldo base: la meta semanal x 4 al mes (20 por semana = 80), proporcional a los días que trabajó */
     const req = Math.round(metaSem() * 4 * (sd.frac || 0)), citas = teleEval(x.t.id, r).citas, cumple = !base || !!up || citas >= req, cerrado = r[1] <= Date.now();
-    let sueldoEf = base && cerrado && !cumple ? 0 : sd.sueldo; const sueldoAuto = sueldoEf;
+    /* Por ahora el garantizado se paga completo aunque no lleguen a la meta de citas (igual que en el cuadre); la meta solo se muestra */
+    let sueldoEf = sd.sueldo; const sueldoAuto = sueldoEf;
     /* Monto puesto a mano por Katerine para esa quincena (ej. si faltó un día): manda sobre el cálculo */
     const kq = laDate(r[0])+"_"+laDate(r[1]-1); const aj = (x.t.sueldoAj||{})[kq]; const ajustado = aj!==undefined && aj!==null && aj!=="";
     if (ajustado) sueldoEf = +aj;
