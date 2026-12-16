@@ -1110,7 +1110,8 @@ function duplicarJuego(c){ const j = S.juegos[c]; if (!j) return toast("No encon
       Object.assign(copia, {ref:nom, n:0, until:0, createdAt:Date.now(), copiaDe:c, by:S.uid});
       try { const bt = S.db.batch(); bt.set(S.db.doc("juegos/"+nc), copia);
         bt.set(S.db.doc("leads/"+nc+"_ref"), {code:nc, pid:copia.pid, name:nom, tel:"", kind:"ref", status:"ref", socioId:copia.socioId||S.uid, up:copia.up||"", tv:!!copia.tv, by:S.uid, ref:nom, at:Date.now()});
-        await bt.commit(); S.juegos[nc] = copia; const link = jgLink(nc);
+        await bt.commit(); S.juegos[nc] = copia; /* los anuncios de Kalud van por la página de Kalud (diseño navideño en diciembre, sin «Lunatikat» en el link) */
+        const link = copia.anuncio || copia.alias==="Kalud" ? "https://kaludsalud.github.io/?j=" + nc + "&utm_source=meta&utm_campaign=" + nc : jgLink(nc);
         openModal(`<h3>✅ Listo: ${esc(nom)}</h3><p class="note">Este es el link nuevo. Pásaselo a Claude o pégalo en el anuncio.</p><textarea class="i" readonly style="min-height:70px;width:100%;box-sizing:border-box">${esc(link)}</textarea><div class="row"><button class="btn" id="dup-cp">📋 Copiar link</button><button class="btn ghost" data-close>Cerrar</button></div>`,
           () => { document.getElementById("dup-cp").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Copiado"); } catch { toast("Mantén presionado para copiar"); } }; });
         render(); } catch(e){ b.disabled = false; writeErr(e); } }; }); }
