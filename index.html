@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612141135"></script>
-<script src="anuncios.js?v=202612141135"></script>
-<script src="tabla.js?v=202612141135"></script>
-<script src="historia.js?v=202612141135"></script>
-<script src="credito.js?v=202612141135"></script>
-<script src="portal-listas.js?v=202612141135"></script>
-<script src="referidos.js?v=202612141135"></script>
-<script src="origen.js?v=202612141135"></script>
-<script src="lecturas.js?v=202612141135"></script>
-<script src="perfil.js?v=202612141135"></script>
-<script src="propio.js?v=202612141135"></script>
-<script src="juego.js?v=202612141135"></script>
-<script src="depositos.js?v=202612141135"></script>
-<script src="canceladas.js?v=202612141135"></script>
-<script src="transfer.js?v=202612141135"></script>
-<script src="inventario.js?v=202612141135"></script>
-<script src="ideas.js?v=202612141135"></script>
+<script src="demo.js?v=202612151729"></script>
+<script src="anuncios.js?v=202612151729"></script>
+<script src="tabla.js?v=202612151729"></script>
+<script src="historia.js?v=202612151729"></script>
+<script src="credito.js?v=202612151729"></script>
+<script src="portal-listas.js?v=202612151729"></script>
+<script src="referidos.js?v=202612151729"></script>
+<script src="origen.js?v=202612151729"></script>
+<script src="lecturas.js?v=202612151729"></script>
+<script src="perfil.js?v=202612151729"></script>
+<script src="propio.js?v=202612151729"></script>
+<script src="juego.js?v=202612151729"></script>
+<script src="depositos.js?v=202612151729"></script>
+<script src="canceladas.js?v=202612151729"></script>
+<script src="transfer.js?v=202612151729"></script>
+<script src="inventario.js?v=202612151729"></script>
+<script src="ideas.js?v=202612151729"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612141135";
+const APP_VER = "202612151729";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1401,7 +1401,9 @@ function pagoBanner(){ const r = role(); if (!(isDist() || (r==="admin" && !S.is
   return `<div class="banner ${vencido||hoyEs?"bad":"warn"}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${msg}</span><button class="btn small" data-go="pagos">Ver y pagar</button></div>`; }
 /* Detalle de pagos de un distribuidor en un periodo: semana por semana, lo generado y lo pagado, y cada pago registrado */
 function verPagos(payer, d0, d1){ const K = ownerUid(); const nom = (a, b) => { const d = deudasSemanaMemo([laToMs(a,"00:00"), laToMs(addDays(b,1),"00:00")])[payer]; return d ? Object.values(d.a).filter(i => i.to===K && (i.tipo==="tm" || i.tipo==="gar")).reduce((t,i)=>t+i.m,0) : 0; };
-  const sems = []; for (let f = d0.slice(0,8)+"01"; f <= d1; f = addMonths(f,1)) periodosMes(f).forEach(w => { if (w[0] >= d0 && w[1] <= d1) sems.push(w); });
+  const sems = []; for (let f = d0.slice(0,8)+"01"; f <= d1; f = addMonths(f,1)) periodosMes(f).forEach(w => { /* también las semanas que solo se cruzan con el periodo elegido, recortadas a él */
+    if (w[1] >= d0 && w[0] <= d1){ const a = w[0] < d0 ? d0 : w[0], b = w[1] > d1 ? d1 : w[1]; if (!sems.some(x => x[0]===a && x[1]===b)) sems.push([a, b]); } });
+  if (!sems.length) sems.push([d0, d1]);
   const pagos = Object.entries(S.pagosDist||{}).filter(([,x]) => x.payer===payer && x.ok && (x.hasta||x.desde||"") >= addDays(d0,-40) && (x.desde||"") <= addDays(d1,40)).sort((a,b) => String(a[1].desde).localeCompare(String(b[1].desde)));
   const filasS = sems.map(([a,b]) => { const g = nom(a,b), pg = pagosOkDe(S.pagosDist, payer, a, b); const f = r2n(g - pg);
     return `<div class="item" style="cursor:default;display:flex;justify-content:space-between;gap:8px"><div><b>${fCorta(a)} – ${fCorta(b)}</b><div class="note">generó ${money(g)} · pagó ${money(pg)}</div></div><div style="text-align:right"><span class="tag ${f > 0.005 ? "tg-bad" : "tg-good"}">${f > 0.005 ? "falta "+money(f) : f < -0.005 ? "de más "+money(-f) : "✅"}</span>${f > 0.005 && (S.isOwner || role()==="admin" || (window.esAsist && esAsist())) ? `<div style="margin-top:6px"><button class="btn small" data-vpmark="${esc(pagoKey(payer, "w:"+a+":"+b))}|${a}|${b}|${r2n(g)}">✅ Marcar pagado ${money(f)}</button></div>` : ""}</div></div>`; }).join("");
