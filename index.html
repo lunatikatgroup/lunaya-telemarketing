@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612160957"></script>
-<script src="anuncios.js?v=202612160957"></script>
-<script src="tabla.js?v=202612160957"></script>
-<script src="historia.js?v=202612160957"></script>
-<script src="credito.js?v=202612160957"></script>
-<script src="portal-listas.js?v=202612160957"></script>
-<script src="referidos.js?v=202612160957"></script>
-<script src="origen.js?v=202612160957"></script>
-<script src="lecturas.js?v=202612160957"></script>
-<script src="perfil.js?v=202612160957"></script>
-<script src="propio.js?v=202612160957"></script>
-<script src="juego.js?v=202612160957"></script>
-<script src="depositos.js?v=202612160957"></script>
-<script src="canceladas.js?v=202612160957"></script>
-<script src="transfer.js?v=202612160957"></script>
-<script src="inventario.js?v=202612160957"></script>
-<script src="ideas.js?v=202612160957"></script>
+<script src="demo.js?v=202612161327"></script>
+<script src="anuncios.js?v=202612161327"></script>
+<script src="tabla.js?v=202612161327"></script>
+<script src="historia.js?v=202612161327"></script>
+<script src="credito.js?v=202612161327"></script>
+<script src="portal-listas.js?v=202612161327"></script>
+<script src="referidos.js?v=202612161327"></script>
+<script src="origen.js?v=202612161327"></script>
+<script src="lecturas.js?v=202612161327"></script>
+<script src="perfil.js?v=202612161327"></script>
+<script src="propio.js?v=202612161327"></script>
+<script src="juego.js?v=202612161327"></script>
+<script src="depositos.js?v=202612161327"></script>
+<script src="canceladas.js?v=202612161327"></script>
+<script src="transfer.js?v=202612161327"></script>
+<script src="inventario.js?v=202612161327"></script>
+<script src="ideas.js?v=202612161327"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612160957";
+const APP_VER = "202612161327";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1264,7 +1264,7 @@ function aporteCard(payer, p){ const own = p==null || p===""; if (own) p = pagPe
   return `<div class="card"><h2>Comisión telemarketing ${own?pagChips("atp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2>
     <p class="note" style="margin-top:-6px">${dist?`Aportas el <b>${aporteDe(payer)}%</b> de las ventas aprobadas que salen de citas de telemarketing (tuyas y de tu grupo).`:`Pagas lo de cada telemarketer + ${com().liderPct}% de la líder (normalmente 3%) de las ventas aprobadas que salen de citas de telemarketing.`}</p>
     <div class="tiles"><div class="tile"><b>${money(H?.monto||0)}</b><span>Hoy</span></div><div class="tile"><b>${money(W?.monto||0)}</b><span>Esta semana</span></div><div class="tile"><b>${dist ? aporteDe(payer)+"%" : (o ? pctTxt(o) : (com().pct+com().liderPct)+"%")}</b><span>Porcentaje que pagas</span><small>${dist?"fijo, de cada venta de telemarketing":"telemarketer + líder"}</small></div><div class="tile acc"><b>${money(o?.monto||0)}</b><span>${PLABEL[p]}</span><small>${o?.ventas||0} venta(s) · ${money(o?.vol||0)}</small></div></div>
-    ${o&&o.rows.length?`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Telemarketer</th><th class="n">Venta</th><th class="n">%</th><th class="n">A pagar</th></tr></thead><tbody>${o.rows.sort((x,y)=>y.a.when-x.a.when).map(x=>`<tr><td class="note">${fmt(x.a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(x.a._priv && x.a.client ? x.a.client : (x.a.nomVenta || "(nombre pendiente)"))}</b></td><td>${esc(memberName(x.a.socioId))}</td><td>${esc(memberName(x.a.teleId))}</td><td class="n">${money(x.a.amount)}</td><td class="n">${x.pct}%${x.txt && x.txt!=="fijo"?`<div class="note">${esc(x.txt)}</div>`:""}</td><td class="n"><b>${money(x.m)}</b></td></tr>`).join("")}</tbody></table></div>`:""}</div>`; }
+    ${o&&o.rows.length?`<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Telemarketer</th><th class="n">Venta</th><th class="n">%</th><th class="n">A pagar</th></tr></thead><tbody>${o.rows.sort((x,y)=>y.a.when-x.a.when).map(x=>`<tr><td class="note">${fmt(x.a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(x.a._priv && x.a.client ? x.a.client : (x.a.nomVenta || "(nombre pendiente)"))}</b></td><td>${esc(memberName(x.a.socioId))}</td><td>${esc(memberName(x.a.teleId))}</td><td class="n">${money(x.a.amount)}</td><td class="n">${x.pct}%${x.txt && x.txt!=="fijo" && role()==="admin"?`<div class="note">${esc(x.txt)}</div>`:""}</td><td class="n"><b>${money(x.m)}</b></td></tr>`).join("")}</tbody></table></div>`:""}</div>`; }
 const pctTxt = o => { const l = [...new Set(o.rows.map(x=>x.pct))].sort((a,b)=>a-b); return l.length===1 ? `${l[0]}%` : `${l[0]}% – ${l.at(-1)}%`; };
 /* Nómina: cada venta aprobada por la que paga cada distribuidor, con el nombre del cliente y el monto */
 function aporteDetalle(p){ const own = p==null || p===""; if (own) p = pagPer("vdp"); const ap = aportes(range(p)); const rows = Object.values(ap).filter(x => S.members[x.payer]?.role!=="admin").sort((a,b) => memberName(a.payer).localeCompare(memberName(b.payer)));
@@ -1429,7 +1429,7 @@ const semInfo = p => semOpts().find(x => x.p===p);
 function semTxt2(p){ const x = semInfo(p); if (!x) return rangoTxt(p); return `Semana ${x.n} de ${x.mes}: del ${fCorta(x.a)} al ${fCorta(x.b)} · ${x.curso ? (x.b===today() ? "cierra hoy · " : "en curso · ") : ""}fecha límite de pago: ${diaPagoTxt(x.paga)}`; }
 function semChips2(cur, attr){ const o = semOpts(); return `<div class="chips">${o.slice(-6).map(x => `<button type="button" class="chip ${cur===x.p?"on":""}" data-${attr}="${x.p}" data-pagp="${attr}" data-pagv="${x.p}">${x.a===x.b ? fCorta(x.a) : fCorta(x.a)+" – "+fCorta(x.b)}${x.curso?" ⏳":""}</button>`).join("")}</div>`; }
 function semChips(cur){ return `<div class="chips">${["semana","semant"].map(v => `<button class="chip ${cur===v?"on":""}" data-semp="${v}">${PLABEL[v]}</button>`).join("")}</div>`; }
-function detDeuda(x){ if (x.tipo==="gar") return detGar(x); return `<details style="margin-top:6px" open><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.rows.length} venta(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Aprobada</th><th>Cliente</th><th>Vendió</th><th class="n">Venta</th><th class="n">%</th><th class="n">Monto</th></tr></thead><tbody>${x.rows.sort((a,b)=>aprobAt(a.a)-aprobAt(b.a)).map(r => `<tr data-appt="${r.id}" style="cursor:pointer"><td class="note">${fmt(aprobAt(r.a),{weekday:"short",day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(r.a))}</b>${leadTag(r.a)}</td><td>${esc(memberName(r.a.socioId))}${r.a.teleId && origenDe(r.a)==="tm" ? `<div class="note">📞 ${esc(memberName(r.a.teleId))}${S.members[r.a.teleId]?.lider ? " (líder)" : ""}</div>` : ""}</td><td class="n">${money(+r.a.amount||0)}</td><td class="n">${r.pct}%${x.tipo==="tm" && r.a.teleId ? `<div class="note">${pctTmTxt(r.a)}</div>` : ""}</td><td class="n">${money(r.m)}</td></tr>`).join("")}${x.rows.length?`<tr class="tot-pag"><td colspan="5">Total a pagar</td><td class="n">${money(sumaMonto(x.rows))}</td></tr>`:""}</tbody></table></div></details>`; }
+function detDeuda(x){ if (x.tipo==="gar") return detGar(x); return `<details style="margin-top:6px" open><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.rows.length} venta(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Aprobada</th><th>Cliente</th><th>Vendió</th><th class="n">Venta</th><th class="n">%</th><th class="n">Monto</th></tr></thead><tbody>${x.rows.sort((a,b)=>aprobAt(a.a)-aprobAt(b.a)).map(r => `<tr data-appt="${r.id}" style="cursor:pointer"><td class="note">${fmt(aprobAt(r.a),{weekday:"short",day:"numeric",month:"short"})}</td><td><b>${esc(nomCli(r.a))}</b>${leadTag(r.a)}</td><td>${esc(memberName(r.a.socioId))}${r.a.teleId && origenDe(r.a)==="tm" ? `<div class="note">📞 ${esc(memberName(r.a.teleId))}${S.members[r.a.teleId]?.lider ? " (líder)" : ""}</div>` : ""}</td><td class="n">${money(+r.a.amount||0)}</td><td class="n">${r.pct}%${x.tipo==="tm" && r.a.teleId && role()==="admin" ? `<div class="note">${pctTmTxt(r.a)}</div>` : ""}</td><td class="n">${money(r.m)}</td></tr>`).join("")}${x.rows.length?`<tr class="tot-pag"><td colspan="5">Total a pagar</td><td class="n">${money(sumaMonto(x.rows))}</td></tr>`:""}</tbody></table></div></details>`; }
 /* De dónde sale el % de telemarketing de una venta: lo de la telemarketer + el 1% de la líder (si no es la líder) */
 function pctTmTxt(a){ const d = costoTMd(a); return d.lider ? `${d.pct}% ${esc(firstName(memberName(a.teleId)))} + ${d.lider}% líder` : `${d.pct}% ${esc(firstName(memberName(a.teleId)))}`; }
 function detGar(x){ return `<details style="margin-top:6px"><summary style="cursor:pointer">${x.titulo} <b>${money(x.m)}</b> · ${x.pct}% del garantizado de ${x.gar.length} telemarketer(s)</summary><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Sueldo al mes</th><th class="n">Días</th><th class="n">Citas / semanas cumplidas</th><th class="n">Garantizado</th><th class="n">${x.pct}%</th></tr></thead><tbody>${x.gar.map(g => `<tr><td><b>${esc(g.t.name||"")}</b></td><td class="n">${money(g.base)}</td><td class="n">${g.dias}</td><td class="n">${g.sem>1 ? `${g.semOk}/${g.sem} sem.` : `${g.citas>=g.req ? "✅" : g.cerrado ? "❌" : "⏳"} ${g.citas}/${g.req}`}</td><td class="n">${g.cobra ? money(g.cobra) : `<span class="note">no cumplió</span>`}</td><td class="n">${money(g.cobra*x.pct/100)}</td></tr>`).join("")}${x.gar.length?`<tr class="tot-pag"><td colspan="5">Total a pagar</td><td class="n">${money(sumaGar(x.gar, x.pct))}</td></tr>`:""}</tbody></table></div><p class="note">El sueldo de cada telemarketer se reparte por día laboral (lunes a sábado). Una semana se cobra si la telemarketer hizo sus ${metaSem()} citas; si la semana cerró sin cumplir, no se cobra. ⏳ = semana en curso.</p></details>`; }
