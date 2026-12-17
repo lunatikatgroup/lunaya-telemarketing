@@ -214,28 +214,29 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612170642"></script>
-<script src="anuncios.js?v=202612170642"></script>
-<script src="tabla.js?v=202612170642"></script>
-<script src="historia.js?v=202612170642"></script>
-<script src="credito.js?v=202612170642"></script>
-<script src="portal-listas.js?v=202612170642"></script>
-<script src="referidos.js?v=202612170642"></script>
-<script src="origen.js?v=202612170642"></script>
-<script src="lecturas.js?v=202612170642"></script>
-<script src="perfil.js?v=202612170642"></script>
-<script src="propio.js?v=202612170642"></script>
-<script src="juego.js?v=202612170642"></script>
-<script src="depositos.js?v=202612170642"></script>
-<script src="canceladas.js?v=202612170642"></script>
-<script src="transfer.js?v=202612170642"></script>
-<script src="inventario.js?v=202612170642"></script>
-<script src="ideas.js?v=202612170642"></script>
-<script src="detalle-tele.js?v=202612170642"></script>
+<script src="demo.js?v=202612171800"></script>
+<script src="anuncios.js?v=202612171800"></script>
+<script src="tabla.js?v=202612171800"></script>
+<script src="historia.js?v=202612171800"></script>
+<script src="credito.js?v=202612171800"></script>
+<script src="portal-listas.js?v=202612171800"></script>
+<script src="referidos.js?v=202612171800"></script>
+<script src="origen.js?v=202612171800"></script>
+<script src="lecturas.js?v=202612171800"></script>
+<script src="perfil.js?v=202612171800"></script>
+<script src="propio.js?v=202612171800"></script>
+<script src="leads-zona.js?v=202612171800"></script>
+<script src="juego.js?v=202612171800"></script>
+<script src="depositos.js?v=202612171800"></script>
+<script src="canceladas.js?v=202612171800"></script>
+<script src="transfer.js?v=202612171800"></script>
+<script src="inventario.js?v=202612171800"></script>
+<script src="ideas.js?v=202612171800"></script>
+<script src="detalle-tele.js?v=202612171800"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612170642";
+const APP_VER = "202612171800";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -366,6 +367,72 @@ function deudasVistaSocio(items){
   return out;
 }
 /* ===== /PERIODO ===== */
+/* ===== CITAS EQUIPO (filtro local sobre citas ya cargadas; no lee Firestore) ===== */
+const CE_MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function ceEtDia(d){ const p = String(d||"").split("-"); return `${+p[2]||""} ${CE_MESES[+p[1]-1]||""}`.trim(); }
+function ceEtMes(ym){ const p = String(ym||"").split("-"); return `${CE_MESES[+p[1]-1]||""} ${p[0]||""}`.trim(); }
+function ceMesDe(hoy){ return String(hoy||"").slice(0,7); }
+function ceQuincena(mes, mitad){
+  const m1 = mes + "-01", m16 = mes + "-16", nx = addMonths(m1, 1);
+  return mitad === "q2" ? [m16, nx] : [m1, m16];
+}
+/* modo 7d = últimos 7 días y próximas (sin día final). q1 = 1 al 15, q2 = 16 al fin, rng = Desde–Hasta inclusive.
+   El mes futuro se recorta al mes de hoy. hastaDia es exclusivo (el día siguiente al último incluido). */
+function ceBounds(opt){
+  const hoy = opt && opt.hoy || "";
+  const modo = opt && (opt.modo==="q1" || opt.modo==="q2" || opt.modo==="rng") ? opt.modo : "7d";
+  if (modo==="7d") return {modo, abierto:true, desdeDia:addDays(hoy,-7), hastaDia:null, sub:"últimos 7 días y próximas"};
+  if (modo==="q1" || modo==="q2"){
+    let mes = /^\d{4}-\d{2}$/.test(opt.mes||"") ? opt.mes : ceMesDe(hoy);
+    const tope = ceMesDe(hoy); if (mes > tope) mes = tope;
+    const [a,b] = ceQuincena(mes, modo);
+    const sub = modo==="q1" ? `1 al 15 de ${ceEtMes(mes)}` : `16 al ${+addDays(b,-1).slice(8)} de ${ceEtMes(mes)}`;
+    return {modo, mes, abierto:false, desdeDia:a, hastaDia:b, sub};
+  }
+  let a = opt.desde, b = opt.hasta;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a||"")) a = ceMesDe(hoy)+"-01";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b||"")) b = hoy;
+  if (a > b){ const t = a; a = b; b = t; }
+  const sub = a.slice(0,4)===b.slice(0,4) ? `${ceEtDia(a)} – ${ceEtDia(b)}` : `${ceEtDia(a)} ${a.slice(0,4)} – ${ceEtDia(b)} ${b.slice(0,4)}`;
+  return {modo:"rng", abierto:false, desdeDia:a, hastaDia:addDays(b,1), sub};
+}
+/* Venta de verdad: marcada como venta, no es servicio y no está cancelada. */
+function ceEsVenta(a){ return !!(a && a.sale && a.tipoVisita!=="servicio" && (a.saleStatus||"pendiente")!=="cancelada"); }
+/* hastaMs null = sin tope (las próximas entran), igual que «últimos 7 días y próximas». */
+function ceEnVentana(a, desdeMs, hastaMs){
+  if (!a) return false;
+  const ts = [a.when, a.createdAt, a.rehechoAt, a.segWhen];
+  for (let i = 0; i < ts.length; i++){ const t = +ts[i] || 0; if (!t || t < desdeMs) continue; if (hastaMs != null && t >= hastaMs) continue; return true; }
+  return false;
+}
+function ceDeEquipo(a, esProg){ return !!(a && esProg && (esProg(a.agendo) || esProg(a.teleId) || esProg(a.rehechoPor))); }
+function ceDeTele(a, teleId){ if (!teleId) return true; return !!(a && (a.agendo===teleId || a.teleId===teleId || a.rehechoPor===teleId)); }
+/* Un solo recorrido del arreglo en memoria. citas/ventas = todo el equipo en la ventana (antes del filtro de persona y de «solo ventas»). lista = ya filtrada. */
+function ceResumen(entries, opt){
+  opt = opt || {};
+  const esProg = opt.esProg, teleId = opt.teleId || "", solo = !!opt.soloVentas;
+  const desdeMs = +opt.desdeMs || 0, hastaMs = opt.hastaMs == null ? null : opt.hastaMs;
+  const por = {}; let citas = 0, ventas = 0; const lista = [];
+  (entries||[]).forEach(pair => {
+    const a = pair && pair[1];
+    if (!ceDeEquipo(a, esProg) || !ceEnVentana(a, desdeMs, hastaMs)) return;
+    const v = ceEsVenta(a); citas++; if (v) ventas++;
+    const seen = {};
+    [a.agendo, a.teleId, a.rehechoPor].forEach(id => { if (!id || seen[id]) return; seen[id] = 1; const x = por[id] || (por[id] = {citas:0, ventas:0}); x.citas++; if (v) x.ventas++; });
+    if (!ceDeTele(a, teleId) || (solo && !v)) return;
+    lista.push(pair);
+  });
+  lista.sort((x,y) => opt.porCita ? ((y[1].when||0) - (x[1].when||0)) : (Math.max(y[1].rehechoAt||0, y[1].createdAt||0) - Math.max(x[1].rehechoAt||0, x[1].createdAt||0)));
+  return {citas, ventas, por, lista};
+}
+/* Dirección (admin, dueña, bot) y la líder ven la sección. Una tele sin liderazgo y un distribuidor, no. */
+function ceRolVe(ctx){
+  if (!ctx) return false;
+  if (ctx.isOwner || ctx.role==="admin" || ctx.bot) return true;
+  return ctx.role==="tele" && !!ctx.lider;
+}
+function ceLeeFirestore(){ return false; }
+/* ===== /CITAS EQUIPO ===== */
 function range(p){ const [a,b] = periodBounds(p, today()); return [laToMs(a,"00:00"), laToMs(b,"00:00")]; }
 const PLABEL = {hoy:"Hoy", semana:"Esta semana", semant:"Semana pasada", quin:"Esta quincena", quinant:"Quincena anterior", mes:"Este mes", mesant:"Mes anterior"};
 const rangoTxt = p => { const [a,b] = range(p); return `${fmt(a,{day:"numeric",month:"short"})} al ${fmt(b-1,{day:"numeric",month:"short"})}`; };
@@ -2321,7 +2388,8 @@ function viewHoy(r){
     const misUp = Object.entries(S.appts).filter(([,x]) => x.socioId===S.uid && x.status==="agendada" && x.when >= Date.now()-3600e3).sort((a,b)=>a[1].when-b[1].when).slice(0,8);
     const misPend = Object.entries(S.appts).filter(([,x]) => x.socioId===S.uid && x.status==="agendada" && x.when < Date.now()-3600e3);
     const misCitas = `<div class="card"><h2>Mis citas<button class="btn small ghost" data-go2="citas">Ver todas</button></h2>${misPend.length?`<div class="banner warn">${misPend.length} cita(s) tuyas ya pasaron y no tienen resultado. Tócalas para marcarlo.</div><div class="list">${misPend.map(([id,x])=>apptItem(id,x)).join("")}</div>`:""}${misUp.length?`<div class="list">${misUp.map(([id,x])=>apptItem(id,x)).join("")}</div>`:`<div class="empty">No tienes citas próximas.</div>`}</div>`;
-    h = misCitas + terr + pasadasCard(rg) + metasCard(S.uid) + citasDiaCard() + metaSemEquipoCard() + reunionCard() + repDistCard() + estadisticasCard() + horasCard() + embudoEquipoCard() + refsPendCard() + refByCard(socios().map(x => x.id)) + h;
+    /* Misma tarjeta que «Mi equipo» de la líder. Dirección no tiene esa pestaña; el filtro solo recorre S.appts. */
+    h = misCitas + terr + pasadasCard(rg) + metasCard(S.uid) + citasDiaCard() + metaSemEquipoCard() + citasEquipoCard() + reunionCard() + repDistCard() + estadisticasCard() + horasCard() + embudoEquipoCard() + refsPendCard() + refByCard(socios().map(x => x.id)) + h;
     h += socioEvalCard(rg);
     const hoyT = telesLunaya().map(t => { const d = teleEval(t.id, range("hoy")); const last = allCalls().filter(c=>c.teleId===t.id).sort((a,b)=>b.at-a.at)[0]; return `<tr><td>${nombreTeleBtn(t.id, t.name, "hoy", "periodo")}</td><td class="n">${d.calls}</td><td class="n">${d.contacts}</td><td class="n">${d.citas}</td><td class="note">${last?fmt(last.at,{weekday:"short",hour:"numeric",minute:"2-digit"}):"—"}</td></tr>`; }).join("");
     if (hoyT) h += `<div class="card"><h2>Hoy en vivo</h2><div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Llamadas</th><th class="n">Contactos</th><th class="n">Citas</th><th>Último registro</th></tr></thead><tbody>${hoyT}</tbody></table></div></div>`;
@@ -3305,15 +3373,35 @@ function pcRapido(k, id){ const a = S.appts[id]; if (!a) return; const pc = a.pe
   if (k==="no" && pc.tipo==="seg"){ if (!confirm("¿El cliente ya no quiere el seguimiento?")) return; up = {segWhen:null, pendCall:{...pc, hecho:now, res:"no_quiere", log:[...(pc.log||[]), {at:now, by:S.uid, r:"Ya no quiere seguimiento"}]}}; }
   else if (k==="no"){ if (!confirm("¿El cliente ya no quiere la cita? Se marca como cancelada.")) return; up = {status:"cancelada", pendCall:{...pc, hecho:now, res:"no_quiere", log:[...(pc.log||[]), {at:now, by:S.uid, r:"Ya no quiere la cita"}]}}; }
   chain("appt:"+id, () => S.db.doc("appts/"+id).update(up)).then(() => { toast(k==="no" ? "Marcada: ya no quiere" : (up.pendCall.hecho ? `Sin respuesta ${PC_MAX} veces: salió de la lista` : "Anotado: se vuelve a llamar mañana")); render(); }, writeErr); }
-function citasEquipoCard(){ const tl = telesLunaya(); const f = S.f.lt || ""; const desde = Date.now() - 7*864e5;
-  /* Una reagendada sigue siendo del equipo aunque el crédito (teleId) o quien la rehizo ya no sea quien la agendó primero. */
-  const deEquipo = a => esTeleProg(a.agendo) || esTeleProg(a.teleId) || esTeleProg(a.rehechoPor);
-  const reciente = a => (a.when||0) >= desde || (a.createdAt||0) >= desde || (a.rehechoAt||0) >= desde || (a.segWhen||0) >= desde;
-  const todas = Object.values(S.appts).filter(a => deEquipo(a) && reciente(a));
-  const l = Object.entries(S.appts).filter(([,a]) => deEquipo(a) && reciente(a) && (!f || a.agendo===f || a.teleId===f || a.rehechoPor===f)).sort((x,y) => Math.max(y[1].rehechoAt||0, y[1].createdAt||0) - Math.max(x[1].rehechoAt||0, x[1].createdAt||0));
-  return `<div class="card"><h2>Citas de mi equipo<span class="note">últimos 7 días y próximas</span></h2>
-    <div class="chips" style="margin-bottom:10px"><button class="chip ${!f?"on":""}" data-lt="">Todas (${todas.length})</button>${tl.map(t => `<button class="chip ${f===t.id?"on":""}" data-lt="${t.id}">${esc(firstName2(t.name))}</button>`).join("")}</div>
-    ${l.length ? `<div class="list">${l.slice(0,60).map(([id,a]) => `<div><div class="note" style="margin:0 0 3px 4px">📞 Sacó <b>${esc(memberName(a.agendo))}</b>${a.teleId!==a.agendo?` · crédito a ${esc(memberName(a.teleId))}`:""}${a.rehechoPor?` · reagendada por ${esc(memberName(a.rehechoPor))}`:""} · ${fmt(a.rehechoAt||a.createdAt||a.when,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>${apptItem(id,a)}</div>`).join("")}</div>` : `<div class="empty">No hay citas en estos días.</div>`}</div>`; }
+function citasEquipoCard(){ const tl = telesLunaya(); const f = S.f.lt || ""; const hoy = today();
+  const modo = S.f.ceq==="q1" || S.f.ceq==="q2" || S.f.ceq==="rng" ? S.f.ceq : "7d";
+  const b = ceBounds({modo, hoy, mes:S.f.ceqM, desde:S.f.ceqA, hasta:S.f.ceqB});
+  const ahora = Date.now();
+  const desdeMs = b.abierto ? ahora - 7*864e5 : laToMs(b.desdeDia,"00:00");
+  const hastaMs = b.abierto ? null : laToMs(b.hastaDia,"00:00");
+  const solo = S.f.ceqV==="v";
+  /* Cero lecturas: S.appts ya viene de la escucha de la colección appts (sin filtro de fecha). */
+  const res = ceResumen(Object.entries(S.appts||{}), {esProg:esTeleProg, teleId:f, soloVentas:solo, desdeMs, hastaMs, porCita:!b.abierto});
+  const yo = f ? (res.por[f] || {citas:0, ventas:0}) : {citas:res.citas, ventas:res.ventas};
+  const todasN = solo ? res.ventas : res.citas;
+  const nota = b.sub + (solo ? " · solo ventas" : "");
+  const sig = !!(b.mes && b.mes < ceMesDe(hoy));
+  const mesNav = (modo==="q1" || modo==="q2") ? `<div class="row" style="margin:0 0 8px;gap:6px"><button type="button" class="chip" data-ceqm="-1" aria-label="Mes anterior">‹</button><b>${esc(ceEtMes(b.mes))}</b><button type="button" class="chip" data-ceqm="1" ${sig?"":"disabled"} style="${sig?"":"opacity:.35"}" aria-label="Mes siguiente">›</button></div>` : "";
+  const fechas = modo==="rng" ? `<div class="grid2" style="margin:0 0 8px"><label class="f">Desde<input class="i" type="date" id="ceq-a" value="${esc(b.desdeDia)}"></label><label class="f">Hasta<input class="i" type="date" id="ceq-b" value="${esc(addDays(b.hastaDia,-1))}"></label></div>` : "";
+  const ayuda = b.abierto ? "Lo sacado en los últimos 7 días y todo lo que viene." : "Entra si la fecha de la cita, el día en que se sacó o el día en que se reagendó cae en el periodo.";
+  const tope = (b.abierto && !solo) ? 60 : 200;
+  const vis = S.f.ceqMas ? res.lista : res.lista.slice(0, tope);
+  const resto = res.lista.length - vis.length;
+  const nDe = id => { const x = res.por[id] || {citas:0, ventas:0}; return solo ? x.ventas : x.citas; };
+  const conN = !b.abierto || solo;
+  const vacio = solo ? (b.abierto ? "No hay ventas en estos días." : "No hay ventas en este periodo.") : (b.abierto ? "No hay citas en estos días." : "No hay citas en este periodo.");
+  return `<div class="card" id="citas-equipo"><h2>Citas de mi equipo<span class="note">${esc(nota)}</span></h2>
+    <div class="chips" style="margin-bottom:8px"><button type="button" class="chip ${modo==="7d"?"on":""}" data-ceq="7d">Últimos 7 días</button><button type="button" class="chip ${modo==="q1"?"on":""}" data-ceq="q1">1 al 15</button><button type="button" class="chip ${modo==="q2"?"on":""}" data-ceq="q2">16 al fin</button><button type="button" class="chip ${modo==="rng"?"on":""}" data-ceq="rng">Fechas</button></div>
+    ${mesNav}${fechas}
+    <p class="note" style="margin:0 0 8px">${ayuda} ${solo ? `<b>${yo.ventas}</b> venta(s)` : `<b>${yo.citas}</b> cita(s)${yo.ventas?` · <b>${yo.ventas}</b> venta(s)`:""}`}${f?` · ${esc(firstName2(memberName(f)))}`:""}.</p>
+    <div class="chips" style="margin-bottom:8px"><button type="button" class="chip ${!solo?"on":""}" data-ceqv="">Todas las citas (${yo.citas})</button><button type="button" class="chip ${solo?"on":""}" data-ceqv="v">Solo ventas (${yo.ventas})</button></div>
+    <div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${!f?"on":""}" data-lt="">Todas (${todasN})</button>${tl.map(t => `<button type="button" class="chip ${f===t.id?"on":""}" data-lt="${esc(t.id)}">${esc(firstName2(t.name))}${conN?` (${nDe(t.id)})`:""}</button>`).join("")}</div>
+    ${vis.length ? `<div class="list">${vis.map(([id,a]) => `<div><div class="note" style="margin:0 0 3px 4px">📞 Sacó <b>${esc(memberName(a.agendo))}</b>${a.teleId!==a.agendo?` · crédito a ${esc(memberName(a.teleId))}`:""}${a.rehechoPor?` · reagendada por ${esc(memberName(a.rehechoPor))}`:""} · ${fmt(a.rehechoAt||a.createdAt||a.when,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>${apptItem(id,a)}</div>`).join("")}</div>${resto>0?`<button type="button" class="btn small ghost" data-ceqmas="1" style="margin-top:8px">Ver las ${resto} restantes</button>`:""}` : `<div class="empty">${vacio}</div>`}</div>`; }
 const firstName2 = n => String(n||"").trim().split(/\s+/)[0];
 function viewLider(){
   if (!S.me?.lider && !S.isOwner) return `<div class="card empty">Esta pantalla es solo para la líder del equipo.</div>`;
@@ -3960,7 +4048,17 @@ function bindCommon(){
   procesarTransfers(); procesarDevoluciones(); arreglarZelle(); try { avisosTransfer(); } catch(e){ console.log(e); }
   document.querySelectorAll("[data-wk2]").forEach(b => b.onclick = () => { S.f.wk2 = b.dataset.wk2; render(); });
   document.querySelectorAll("[data-ruta]").forEach(b => b.onclick = () => openRuta(b.dataset.ruta));
-  all("[data-lt]", b => b.onclick = () => { S.f.lt = b.dataset.lt; render(); });
+  all("[data-lt]", b => b.onclick = () => { S.f.lt = b.dataset.lt; S.f.ceqMas = ""; render(); });
+  all("[data-ceq]", b => b.onclick = () => { const v = b.dataset.ceq || "7d"; S.f.ceq = v; S.f.ceqMas = "";
+    if ((v==="q1" || v==="q2") && !/^\d{4}-\d{2}$/.test(S.f.ceqM||"")) S.f.ceqM = today().slice(0,7);
+    if (v==="rng"){ if (!/^\d{4}-\d{2}-\d{2}$/.test(S.f.ceqA||"")) S.f.ceqA = today().slice(0,8)+"01"; if (!/^\d{4}-\d{2}-\d{2}$/.test(S.f.ceqB||"")) S.f.ceqB = today(); }
+    render(); });
+  all("[data-ceqm]", b => b.onclick = () => { const base = /^\d{4}-\d{2}$/.test(S.f.ceqM||"") ? S.f.ceqM : today().slice(0,7); const mes = addMonths(base+"-01", +b.dataset.ceqm||0).slice(0,7); if (mes > today().slice(0,7)) return; S.f.ceqM = mes; S.f.ceqMas = ""; render(); });
+  all("[data-ceqv]", b => b.onclick = () => { S.f.ceqV = b.dataset.ceqv || ""; S.f.ceqMas = ""; render(); });
+  all("[data-ceqmas]", b => b.onclick = () => { S.f.ceqMas = "1"; render(); });
+  const cea = m.querySelector("#ceq-a"), ceb = m.querySelector("#ceq-b");
+  if (cea) cea.onchange = () => { S.f.ceqA = cea.value; S.f.ceq = "rng"; S.f.ceqMas = ""; render(); };
+  if (ceb) ceb.onchange = () => { S.f.ceqB = ceb.value; S.f.ceq = "rng"; S.f.ceqMas = ""; render(); };
   all("[data-day]", b => b.onclick = () => { S.f.day = b.dataset.day; render(); });
   all("[data-wk]", b => b.onclick = () => { const n = +b.dataset.wk; S.f.day = n ? addDays(S.f.day||today(), n) : today(); render(); });
   all("[data-src]", b => b.onclick = () => { S.f.source = b.dataset.src; try { localStorage.setItem("ly-src", S.f.source); } catch {} const sug = sugerirOrigenBase(S.f.source); if (sug) guardarOrigenBase(sug); render(); });
