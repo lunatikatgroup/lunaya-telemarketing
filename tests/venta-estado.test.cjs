@@ -80,10 +80,43 @@ test("la orden del programa entra a la lista aunque el crédito ya no esté en l
   assert.equal(ctx.entraEnMarcar(externa, esProg, true), false);
 });
 
-test("la pantalla de Hoy se la da a la tele y el botón escribe con escribirEstadoVenta", () => {
-  assert.match(src, /r==="tele" \? ventasMarcarCard\(S\.f\.vst\)/);
-  assert.match(src, /data-ss2="\$\{id\}\|\$\{k\}"/);
-  assert.match(src, /const marcaVenta = puedeAprobar\(\) && !!a\.sale/);
+test("la tele marca el estado solo en su cita con venta; la líder, en las del equipo", () => {
+  const me = { role: "tele", upline: "" };
+  const lider = { role: "tele", upline: "", lider: true };
+  const propia = { sale: true, agendo: "lucia", teleId: "lucia" };
+  const credito = { sale: true, agendo: "carly", teleId: "lucia" };
+  const deOtra = { sale: true, agendo: "carly", teleId: "carly" };
+  const externa = { sale: true, agendo: "ext", teleId: "ext" };
+  const servicio = { sale: true, tipoVisita: "servicio", agendo: "lucia", teleId: "lucia" };
+  assert.equal(ctx.teleVeEstadoEnCita(me, propia, "lucia", esProg), true);
+  assert.equal(ctx.teleVeEstadoEnCita(me, credito, "lucia", esProg), true);
+  assert.equal(ctx.teleVeEstadoEnCita(me, { sale: true, agendo: "lucia", teleId: "jho" }, "lucia", esProg), true);
+  assert.equal(ctx.teleVeEstadoEnCita(me, deOtra, "lucia", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita(me, externa, "lucia", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita(me, servicio, "lucia", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita(me, { sale: false, agendo: "lucia", teleId: "lucia" }, "lucia", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita({ role: "tele", upline: "jho" }, { sale: true, agendo: "ext", teleId: "ext" }, "ext", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita(lider, deOtra, "carly", esProg), true);
+  assert.equal(ctx.teleVeEstadoEnCita(lider, propia, "carly", esProg), true);
+  assert.equal(ctx.teleVeEstadoEnCita(lider, externa, "carly", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita(lider, servicio, "carly", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita({ role: "socio", tipo: "Socio distribuidor" }, propia, "lucia", esProg), false);
+  assert.equal(ctx.teleVeEstadoEnCita(null, propia, "lucia", esProg), false);
+});
+
+test("Hoy no trae Órdenes por marcar; la tele usa los mismos botones de la cita que el distribuidor", () => {
+  const hoy = src.slice(src.indexOf("function viewHoy"), src.indexOf("function pasadasCard"));
+  assert.doesNotMatch(hoy, /Órdenes por marcar/);
+  assert.doesNotMatch(hoy, /ventasMarcarCard/);
+  assert.doesNotMatch(hoy, /Estado de la orden/);
+  const ap = src.slice(src.indexOf("function openAppt"), src.indexOf("function viewPagos()"));
+  assert.equal(ap.split("Estado de la venta").length - 1, 1);
+  assert.doesNotMatch(ap, /Estado de la orden/);
+  assert.doesNotMatch(ap, /Órdenes por marcar/);
+  assert.match(ap, /const teleMarca = teleVeEstadoEnCita\(/);
+  assert.match(ap, /a\.sale && \(r!=="tele" \|\| teleMarca\)/);
+  assert.match(ap, /Object\.entries\(SALE_ST\)\.map\(\(\[k,l\]\)=>`<button type="button" class="opt \$\{/);
+  assert.match(ap, /data-ss="\$\{k\}"/);
   const fn = src.slice(src.indexOf("function escribirEstadoVenta"), src.indexOf("function escribirSinCom"));
   assert.match(fn, /payloadEstadoVenta\(status/);
   assert.match(fn, /\.update\(upd\)/);
@@ -92,6 +125,10 @@ test("la pantalla de Hoy se la da a la tele y el botón escribe con escribirEsta
   assert.match(sin, /payloadSinCom\(/);
   assert.match(sin, /\.update\(upd\)/);
   assert.doesNotMatch(sin, /nomVenta/);
-  assert.match(src, /escribirEstadoVenta\(id, b\.dataset\.ss\)/);
+  assert.match(ap, /escribirEstadoVenta\(id, b\.dataset\.ss\)/);
   assert.match(src, /await escribirEstadoVenta\(id, k\)/);
+  const ventas = src.slice(src.indexOf("function viewVentas"), src.indexOf("function viewLider"));
+  assert.match(ventas, /data-ss2=/);
+  assert.match(ventas, /Aprobada/);
+  assert.doesNotMatch(ventas, /Órdenes por marcar/);
 });
