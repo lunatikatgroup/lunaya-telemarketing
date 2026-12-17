@@ -127,15 +127,18 @@
     return { clave: "nuevo", texto: "Nuevo / pendiente", cubo: "pendiente" };
   }
 
-  /* Vista de trabajo de telemarketing. «llamar» (Por llamar) es la de todos los días:
-     nuevos y ya llamados que todavía no son cita. «Ya es cliente» no los quita.
-     Salen de ahí al pasar a cita o a no le interesa. */
+  /* La pantalla de Leads abre en «nuevo»: solo los que todavía no se han llamado.
+     «seguimiento» es el resto de Por llamar: ya se llamó (o no contesta) y todavía
+     no es cita ni No le interesa. «Ya es cliente» no los quita de ninguna de las dos.
+     «llamar» y «pendiente» siguen juntando nuevos + seguimiento (Por zona). */
   function pasaFiltro(lead, filtro) {
     const st = (lead && lead.status) || "nuevo";
-    const f = filtro || "llamar";
+    const f = filtro || "nuevo";
     if (!lead) return false;
     if (f === "todos") return true;
     if (f === "llamar" || f === "pendiente") return st !== "cita" && st !== "no_interesa" && !lead.apptId;
+    if (f === "seguimiento") return st !== "nuevo" && st !== "cita" && st !== "no_interesa" && !lead.apptId;
+    if (f === "nuevo") return st === "nuevo";
     return st === f;
   }
 
@@ -145,6 +148,8 @@
     const pendiente = pasaFiltro(lead, "llamar");
     return {
       pendiente,
+      enNuevos: pasaFiltro(lead, "nuevo"),
+      enSeguimiento: pasaFiltro(lead, "seguimiento"),
       yaSeLlamo: pasaFiltro(lead, "llamado"),
       yaCliente: !!(marca && marca.yaCliente),
       editable: !!lead,
