@@ -136,7 +136,12 @@ test("los conteos de todos, pendientes, con cita y ventas salen de la misma list
   const todo = vista();
   assert.equal(todo.total, 6);
   assert.equal(todo.cuentas.todos, 6);
-  assert.equal(todo.cuentas.pendiente, 3);
+  assert.equal(todo.cuentas.pendiente, 4);
+  assert.equal(todo.cuentas.otro, 0);
+  assert.ok(ids(vista({ cubo: "pendiente" })).includes("y1"), "ya es cliente y sin cita sigue en Pendientes");
+  assert.ok(ids(vista({ cubo: "pendiente" })).includes("c1"));
+  assert.ok(ids(vista({ cubo: "pendiente" })).includes("p1"));
+  assert.equal(ids(vista({ cubo: "pendiente" })).includes("v1"), false);
   assert.equal(todo.cuentas.cita, 1);
   assert.equal(todo.cuentas.venta, 1);
   const bronx = vista({ camp: "z:Nueva York" });
@@ -257,4 +262,98 @@ test("la tarjeta lista fecha, estado, conteo y filtros, y no muestra comisiones"
   assert.match(box.html, /<b>0<\/b><span>Ventas<\/span>/);
   assert.doesNotMatch(box.html, /Ana Pérez|Rosa Venta/);
   assert.doesNotMatch(box.html, /2%|1%|comisión/i);
+  assert.match(box.html, /data-lead="y1"/);
+  assert.match(box.html, /⚠️ Ya es cliente/);
+  assert.match(box.html, /data-adcubo="pendiente"/);
+  assert.match(box.html, /se puede agendar/);
+
+  box.S.f = { adCamp: "z:Nueva York", metaSub: "zona", adCubo: "pendiente" };
+  vm.runInNewContext(fn + "\nthis.html = leadsZonaCard(null, 'kat');", box);
+  assert.match(box.html, /Ana Pérez/);
+  assert.match(box.html, /Luis Gómez/);
+  assert.match(box.html, /data-lead="c1"/);
+  assert.match(box.html, /No contesta/);
+  assert.doesNotMatch(box.html, /Rosa Venta/);
+});
+
+test("un Ya se llamó sin cita sigue en Por llamar, con o sin marca de Ya es cliente", () => {
+  const josefina = {
+    kind: "jugador", code: "BR", name: "Josefina Estrella", tel: "3475550161", at: 200,
+    status: "llamado", socioId: "kat", volver: "2026-12-19",
+    intentos: [{ r: "ok", at: 180 }],
+    notes: "viernes xq mañana tiene el día ocupado (Gloris)\n⚠️ Ya es cliente · cuenta 2417275425594056 · NEW YORK · según base v15"
+  };
+  const sinNota = {
+    kind: "jugador", code: "BR", name: "Ana Sin Marca", tel: "7185550188", at: 80 * DIA,
+    status: "llamado", socioId: "kat", intentos: [{ r: "ok", at: 81 * DIA }], notes: "volver el viernes"
+  };
+  const cita = { kind: "jugador", code: "BR", name: "Ya Cita", tel: "7185550100", status: "cita", apptId: "apx", socioId: "kat" };
+  const no = { kind: "jugador", code: "BR", name: "No quiere", tel: "7185550109", status: "no_interesa", socioId: "kat" };
+  const ap = {
+    vieja: { phone: "7185550188", sale: true, saleStatus: "aprobada", status: "hecha", cuenta: "2417275425594056", city: "NEW YORK", tipoVisita: "", createdAt: 10 * DIA, when: 10 * DIA }
+  };
+  for (const lead of [josefina, sinNota]) {
+    assert.equal(LZ.pasaFiltro(lead, "nuevo"), false, lead.name + " no cabe en el filtro viejo de solo Nuevos");
+    assert.equal(LZ.pasaFiltro(lead, "llamar"), true);
+    assert.equal(LZ.pasaFiltro(lead, "llamado"), true);
+    assert.equal(LZ.pasaFiltro(lead, "pendiente"), true);
+    const seg = LZ.seguimientoTele(lead, ap);
+    assert.equal(seg.pendiente, true);
+    assert.equal(seg.yaSeLlamo, true);
+    assert.equal(seg.yaCliente, true);
+    assert.equal(seg.editable, true);
+    assert.equal(seg.asignable, true);
+    assert.equal(LZ.estadoDe(lead, null, true).cubo, "pendiente");
+    assert.equal(LZ.estadoDe(lead, null, true).clave, "llamado");
+  }
+  assert.equal(LZ.marcaYaCliente(josefina, {}).enNota, true);
+  assert.equal(LZ.avisoCliente(sinNota.tel, ap, "").cuenta, "2417275425594056");
+  assert.equal(LZ.avisoCliente(sinNota.tel, ap, "").lugar, "NEW YORK");
+  assert.equal(LZ.pasaFiltro(cita, "llamar"), false);
+  assert.equal(LZ.pasaFiltro(no, "llamar"), false);
+  assert.equal(LZ.seguimientoTele(no, {}).asignable, false);
+  assert.equal(LZ.seguimientoTele(cita, {}).asignable, false);
+
+  const r = LZ.armar({
+    uid: "kat",
+    juegos,
+    leads: { jo: josefina, sn: sinNota, ci: cita, no, n1: leads.n1 },
+    appts: ap,
+    cubo: "pendiente"
+  });
+  assert.deepEqual(r.lista.map(x => x.id).sort(), ["jo", "n1", "sn"]);
+  assert.equal(r.lista.find(x => x.id === "jo").yaCliente, true);
+  assert.equal(r.lista.find(x => x.id === "sn").yaCliente, true);
+  assert.equal(r.lista.every(x => x.cubo === "pendiente"), true);
+
+  const hoy = "2026-12-17";
+  const filas = [
+    { name: "futuro", status: "llamado", volver: "2026-12-19", at: 8 },
+    { name: "nuevo", status: "nuevo", at: 9 },
+    { name: "atrasado", status: "llamado", volver: "2026-12-16", at: 1 },
+    { name: "sin fecha", status: "llamado", at: 7 }
+  ].sort((a, b) => LZ.ordenPorLlamar(a, b, hoy));
+  assert.deepEqual(filas.map(x => x.name), ["atrasado", "nuevo", "sin fecha", "futuro"]);
+});
+
+test("la vista de Leads abre en Por llamar y el formulario sigue pudiendo agendar", () => {
+  const vista = juego.slice(juego.indexOf("function viewLeadsMeta"), juego.indexOf("function bindJuego()"));
+  const abierto = juego.slice(juego.indexOf("function openLead"), juego.indexOf("function openCampana"));
+  assert.match(vista, /S\.f\.lead \|\| "llamar"/);
+  assert.match(vista, /Por llamar/);
+  assert.match(vista, /Ya se llamó/);
+  assert.match(vista, /pasaFiltro/);
+  assert.match(vista, /g\.items\.length\?"open"/);
+  assert.doesNotMatch(vista, /g\.nuevos\?"open"/);
+  assert.match(vista, /id="lq"/);
+  assert.match(abierto, /id="ld-st"/);
+  assert.match(abierto, /id="ld-volver"/);
+  assert.match(abierto, /id="ld-cita"/);
+  assert.match(abierto, /Agendar cita/);
+  assert.match(abierto, /volver/);
+  assert.match(juego, /data-lead=/);
+  assert.match(html, /\["juego","Leads"\]/);
+  assert.doesNotMatch(html, /\["zona"|data-view="zona"|\["pendientes"/);
+  assert.match(zonaSrc, /function pasaFiltro/);
+  assert.doesNotMatch(zonaSrc, /onSnapshot|\.collection\(|firebase|firestore|S\.db|\.get\(/);
 });

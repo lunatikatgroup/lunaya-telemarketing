@@ -2,7 +2,7 @@
 const test = require("node:test");
 const fs = require("fs");
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, deleteDoc } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, deleteDoc } = require("firebase/firestore");
 
 let env;
 const OWNER = "lunatikatgroup@gmail.com";
@@ -61,6 +61,15 @@ test("mi perfil: solo el dueño lo ve y lo cambia", async () => {
     await assertFails(getDoc(doc(ctx(u, e), "members/seb/perfil/l1")));
     await assertFails(setDoc(doc(ctx(u, e), "members/seb/perfil/z"), { tipo: "contacto", nombre: "x", tel: "", correo: "", nota: "", at: 1 }));
   }
+});
+
+test("la tele guarda Volver a llamar en un lead y no puede cambiar de quién es", async () => {
+  const tele = ctx("tele1", "t@x.com");
+  const ref = doc(tele, "leads/abc_6195550101");
+  await assertSucceeds(updateDoc(ref, { status: "llamado", statusAt: 20, notes: "viernes", volver: "2026-12-19" }));
+  await assertSucceeds(updateDoc(ref, { volver: "" }));
+  await assertFails(updateDoc(ref, { volver: "2026-12-19", socioId: "tele1" }));
+  await assertFails(updateDoc(ref, { volver: "esto-no-es-una-fecha-valida-demasiado-larga" }));
 });
 
 test("listas propias: cada quien las suyas, empiezan vacías", async () => {
