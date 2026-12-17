@@ -545,6 +545,74 @@
     });
     return t;
   }
+  /* La lista de Recomprados ya está en memoria (crecompra). Cero lecturas.
+     Coincide por el id de la cuenta (ccliId) o por los dígitos del número de cuenta,
+     igual que la pantalla de Recomprados. El id del documento cuenta si es el número. */
+  function digitosCuenta(v) {
+    return String(v || "").replace(/\D/g, "");
+  }
+  function indiceRecompra(recompras) {
+    const ids = Object.create(null);
+    const cuentas = Object.create(null);
+    const list = !recompras ? [] : Array.isArray(recompras) ? recompras : Object.keys(recompras).map(function (k) {
+      return [k, recompras[k]];
+    });
+    list.forEach(function (e) {
+      let docId = "";
+      let r = null;
+      if (Array.isArray(e)) {
+        docId = e[0] != null ? String(e[0]) : "";
+        r = e[1] || {};
+      } else {
+        r = e || {};
+        docId = r.id != null ? String(r.id) : "";
+      }
+      if (r.ccliId) ids[String(r.ccliId)] = true;
+      const cuenta = digitosCuenta(r.cuenta);
+      if (cuenta) cuentas[cuenta] = true;
+      if (/^\d{4,20}$/.test(docId)) cuentas[docId] = true;
+    });
+    return { ids: ids, cuentas: cuentas };
+  }
+  function estaEnRecomprados(c, id, indice) {
+    if (!indice) return false;
+    c = c || {};
+    if (id != null && id !== "" && indice.ids[String(id)]) return true;
+    const cuenta = digitosCuenta(c.cuenta);
+    return !!(cuenta && indice.cuentas[cuenta]);
+  }
+  /* Resumen de cuentas atrasadas con lo que ya está en memoria. Cero lecturas.
+     Monto vencido: la cuota atrasada, con la misma regla de siempre.
+     Saldo total atrasado: el balance de esas mismas cuentas. No es la cuota:
+     a recompra se va el saldo de la cuenta.
+     Entran 0-30, 31-60 y 61+. Quedan fuera al día, las cerradas y quien ya está
+     en la lista de Recomprados (no sigue en 61+ ni en el atraso activo).
+     Una de postventa con días de atraso sigue contando, igual que la lista del tramo.
+     recompras es opcional: la lista ya cargada, como mapa o como filas. */
+  function vacioAtraso() {
+    return { n: 0, vencido: 0, saldo: 0 };
+  }
+  function resumenAtraso(cuentas, recompras) {
+    const indice = indiceRecompra(recompras);
+    const out = { g30: vacioAtraso(), g60: vacioAtraso(), g90: vacioAtraso(), total: vacioAtraso() };
+    (Array.isArray(cuentas) ? cuentas : []).forEach(function (e) {
+      const id = Array.isArray(e) ? e[0] : (e && e.id);
+      const c = (Array.isArray(e) ? e[1] : e) || null;
+      if (!c || c.etapa === "cerrado") return;
+      if (estaEnRecomprados(c, id, indice)) return;
+      const b = bucketOf(c.atraso);
+      if (!out[b]) return;
+      const vencido = vencidoDeCuenta(c);
+      const saldo = dinero(c.saldo);
+      out[b].n += 1;
+      out[b].vencido = dinero(out[b].vencido + vencido);
+      out[b].saldo = dinero(out[b].saldo + saldo);
+      out.total.n += 1;
+      out.total.vencido = dinero(out.total.vencido + vencido);
+      out.total.saldo = dinero(out.total.saldo + saldo);
+    });
+    return out;
+  }
   function armarReferencias(list) {
     const out = [];
     (Array.isArray(list) ? list : []).forEach(function (r) {
@@ -666,7 +734,7 @@
     digitsCard: digitsCard, maskCard: maskCard, formatCard: formatCard, safeHttps: safeHttps, safeMail: safeMail,
     mensajeCliente: mensajeCliente, parseTable: parseTable, sugerirTarjetas: sugerirTarjetas, enStaffCobranza: enStaffCobranza, revisionFecha: revisionFecha, nombreCompleto: nombreCompleto, nombreMasLargo: nombreMasLargo, asDate: asDate, money: money,
     RES_RECOMPRA: RES_RECOMPRA, esMarcaRecompra: esMarcaRecompra, idRecompra: idRecompra, detectarEnCuenta: detectarEnCuenta, textoListoRecomprado: textoListoRecomprado, armarRecompra: armarRecompra, pendienteRecompra: pendienteRecompra,
-    fechaChargeBackDe: fechaChargeBackDe, recompraDelMes: recompraDelMes, sumaRecompra: sumaRecompra, armarReferencias: armarReferencias,
+    fechaChargeBackDe: fechaChargeBackDe, recompraDelMes: recompraDelMes, sumaRecompra: sumaRecompra, resumenAtraso: resumenAtraso, indiceRecompra: indiceRecompra, estaEnRecomprados: estaEnRecomprados, armarReferencias: armarReferencias,
     RESERVA_PCT: RESERVA_PCT, RESERVA_EJEMPLO: RESERVA_EJEMPLO, reservaCuenta: reservaCuenta, evaluarReserva: evaluarReserva
   };
 });

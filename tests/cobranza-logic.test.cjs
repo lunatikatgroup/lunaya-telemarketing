@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const C = require("../cobranza/logic.js");
 
 test("el grupo sale de los días de atraso", () => {
@@ -230,4 +232,165 @@ test("la reserva usa el porcentaje del nivel, y 61+ va al 100%", () => {
   assert.equal(C.RESERVA_PCT[3], 0.18);
   assert.equal(C.RESERVA_PCT[8], 0.32);
   assert.equal(C.RESERVA_PCT[9], 0.42);
+});
+
+test("el saldo total atrasado suma la deuda de la cuenta por tramo y en total, y el monto vencido sigue siendo la cuota", () => {
+  const cinco = [1, 5, 12, 20, 30].map(dias => ({ atraso: dias, saldo: 2000, vencido: 100 }));
+  const c5 = C.resumenAtraso(cinco);
+  assert.equal(c5.g30.n, 5);
+  assert.equal(c5.g30.saldo, 10000);
+  assert.equal(c5.g30.vencido, 500);
+  assert.equal(c5.g60.n, 0);
+  assert.equal(c5.g60.saldo, 0);
+  assert.equal(c5.g90.n, 0);
+  assert.equal(c5.total.n, 5);
+  assert.equal(c5.total.saldo, 10000);
+  assert.equal(c5.total.vencido, 500);
+
+  const libro = C.resumenAtraso([
+    { nombre: "A", atraso: 10, saldo: 2000, vencido: 180 },
+    { nombre: "B", atraso: 31, saldo: 3000, vencido: 400 },
+    { nombre: "C", atraso: 60, saldo: 1500.25, vencido: 250.1 },
+    { nombre: "D", atraso: 61, saldo: 8000, vencido: 900 },
+    { nombre: "E", atraso: 120, saldo: 1200.1, vencido: 100.05 },
+    { nombre: "Al dia", atraso: 0, saldo: 50000, vencido: 0 },
+    { nombre: "Cerrada", etapa: "cerrado", atraso: 40, saldo: 9000, vencido: 800 },
+    { nombre: "Postventa", etapa: "postventa", atraso: 8, saldo: 300, vencido: 40 },
+    ["par", { atraso: 45, saldo: 10.1, vencido: 1.2 }]
+  ]);
+  assert.equal(libro.g30.n, 2);
+  assert.equal(libro.g30.saldo, 2300);
+  assert.equal(libro.g30.vencido, 220);
+  assert.equal(libro.g60.n, 3);
+  assert.equal(libro.g60.saldo, 4510.35);
+  assert.equal(libro.g60.vencido, 651.3);
+  assert.equal(libro.g90.n, 2);
+  assert.equal(libro.g90.saldo, 9200.1);
+  assert.equal(libro.g90.vencido, 1000.05);
+  assert.equal(libro.total.n, 7);
+  assert.equal(libro.total.saldo, 16010.45);
+  assert.equal(libro.total.vencido, 1871.35);
+  assert.equal(libro.total.saldo, libro.g30.saldo + libro.g60.saldo + libro.g90.saldo);
+  assert.equal(libro.total.vencido, libro.g30.vencido + libro.g60.vencido + libro.g90.vencido);
+  assert.equal(libro.total.saldo < 16010.45 + 50000, true);
+  assert.equal(libro.total.saldo < 16010.45 + 9000, true);
+
+  const sinCuota = C.resumenAtraso([{ atraso: 15, saldo: 2000, vencido: 0 }]);
+  assert.equal(sinCuota.g30.vencido, 0);
+  assert.equal(sinCuota.g30.saldo, 2000);
+
+  const sinCampo = C.resumenAtraso([{ atraso: 10, saldo: 500 }]);
+  assert.equal(sinCampo.g30.vencido, 500);
+  assert.equal(sinCampo.g30.saldo, 500);
+
+  const soloCuota = C.resumenAtraso([{ atraso: 10, vencido: 80, saldo: 0, balance: 99999 }]);
+  assert.equal(soloCuota.g30.vencido, 80);
+  assert.equal(soloCuota.g30.saldo, 0);
+
+  assert.equal(C.resumenAtraso([{ atraso: 30, saldo: 1, vencido: 1 }]).g30.n, 1);
+  assert.equal(C.resumenAtraso([{ atraso: 31, saldo: 1, vencido: 1 }]).g60.n, 1);
+  assert.equal(C.resumenAtraso([{ atraso: 60, saldo: 1, vencido: 1 }]).g60.n, 1);
+  assert.equal(C.resumenAtraso([{ atraso: 61, saldo: 1, vencido: 1 }]).g90.n, 1);
+  assert.equal(C.resumenAtraso([{ atraso: -4, saldo: 80, vencido: 80 }]).total.n, 0);
+
+  const vacio = C.resumenAtraso([]);
+  assert.equal(vacio.total.n, 0);
+  assert.equal(vacio.total.saldo, 0);
+  assert.equal(vacio.total.vencido, 0);
+  assert.equal(vacio.g30.saldo, 0);
+  assert.equal(C.resumenAtraso(null).total.n, 0);
+
+  const orig = { atraso: 5, saldo: 2000, vencido: 100 };
+  C.resumenAtraso([orig]);
+  assert.equal(orig.saldo, 2000);
+  assert.equal(orig.vencido, 100);
+
+  const neg = C.resumenAtraso([{ atraso: 20, saldo: -5, vencido: -8 }]);
+  assert.equal(neg.g30.saldo, 0);
+  assert.equal(neg.g30.vencido, 0);
+  assert.equal(neg.g30.n, 1);
+});
+
+test("quien ya está en Recomprados sale de 61+ y no suma en el atraso activo", () => {
+  const cuentas = [
+    ["deniss", { nombre: "Deniss", cuenta: "111", atraso: 95, saldo: 8000, vencido: 900, notasHy: "financiado por el distribuidor" }],
+    ["otra", { nombre: "Otra", cuenta: "2906-2995", atraso: 80, saldo: 1500, vencido: 200 }],
+    ["sigue", { nombre: "Sigue", cuenta: "55556666", atraso: 70, saldo: 2000, vencido: 100 }],
+    ["mes", { nombre: "Solo carta", cuenta: "44445555", atraso: 61, saldo: 3000, vencido: 250, notasHy: "charge back letter" }],
+    ["g30ok", { nombre: "Al día de cuota", cuenta: "33334444", atraso: 12, saldo: 2000, vencido: 80 }],
+    ["g30ya", { nombre: "Ya recomprada joven", cuenta: "7777-8888", atraso: 10, saldo: 500, vencido: 40 }]
+  ];
+  const recomp = {
+    "29062995": { id: "29062995", cuenta: "2906-2995", ccliId: "deniss", resultado: "pagando", saldo: 8000 },
+    "77778888": { cuenta: "77778888", resultado: "sin_contactar", saldo: 500 }
+  };
+  const idx = C.indiceRecompra(recomp);
+  assert.equal(C.estaEnRecomprados(cuentas[0][1], "deniss", idx), true);
+  assert.equal(C.estaEnRecomprados(cuentas[1][1], "otra", idx), true);
+  assert.equal(C.estaEnRecomprados(cuentas[2][1], "sigue", idx), false);
+  assert.equal(C.estaEnRecomprados(cuentas[3][1], "mes", idx), false);
+  assert.equal(C.estaEnRecomprados({ cuenta: "12" }, "x", C.indiceRecompra({ ab12cd: { cuenta: "", ccliId: "" } })), false);
+
+  const r = C.resumenAtraso(cuentas, recomp);
+  assert.equal(r.g90.n, 2);
+  assert.equal(r.g90.saldo, 5000);
+  assert.equal(r.g90.vencido, 350);
+  assert.equal(r.g30.n, 1);
+  assert.equal(r.g30.saldo, 2000);
+  assert.equal(r.g30.vencido, 80);
+  assert.equal(r.g60.n, 0);
+  assert.equal(r.total.n, 3);
+  assert.equal(r.total.saldo, 7000);
+  assert.equal(r.total.vencido, 430);
+  assert.equal(r.total.saldo < 7000 + 8000, true);
+  assert.equal(r.total.saldo < 7000 + 1500, true);
+  assert.equal(r.total.saldo < 7000 + 500, true);
+
+  const sinLista = C.resumenAtraso(cuentas);
+  assert.equal(sinLista.g90.n, 4);
+  assert.equal(sinLista.g90.saldo, 14500);
+  assert.equal(sinLista.g90.vencido, 1450);
+  assert.equal(sinLista.total.saldo, 14500 + 2000 + 500);
+
+  const porId = C.resumenAtraso(
+    [["cli-1", { cuenta: "99990000", atraso: 100, saldo: 4000, vencido: 10 }]],
+    [{ id: "doc-sin-digitos", ccliId: "cli-1", cuenta: "" }]
+  );
+  assert.equal(porId.g90.n, 0);
+  assert.equal(porId.total.saldo, 0);
+  assert.equal(porId.total.vencido, 0);
+});
+
+test("cobranza muestra el saldo total atrasado junto al monto vencido, sin pestaña nueva y sin tocar Pagos", () => {
+  const root = path.join(__dirname, "..");
+  const ver = fs.readFileSync(path.join(root, "version.txt"), "utf8").trim();
+  const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(root, "cobranza/index.html"), "utf8");
+  assert.match(index, new RegExp('const APP_VER = "' + ver + '"'));
+  assert.match(html, new RegExp("logic\\.js\\?v=" + ver));
+  assert.equal(html.includes("Saldo total atrasado"), true);
+  assert.equal(html.includes(">Monto vencido<"), true);
+  assert.equal(html.includes("Total atrasado"), true);
+  assert.equal(html.includes("cuotas atrasadas"), true);
+  assert.equal(html.includes("deuda de estas cuentas, no la cuota"), true);
+  assert.equal(html.includes("Quien ya está en Recomprados no sale en 61+ ni suma en estos totales."), true);
+  assert.equal(html.includes("Quien ya está en Recomprados no sale en esta lista."), true);
+  assert.equal(html.includes("estaEnRecomprados"), true);
+  const menuStart = html.indexOf("const MENU = ");
+  const menu = html.slice(menuStart, html.indexOf(";", menuStart));
+  assert.equal((menu.match(/\["/g) || []).length, 10);
+  assert.equal(menu.includes('["pagos","Pagos/Actividad"'), true);
+  assert.equal(menu.includes("Saldo"), false);
+  const pagos = html.slice(html.indexOf("function vPagos("), html.indexOf("function notasTarjeta("));
+  assert.equal(pagos.includes("resumenAtraso"), false);
+  assert.equal(pagos.includes("Saldo total"), false);
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let m, n = 0;
+  while ((m = re.exec(html))) {
+    if (/\bsrc\s*=/i.test(m[1] || "")) continue;
+    if (!m[2].trim()) continue;
+    n += 1;
+    assert.doesNotThrow(() => { new Function(m[2]); }, "el script de cobranza no parsea");
+  }
+  assert.equal(n >= 1, true);
 });

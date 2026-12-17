@@ -79,7 +79,7 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202612171945"></script>
+<script src="logic.js?v=202612172250"></script>
 <script src="../transfer.js?v=202611291323"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
@@ -259,8 +259,10 @@ function pasaFiltro(id,c){
   if (S.f.tono==="verde" && t!=="verde") return false;
   return pasaQuery(c);
 }
-function enBucket(c,g){ return c.etapa!=="cerrado" && bucketOf(c)===g; }
-const countB = g => Object.values(S.cli).filter(c => enBucket(c,g) && (!S.f.mios || esMio(c))).length;
+/* Quien ya está en Recomprados (lista ya cargada) no sigue en la cartera activa: ni en 61+ ni en 0-30 o 31-60. */
+function idxRecomp(){ return L.indiceRecompra(S.recomp); }
+function enBucket(id,c,g,idx){ return !!c && c.etapa!=="cerrado" && bucketOf(c)===g && !L.estaEnRecomprados(c, id, idx || idxRecomp()); }
+const countB = g => { const idx = idxRecomp(); return Object.entries(S.cli).filter(([id,c]) => enBucket(id,c,g,idx) && (!S.f.mios || esMio(c))).length; };
 function tabCount(k){
   if (k==="g30"||k==="g60"||k==="g90") return countB(k);
   if (k==="rmes") return recMes(0).length;
@@ -305,7 +307,7 @@ function filtros(){
 }
 function cItem(id, c, extra){
   const t = tono(id, c); const g = bucketOf(c);
-  const sub = [c.cuenta ? "Cta "+esc(c.cuenta) : "", c.producto ? esc(c.producto) : "", `<b>${+c.atraso||0} días</b>`, "vence "+money(vencidoDe(c)), mensualDe(c) ? "mensual "+money(mensualDe(c)) : ""].filter(Boolean).join(" · ");
+  const sub = [c.cuenta ? "Cta "+esc(c.cuenta) : "", c.producto ? esc(c.producto) : "", `<b>${+c.atraso||0} días</b>`, "cuota vencida "+money(vencidoDe(c)), "saldo cuenta "+money(+c.saldo||0), mensualDe(c) ? "mensual "+money(mensualDe(c)) : ""].filter(Boolean).join(" · ");
   const calls = llamadasDe(id,c); const ult = ultimoDe(id,c);
   const tags = [c.etapa==="postventa"?`<span class="tag tg-acc">Postventa</span>`:`<span class="tag ${g==="aldia"?"tg-good":g==="g30"?"tg-warn":"tg-bad"}">${GRUPOS[g]}</span>`,
     L.esSkip(c)?`<span class="tag tg-bad">SKIP</span>`:"", c.skipLlamo?`<span class="tag tg-mute">Ya llamó a Hy Cite</span>`:"", L.esUpdate(c)?`<span class="tag tg-blue">UPDATE ${L.updateAprobado(c)?"aprobado":"por aprobar"}${c.updateMonto?" · "+money(c.updateMonto):""}</span>`:"",
@@ -323,15 +325,35 @@ function cItem(id, c, extra){
 }
 function textoDe(c){ return L.mensajeCliente({nombre:c.nombre, cuenta:c.cuenta, producto:c.producto||c.pedido, saldo:c.saldo, mensual:mensualDe(c), vencido:vencidoDe(c), atraso:c.atraso, pagosAtras:c.pagosAtras, proxVence:c.proxVence, updateOn:c.updateOn, updateMonto:c.updateMonto, updateAprobado:c.updateAprobado, payLink:c.payLink, skip:c.skip}, first(nameOf(S.email))||"Cobranza"); }
 
+/* Resumen general y por tramo. Usa las cuentas ya cargadas: no pide nada a Firestore. */
+function resumenAtrasoCard(actual){
+  const idx = idxRecomp();
+  const entries = Object.entries(S.cli).filter(([id,c]) => c && c.etapa !== "cerrado" && !L.estaEnRecomprados(c, id, idx));
+  const r = L.resumenAtraso(entries, S.recomp);
+  /* La cuota vencida se suma como antes (sin redondear de otra forma), para que el monto vencido no se mueva. El saldo sale del balance de la cuenta. Recomprados no entran. */
+  ["g30","g60","g90"].forEach(k => { r[k].vencido = entries.filter(([,c]) => bucketOf(c)===k).reduce((t,[,c]) => t+vencidoDe(c), 0); });
+  r.total.vencido = r.g30.vencido + r.g60.vencido + r.g90.vencido;
+  const filas = [["g30","0–30"],["g60","31–60"],["g90","61+"],["total","Total atrasado"]];
+  const rows = filas.map(([k, lab]) => {
+    const t = r[k];
+    const on = k === actual;
+    return `<tr style="${on?"background:var(--soft);":""}"><td><b>${lab}</b>${on?` <span class="note">· este tramo</span>`:""}</td><td class="n">${t.n}</td><td class="n">${money(t.vencido)}</td><td class="n"><b>${money(t.saldo)}</b></td></tr>`;
+  }).join("");
+  return `<div class="card"><h2>Cuentas atrasadas</h2>
+    <p class="note" style="margin-top:-6px">El <b>monto vencido</b> es la suma de las cuotas atrasadas. El <b>saldo total atrasado</b> es la deuda completa de esas mismas cuentas: a recompra se va el saldo de la cuenta, no la cuota. Son las cuentas ya cargadas. Al día, cerradas y quien ya está en Recomprados no entran. Quien ya está en Recomprados no sale en 61+ ni suma en estos totales.</p>
+    <div class="tbl"><table><tr><th>Tramo</th><th class="n">Cuentas</th><th class="n">Monto vencido</th><th class="n">Saldo total atrasado</th></tr>${rows}</table></div></div>`;
+}
 function vBucket(){
   const g = S.view;
+  const idx = idxRecomp();
   const all = Object.entries(S.cli);
-  const Lst = all.filter(([id,c]) => enBucket(c,g) && pasaFiltro(id,c)).sort((a,b) => (b[1].atraso||0)-(a[1].atraso||0) || String(a[1].nombre||"").localeCompare(String(b[1].nombre||"")));
-  const otros = (S.f.q||"").trim() ? all.filter(([id,c]) => !enBucket(c,g) && pasaFiltro(id,c)).slice(0,40) : [];
-  const saldo = Lst.reduce((t,[,c]) => t+vencidoDe(c), 0);
-  return `<div class="card">${filtros()}<div class="tiles" style="margin-top:10px"><div class="tile"><b>${Lst.length}</b><span>Cuentas</span></div><div class="tile"><b>${money(saldo)}</b><span>Vencido</span></div><div class="tile"><b>${Lst.filter(([,c]) => c.promesa?.fecha && !c.promesa.ok).length}</b><span>Promesas</span></div><div class="tile"><b>${Lst.filter(([id,c]) => tono(id,c)==="rojo").length}</b><span>En skip</span></div></div>
+  const Lst = all.filter(([id,c]) => enBucket(id,c,g,idx) && pasaFiltro(id,c)).sort((a,b) => (b[1].atraso||0)-(a[1].atraso||0) || String(a[1].nombre||"").localeCompare(String(b[1].nombre||"")));
+  const otros = (S.f.q||"").trim() ? all.filter(([id,c]) => !enBucket(id,c,g,idx) && !L.estaEnRecomprados(c, id, idx) && pasaFiltro(id,c)).slice(0,40) : [];
+  const montoVencido = Lst.reduce((t,[,c]) => t+vencidoDe(c), 0);
+  const saldoCuentas = L.resumenAtraso(Lst.map(([,c]) => c))[g].saldo;
+  return `${resumenAtrasoCard(g)}<div class="card">${filtros()}<div class="tiles" style="margin-top:10px"><div class="tile"><b>${Lst.length}</b><span>Cuentas</span></div><div class="tile"><b>${money(montoVencido)}</b><span>Monto vencido</span><small>cuotas atrasadas de esta lista</small></div><div class="tile"><b>${money(saldoCuentas)}</b><span>Saldo total atrasado</span><small>deuda de estas cuentas, no la cuota</small></div><div class="tile"><b>${Lst.filter(([,c]) => c.promesa?.fecha && !c.promesa.ok).length}</b><span>Promesas</span></div><div class="tile"><b>${Lst.filter(([id,c]) => tono(id,c)==="rojo").length}</b><span>En skip</span></div></div>
     <div class="row" style="margin-top:10px"><button class="btn small" id="add-c">Agregar cliente</button>${isOwner()||isBot()?`<button class="btn small dark" id="imp">Importar CSV o JSON</button>`:""}<button class="btn small ghost" id="imp-portal">Pegar lista del portal</button></div></div>
-    <div class="card"><h2>${GRUPOS[g]} <span class="note">${Lst.length}</span></h2>${Lst.length?`<div class="list">${Lst.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">No hay cuentas en este grupo con ese filtro.</div>`}</div>
+    <div class="card"><h2>${GRUPOS[g]} <span class="note">${Lst.length}</span></h2>${g==="g90"?`<p class="note" style="margin-top:-6px">Quien ya está en Recomprados no sale en esta lista. Sigue en la pestaña Recomprados.</p>`:""}${Lst.length?`<div class="list">${Lst.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">No hay cuentas en este grupo con ese filtro.</div>`}</div>
     ${otros.length?`<div class="card"><h2>También coincide <span class="note">${otros.length}</span></h2><div class="list">${otros.map(([id,c]) => cItem(id,c)).join("")}</div></div>`:""}`;
 }
 /* ===== Recompra del mes =====
@@ -398,7 +420,7 @@ function vHoy(){
   h += `<div class="card"><h2>Llamar hoy</h2>${llamar.length?`<div class="list">${llamar.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">No hay llamadas pendientes para hoy.</div>`}</div>`;
   h = `<button type="button" class="card" data-goreserva style="display:block;width:100%;text-align:left;cursor:pointer"><b>Reserva requerida</b><div class="note">Fórmula del manual y los pasos para bajarla. La cifra del 29 nov 2026 queda marcada como ejemplo de ese reporte.</div></button>` + h;
   { const rm = recMes(0); const tot = L.sumaRecompra(rm); if (rm.length) h = `<button type="button" class="card" data-gorm="1" style="display:block;width:100%;text-align:left;border:2px solid #b91c1c;background:#fef2f2;cursor:pointer"><b style="color:#b91c1c">🔥 ${rm.length} cliente(s) en la recompra de este mes</b><div class="note">${money(tot.vencido)} vencido · ${money(tot.saldo)} de saldo, que es lo que iría a recompra. El número incluye a quienes ya cruzaron y a quienes tienen carta de charge back este mes.</div></button>` + h; }
-  h = rechazosCard() + h;
+  h = rechazosCard() + resumenAtrasoCard("") + h;
   if (isOwner()) h += ventasCard(nv);
   return h;
 }
