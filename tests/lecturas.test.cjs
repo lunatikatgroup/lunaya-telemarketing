@@ -9,7 +9,7 @@ const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 /* ---------- Qué se escucha en cada pantalla ---------- */
-const VISTAS = ["hoy", "registrar", "citas", "grupo", "pagos", "cobros", "equipo", "lider", "ranking", "kag", "juego", "inv", "cobra", "reclut", "trans"];
+const VISTAS = ["hoy", "registrar", "citas", "grupo", "pagos", "cobros", "equipo", "lider", "ranking", "kag", "juego", "inv", "cobra", "reclut", "trans", "ventas"];
 const ROLES = {
   tele: { role: "tele" }, admin: { role: "admin" }, socio: { role: "socio" },
   owner: { role: "admin", isOwner: true }, bot: { role: "bot", bot: true }, pendiente: { role: "pendiente" }
@@ -91,7 +91,7 @@ test("quién escucha qué y dónde (invitaciones, listas, canceladas)", () => {
   assert.deepEqual(por("equipo"), ["invites:todas"]);
   assert.deepEqual(por("grupo"), ["invites:todas"]);
   assert.deepEqual(por("lider"), ["invites:todas"]);
-  for (const v of ["hoy", "registrar", "citas", "pagos", "cobros", "ranking", "kag", "inv", "cobra", "reclut", "trans"]) assert.deepEqual(por(v), [], v);
+  for (const v of ["hoy", "registrar", "citas", "pagos", "cobros", "ranking", "kag", "inv", "cobra", "reclut", "trans", "ventas"]) assert.deepEqual(por(v), [], v);
 });
 
 test("el latido de presencia sigue muy por debajo de los 60 min que usa 'En vivo'", () => {

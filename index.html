@@ -214,29 +214,30 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612172250"></script>
-<script src="anuncios.js?v=202612172250"></script>
-<script src="tabla.js?v=202612172250"></script>
-<script src="historia.js?v=202612172250"></script>
-<script src="credito.js?v=202612172250"></script>
-<script src="portal-listas.js?v=202612172250"></script>
-<script src="referidos.js?v=202612172250"></script>
-<script src="origen.js?v=202612172250"></script>
-<script src="lecturas.js?v=202612172250"></script>
-<script src="perfil.js?v=202612172250"></script>
-<script src="propio.js?v=202612172250"></script>
-<script src="leads-zona.js?v=202612172250"></script>
-<script src="juego.js?v=202612172250"></script>
-<script src="depositos.js?v=202612172250"></script>
-<script src="canceladas.js?v=202612172250"></script>
-<script src="transfer.js?v=202612172250"></script>
-<script src="inventario.js?v=202612172250"></script>
-<script src="ideas.js?v=202612172250"></script>
-<script src="detalle-tele.js?v=202612172250"></script>
+<script src="demo.js?v=202612172345"></script>
+<script src="anuncios.js?v=202612172345"></script>
+<script src="tabla.js?v=202612172345"></script>
+<script src="historia.js?v=202612172345"></script>
+<script src="credito.js?v=202612172345"></script>
+<script src="portal-listas.js?v=202612172345"></script>
+<script src="referidos.js?v=202612172345"></script>
+<script src="origen.js?v=202612172345"></script>
+<script src="lecturas.js?v=202612172345"></script>
+<script src="perfil.js?v=202612172345"></script>
+<script src="propio.js?v=202612172345"></script>
+<script src="leads-zona.js?v=202612172345"></script>
+<script src="juego.js?v=202612172345"></script>
+<script src="depositos.js?v=202612172345"></script>
+<script src="canceladas.js?v=202612172345"></script>
+<script src="transfer.js?v=202612172345"></script>
+<script src="inventario.js?v=202612172345"></script>
+<script src="ideas.js?v=202612172345"></script>
+<script src="detalle-tele.js?v=202612172345"></script>
+<script src="ventas.js?v=202612172345"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612172250";
+const APP_VER = "202612172345";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -856,7 +857,8 @@ const ICONS = {
   depositos:'<path d="M12 1v2.1C9.2 3.5 7 5.2 7 7.8c0 2.9 2.5 4 5.2 4.7 2.4.6 3.3 1.2 3.3 2.4 0 1.3-1.3 2.1-3.3 2.1-2.2 0-3.4-1-3.6-2.5H6.2c.2 2.7 2.3 4.4 5.8 4.8V23h2v-2.1c2.9-.4 4.9-2.1 4.9-4.6 0-3.1-2.6-4.1-5.4-4.8-2.3-.6-3.1-1.1-3.1-2.2 0-1.1 1.1-1.9 2.9-1.9 1.8 0 2.8.9 3 2.2h2.6c-.2-2.4-1.9-4.1-4.9-4.5V1z" fill="currentColor"/>',
   trans:'<path fill="currentColor" d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-7 9v-2c0-2.2 3.1-4 7-4s7 1.8 7 4v2z"/>',
   equipo:'<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.6-7 4v3h14v-3c0-2.4-3.7-4-7-4zm8 0c-.5 0-1 0-1.5.1 1.5.9 2.5 2.2 2.5 3.9v3h5v-3c0-2.2-3.4-4-6-4z" fill="currentColor"/>',
-  inv:'<path fill="currentColor" d="M3 7l9-4 9 4v10l-9 4-9-4zm9 2.2L6.2 7 12 4.8 17.8 7zM5 8.8v6.7l6 2.7V11.5zm8 9.4l6-2.7V8.8l-6 2.7z"/>'
+  inv:'<path fill="currentColor" d="M3 7l9-4 9 4v10l-9 4-9-4zm9 2.2L6.2 7 12 4.8 17.8 7zM5 8.8v6.7l6 2.7V11.5zm8 9.4l6-2.7V8.8l-6 2.7z"/>',
+  ventas:'<path fill="currentColor" d="M4 4h16v2H4zm0 5h10v2H4zm0 5h10v2H4zm0 5h7v2H4zm12.2-6.8 1.4 1.4 3.4-4.2 1.6 1.3-5 6.2-3-3z"/>'
 };
 function sinTele(){ return !S.isOwner && S.me?.sinTele === true; }
 function staffCob(m){ const em = String(m && m.email || "").toLowerCase(); return !!(em && S.cconfig && S.cconfig.staff && S.cconfig.staff[em]); }
@@ -866,6 +868,12 @@ function veCobranza(){
   const staff = S.cconfig && S.cconfig.staff;
   if (window.Cobranza && Cobranza.enStaffCobranza) return Cobranza.enStaffCobranza(email, staff);
   return !!(staff && email && Object.prototype.hasOwnProperty.call(staff, email));
+}
+/* Ventas: la líder del programa y Dirección. Un distribuidor no entra, aunque también sea líder. */
+function veVentasEspacio(r){
+  if (typeof isDist==="function" && isDist()) return false;
+  if (window.Ventas && window.Ventas.puedeVer) return window.Ventas.puedeVer({ role: r, lider: !!(S.me && S.me.lider), upline: (S.me && S.me.upline) || "", tipo: (S.me && S.me.tipo) || "", isOwner: !!S.isOwner });
+  return r==="admin" || (r==="tele" && !!(S.me && S.me.lider) && !(S.me && S.me.upline));
 }
 function tabsFor(r){
   if (sinTele()) return veCobranza() ? [["cobra","Cobranza"]] : [];
@@ -884,6 +892,10 @@ function tabsFor(r){
   if (veCobranza() && !tabs.some(t => t[0]==="cobra")) tabs = tabs.concat([["cobra","Cobranza"]]);
   if (typeof veInventario==="function" && veInventario() && !tabs.some(t => t[0]==="inv")) tabs.push(["inv","Inventario"]);
   if (typeof viewIdeas==="function" && tabs.length && !tabs.some(t => t[0]==="ideas")){ const n = ideasNuevas(); tabs.push(["ideas", "💡 Ideas" + (n ? " ("+n+")" : "")]); }
+  if (veVentasEspacio(r) && tabs.length && !tabs.some(t => t[0]==="ventas")){
+    const i = tabs.findIndex(t => t[0]==="hoy");
+    tabs.splice(i >= 0 ? i + 1 : 0, 0, ["ventas","Ventas"]);
+  }
   return tabs;
 }
 function syncNavHints(){
@@ -1928,7 +1940,7 @@ function render(){
   const needsWorld = (S.view==="registrar") || (S.view==="citas" && r==="tele");
   if (S.view==="registrar" && (r==="tele" || r==="admin")) html += enVivoCard();
   if (needsWorld && !worldOk()) html += worldPicker();
-  else html += ({hoy:viewHoy, ideas:(() => viewIdeas()), registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : r==="tele" ? viewPagosTele : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`), cancel:(() => window.viewCanceladas ? viewCanceladas() : `<div class="card empty">Cargando…</div>`), inv:(() => window.viewInventario ? viewInventario() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
+  else html += ({hoy:viewHoy, ideas:(() => viewIdeas()), registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : r==="tele" ? viewPagosTele : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ventas:viewVentas, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`), cancel:(() => window.viewCanceladas ? viewCanceladas() : `<div class="card empty">Cargando…</div>`), inv:(() => window.viewInventario ? viewInventario() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
   main.innerHTML = html; bindCommon(); setTimeout(() => { try { avisoReporteDia(); } catch {} }, 3000); setTimeout(mostrarNovedades, 1200); refreshChat(); if (S.view==="juego" && window.bindJuego) bindJuego(); if ((S.view==="depositos" || (S.view==="pagos" && S.f.pagSec==="depositos")) && window.bindDepositos) bindDepositos(); if (S.view==="trans" && window.bindTransferidos) bindTransferidos(); if ((S.view==="cancel" || (S.view==="juego" && S.f.leadArea==="cancel")) && window.bindCanceladas) bindCanceladas(); if (S.view==="inv" && window.bindInventario) bindInventario(); if (S.view==="ideas" && window.bindIdeas) bindIdeas(); if (window.bindDemo) bindDemo();
   if (S.openAppt && S.appts[S.openAppt] && !!S.appts[S.openAppt]._priv !== S.openPrivState && !document.querySelector(".modal input:focus,.modal textarea:focus")) openAppt(S.openAppt);
   if (fid){ const el = document.getElementById(fid); if (el){ el.focus(); if (sel && "setSelectionRange" in el) try { el.setSelectionRange(sel[0], sel[1]); } catch {} } }
@@ -1939,7 +1951,7 @@ function bindHeader(){
   const b = document.getElementById("me-btn"); if (b) b.onclick = openProfile; }
 function renderHeader(r){
   const first = (S.me?.name||"").split(" ")[0];
-  const T = {hoy: r==="admin" ? "Resultados del equipo" : (first ? `Hola, ${first}` : "Hoy"), registrar:"Registrar llamadas", citas: r==="socio"?"Mis citas":"Citas", pagos:"Ventas y comisiones", cobros:"Cobros a distribuidores", kag:"Agenda de Katerine", ranking:"Ranking del equipo", equipo:"Equipo", lider:"Mi equipo de telemarketing", juego:"Leads", depositos:"Depósitos pendientes", trans:"Mis clientes transferidos", cancel:"Ventas canceladas", cobra:"Cobranza y postventa", reclut:"Reclutamiento", inv:"Inventario"};  const Sb = {hoy: r==="admin" ? "Efectividad de cada telemarketer y de cada socio." : r==="tele" ? "Tu actividad y tu efectividad." : "Tus citas, demostraciones y ventas.", registrar:"Toca un botón por cada llamada que hagas. Los contactos se quedan en el Drive del socio.", citas:"Hora de San Diego. Toca una cita para marcar el resultado.", pagos:"Ventas por persona y comisión de cada telemarketer.", equipo:"Accesos, roles, metas y comisiones.", ranking:"Quién va adelante este mes. ¡A ponerse en la pila!", lider:"Efectividad y comisiones de cada telemarketer. Solo tú y Katerine ven esta pantalla.", juego:"Leads Meta, cartuchos y niveles de crédito. Cada área guarda sus llamadas.", depositos:"Quién le debe un depósito a Katerine, cuánto y cuántos son.", trans:"Clientes que Katerine te pasó. Anota la visita, el servicio y el pago automático.", cancel:"Cancelaciones de tu distribución. No incluyen las de Katerine.", cobra:"Cuentas, entregas y pagos.", reclut:"Candidatas del equipo.", inv:"Existencias, movimientos y pedidos a Hy Cite. Lo ven Katerine, Andrés y la cuenta de bots."};
+  const T = {hoy: r==="admin" ? "Resultados del equipo" : (first ? `Hola, ${first}` : "Hoy"), registrar:"Registrar llamadas", citas: r==="socio"?"Mis citas":"Citas", pagos:"Ventas y comisiones", cobros:"Cobros a distribuidores", kag:"Agenda de Katerine", ranking:"Ranking del equipo", equipo:"Equipo", lider:"Mi equipo de telemarketing", juego:"Leads", depositos:"Depósitos pendientes", trans:"Mis clientes transferidos", cancel:"Ventas canceladas", cobra:"Cobranza y postventa", reclut:"Reclutamiento", inv:"Inventario", ventas:"Ventas"};  const Sb = {hoy: r==="admin" ? "Efectividad de cada telemarketer y de cada socio." : r==="tele" ? "Tu actividad y tu efectividad." : "Tus citas, demostraciones y ventas.", registrar:"Toca un botón por cada llamada que hagas. Los contactos se quedan en el Drive del socio.", citas:"Hora de San Diego. Toca una cita para marcar el resultado.", pagos:"Ventas por persona y comisión de cada telemarketer.", equipo:"Accesos, roles, metas y comisiones.", ranking:"Quién va adelante este mes. ¡A ponerse en la pila!", lider:"Efectividad y comisiones de cada telemarketer. Solo tú y Katerine ven esta pantalla.", juego:"Leads Meta, cartuchos y niveles de crédito. Cada área guarda sus llamadas.", depositos:"Quién le debe un depósito a Katerine, cuánto y cuántos son.", trans:"Clientes que Katerine te pasó. Anota la visita, el servicio y el pago automático.", cancel:"Cancelaciones de tu distribución. No incluyen las de Katerine.", cobra:"Cuentas, entregas y pagos.", reclut:"Candidatas del equipo.", inv:"Existencias, movimientos y pedidos a Hy Cite. Lo ven Katerine, Andrés y la cuenta de bots.", ventas:"Todas las telemarketers, del 1 al 15 o del 16 al fin de mes."};
   if (!S.authUser){ $("#title").textContent = "Bienvenidos"; $("#subtitle").textContent = "El sistema de telemarketing del equipo Lunaya."; $("#who").innerHTML = ""; pintarAtras(); return; }
   if (r==="nuevo"||r==="pendiente"){ $("#title").textContent = "Te damos la bienvenida a Lunaya"; $("#subtitle").textContent = "Registra tu nombre para entrar."; }
   else { $("#title").textContent = (S.view==="pagos" && r==="tele") ? "Pagos" : (T[S.view] || ""); $("#subtitle").textContent = (S.view==="pagos" && r==="tele") ? "" : (Sb[S.view] || "");
@@ -3456,6 +3468,68 @@ function citasEquipoCard(){ const tl = telesLunaya(); const f = S.f.lt || ""; co
     <div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${!f?"on":""}" data-lt="">Todas (${todasN})</button>${tl.map(t => `<button type="button" class="chip ${f===t.id?"on":""}" data-lt="${esc(t.id)}">${esc(firstName2(t.name))}${conN?` (${nDe(t.id)})`:""}</button>`).join("")}</div>
     ${vis.length ? `<div class="list">${vis.map(([id,a]) => `<div><div class="note" style="margin:0 0 3px 4px">📞 Sacó <b>${esc(memberName(a.agendo))}</b>${a.teleId!==a.agendo?` · crédito a ${esc(memberName(a.teleId))}`:""}${a.rehechoPor?` · reagendada por ${esc(memberName(a.rehechoPor))}`:""} · ${fmt(a.rehechoAt||a.createdAt||a.when,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>${apptItem(id,a)}</div>`).join("")}</div>${resto>0?`<button type="button" class="btn small ghost" data-ceqmas="1" style="margin-top:8px">Ver las ${resto} restantes</button>`:""}` : `<div class="empty">${vacio}</div>`}</div>`; }
 const firstName2 = n => String(n||"").trim().split(/\s+/)[0];
+/* Pantalla Ventas: mes y quincena, todas las telemarketers del programa.
+   Solo usa S.members y S.appts, que ya están en memoria. El estado lo guarda escribirEstadoVenta. */
+function viewVentas(){
+  if (!veVentasEspacio(role())) return `<div class="card empty">Esta pantalla es solo para la líder de telemarketing y para Dirección.</div>`;
+  if (!window.Ventas) return `<div class="card empty">Actualiza la app para abrir Ventas.</div>`;
+  const hoy = today();
+  const mes = /^\d{4}-\d{2}$/.test(S.f.vMes||"") ? S.f.vMes : hoy.slice(0,7);
+  const q = S.f.vQ==="q1" || S.f.vQ==="q2" ? S.f.vQ : (+hoy.slice(8) <= 15 ? "q1" : "q2");
+  const c = Ventas.corte(mes, q);
+  if (!c) return `<div class="card empty">Ese mes no se entiende.</div>`;
+  const rg = [laToMs(c.desde,"00:00"), laToMs(c.hasta,"00:00")];
+  const teles = Ventas.telesPrograma(S.members);
+  const rows = Ventas.resumen(teles, S.appts, rg[0], rg[1]);
+  const sum = rows.reduce((t,x) => ({aprobadas:t.aprobadas+x.aprobadas, pendientes:t.pendientes+x.pendientes, canceladas:t.canceladas+x.canceladas, total:t.total+x.total}), {aprobadas:0, pendientes:0, canceladas:0, total:0});
+  const cabeza = `<div class="card"><h2>Ventas</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button type="button" class="btn small ghost" data-vm="-1" aria-label="Mes anterior">‹</button>
+      <input class="i" type="month" id="v-mes" value="${esc(mes)}" aria-label="Mes y año" style="max-width:190px">
+      <button type="button" class="btn small ghost" data-vm="1" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <button type="button" class="btn ${q==="q1"?"":"ghost"}" data-vq="q1">1 al 15</button>
+      <button type="button" class="btn ${q==="q2"?"":"ghost"}" data-vq="q2">16 al fin de mes</button>
+    </div>
+    <p class="note" style="margin:0">${esc(c.etiqueta)}. Aquí están todas las telemarketers del programa, aunque tengan 0.</p>
+    <div class="tiles" style="margin-top:10px">
+      <div class="tile good"><b>${sum.aprobadas}</b><span>Aprobadas</span></div>
+      <div class="tile"><b>${sum.pendientes}</b><span>Pendientes</span></div>
+      <div class="tile"><b>${sum.canceladas}</b><span>Canceladas</span></div>
+      <div class="tile acc"><b>${sum.total}</b><span>Total</span></div>
+    </div></div>`;
+  const sel = rows.some(x => x.id===S.f.vTele) ? S.f.vTele : "";
+  if (!sel){
+    const lista = rows.map(x => `<button type="button" class="item" data-vtel="${esc(x.id)}">
+      <div style="flex:1;min-width:0"><div class="t">${esc(x.name||"Sin nombre")}</div>
+      <div class="m">Aprobadas ${x.aprobadas} · Pendientes ${x.pendientes} · Canceladas ${x.canceladas}</div></div>
+      <div style="text-align:right"><b style="font-family:var(--serif);font-size:28px;line-height:1">${x.total}</b><div class="note">total</div></div></button>`).join("");
+    return cabeza + `<div class="card"><h2>Telemarketers</h2><p class="note" style="margin-top:-6px">Toca un nombre para ver sus ventas de esta quincena y marcar el estado.</p>${rows.length?`<div class="list">${lista}</div>`:`<div class="empty">No hay telemarketers del programa.</div>`}</div>`;
+  }
+  const yo = rows.find(x => x.id===sel);
+  const det = Ventas.detalle(S.appts, sel, rg[0], rg[1], {
+    nombre: a => (window.DetalleTele && window.DetalleTele.nombreCliente) ? window.DetalleTele.nombreCliente(a) : ((a && (a.client || a.nomVenta)) || "(sin nombre)"),
+    dist: a => { try { return (typeof pagaVenta==="function" && pagaVenta(a)) || (a && a.socioId) || ""; } catch (e) { return (a && a.socioId) || ""; } }
+  });
+  const et = {pendiente:"Pendiente", aprobada:"Aprobada", cancelada:"Cancelada"};
+  const fils = det.map(r => {
+    const emp = typeof esEmp==="function" && esEmp(S.members[r.socioId]);
+    const prod = [r.producto, money(r.monto)].filter(Boolean).join(" · ");
+    const btns = ["pendiente","aprobada","cancelada"].map(k => `<button type="button" class="btn small ${r.estado===k?"":"ghost"}" data-ss2="${esc(r.id)}|${k}">${et[k]}</button>`).join("");
+    return `<div class="item" style="cursor:default;display:block">
+      <div class="t">${esc(r.cliente)}</div>
+      <div class="m">${r.when ? fmt(r.when,{weekday:"short",day:"numeric",month:"short"}) : "Sin fecha"}${prod ? " · "+esc(prod) : ""}</div>
+      <div class="m">Vendió ${esc(memberName(r.socioId))}${emp ? " · emprendedor" : ""}</div>
+      <div class="m">Pasó por ${esc(r.distId ? distNombre(r.distId) : "—")}</div>
+      <div class="m" style="margin:6px 0">Estado: <b>${et[r.estado]||"Pendiente"}</b></div>
+      <div class="row">${btns}</div></div>`;
+  }).join("");
+  return cabeza + `<div class="card"><div class="row" style="margin-bottom:8px"><button type="button" class="btn ghost" data-vback="1">← Todas</button></div>
+    <h2>${esc((yo && yo.name) || "Telemarketer")}</h2>
+    <p class="note" style="margin-top:-6px">Aprobadas ${yo.aprobadas} · Pendientes ${yo.pendientes} · Canceladas ${yo.canceladas} · Total ${yo.total}</p>
+    ${det.length ? `<div class="list">${fils}</div>` : `<div class="empty">No tiene ventas en esta quincena.</div>`}</div>`;
+}
 function viewLider(){
   if (!S.me?.lider && !S.isOwner) return `<div class="card empty">Esta pantalla es solo para la líder del equipo.</div>`;
   const rg = range(S.f.period);
@@ -4056,6 +4130,7 @@ const NOVEDADES = [
   {id:"2026-11-11-relojes", para:["tele"], t:"🕒 Hora de California y Nueva York", d:"Arriba ves la hora de California y de Nueva York. Cuando llamas para Jhojanna se marca la de Nueva York."},
   {id:"2026-11-11-lider", para:["lider"], t:"📋 Reportes para tus reuniones", d:"En “Mi equipo”: reporte de la semana o del mes (llamadas, citas, demos, ventas y efectividades), horas trabajadas, embudo de cada telemarketer y el reporte de distribuidores. Se pueden descargar en imagen o PDF. También haces el respaldo semanal desde ahí."},
   {id:"2026-11-11-ventas", para:["todos"], t:"🔥 Últimas ventas más claras", d:"En Ranking cada venta dice de dónde salió la cita (telemarketer, propia o pasada) y si está aprobada (verde) o en verificación (morado). La venta cuenta el día de la cita, aunque se reporte o se apruebe después."},
+  {id:"2026-12-17-ventas-quincena", para:["lider","admin"], t:"Ventas, del 1 al 15 y del 16 al fin", d:"Abre la pestaña Ventas. Elige el mes y toca 1 al 15 o 16 al fin de mes. Salen todas las telemarketers, aunque tengan 0. Toca un nombre para ver sus ventas y marcar Pendiente, Aprobada o Cancelada."},
 ];
 function novedadesPara(){ const r = role(); if (!["admin","tele","socio"].includes(r)) return [];
   const tags = new Set(["todos", r, "uid:"+S.uid]); if (isDist()) tags.add("dist"); if (r==="socio" && !isDist()) tags.add("emp"); if (r==="tele" && S.me?.lider && !S.me?.upline) tags.add("lider"); if (esAsist()) tags.add("asist");
@@ -4071,6 +4146,11 @@ function bindCommon(){
   const all = (sel, fn) => m.querySelectorAll(sel).forEach(fn);
   all("[data-period]", b => b.onclick = () => { S.f.period = b.dataset.period; render(); });
   all("[data-vst]", b => b.onclick = () => { S.f.vst = b.dataset.vst; render(); });
+  all("[data-vq]", b => b.onclick = () => { S.f.vQ = b.dataset.vq==="q2" ? "q2" : "q1"; render(); });
+  all("[data-vm]", b => b.onclick = () => { const base = /^\d{4}-\d{2}$/.test(S.f.vMes||"") ? S.f.vMes : today().slice(0,7); S.f.vMes = addMonths(base+"-01", +b.dataset.vm||0).slice(0,7); render(); });
+  all("[data-vtel]", b => b.onclick = () => { S.f.vTele = b.dataset.vtel || ""; render(); window.scrollTo(0,0); });
+  all("[data-vback]", b => b.onclick = () => { S.f.vTele = ""; render(); });
+  { const vm = m.querySelector("#v-mes"); if (vm) vm.onchange = () => { if (/^\d{4}-\d{2}$/.test(vm.value||"")) S.f.vMes = vm.value; render(); }; }
   all("[data-pagsec]", b => b.onclick = () => { S.f.pagSec = b.dataset.pagsec; render(); });
   all("[data-go2]", b => b.onclick = () => go(b.dataset.go2));
   all("[data-world]", b => b.onclick = () => setWorld(b.dataset.world));
