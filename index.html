@@ -214,29 +214,29 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612171800"></script>
-<script src="anuncios.js?v=202612171800"></script>
-<script src="tabla.js?v=202612171800"></script>
-<script src="historia.js?v=202612171800"></script>
-<script src="credito.js?v=202612171800"></script>
-<script src="portal-listas.js?v=202612171800"></script>
-<script src="referidos.js?v=202612171800"></script>
-<script src="origen.js?v=202612171800"></script>
-<script src="lecturas.js?v=202612171800"></script>
-<script src="perfil.js?v=202612171800"></script>
-<script src="propio.js?v=202612171800"></script>
-<script src="leads-zona.js?v=202612171800"></script>
-<script src="juego.js?v=202612171800"></script>
-<script src="depositos.js?v=202612171800"></script>
-<script src="canceladas.js?v=202612171800"></script>
-<script src="transfer.js?v=202612171800"></script>
-<script src="inventario.js?v=202612171800"></script>
-<script src="ideas.js?v=202612171800"></script>
-<script src="detalle-tele.js?v=202612171800"></script>
+<script src="demo.js?v=202612171945"></script>
+<script src="anuncios.js?v=202612171945"></script>
+<script src="tabla.js?v=202612171945"></script>
+<script src="historia.js?v=202612171945"></script>
+<script src="credito.js?v=202612171945"></script>
+<script src="portal-listas.js?v=202612171945"></script>
+<script src="referidos.js?v=202612171945"></script>
+<script src="origen.js?v=202612171945"></script>
+<script src="lecturas.js?v=202612171945"></script>
+<script src="perfil.js?v=202612171945"></script>
+<script src="propio.js?v=202612171945"></script>
+<script src="leads-zona.js?v=202612171945"></script>
+<script src="juego.js?v=202612171945"></script>
+<script src="depositos.js?v=202612171945"></script>
+<script src="canceladas.js?v=202612171945"></script>
+<script src="transfer.js?v=202612171945"></script>
+<script src="inventario.js?v=202612171945"></script>
+<script src="ideas.js?v=202612171945"></script>
+<script src="detalle-tele.js?v=202612171945"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612171800";
+const APP_VER = "202612171945";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1040,6 +1040,51 @@ function teleEval(teleId, r, socioId){
     ventasU:union.length, montoU:sum(union)};
 }
 const SALE_ST = {pendiente:"Pendiente de aprobación", aprobada:"Aprobada", cancelada:"Cancelada"};
+/* ===== ESTADO DE LA VENTA (tests/venta-estado.test.cjs) =====
+   Telemarketer del programa: role tele y sin upline (la líder también).
+   La escritura a Firestore solo puede tocar los campos de la regla. */
+const SALE_STATUS_CAMPOS = ["saleStatus", "saleStatusAt", "saleStatusBy", "saleLog", "sinCom"];
+const SALE_STATUS_VALORES = ["pendiente", "aprobada", "cancelada"];
+function teleDePrograma(me){ return !!(me && me.role==="tele" && !me.upline); }
+function puedeMarcarVenta(me){ return teleDePrograma(me); }
+/* agendo = quien la sacó (teleId guardado). teleId en memoria puede ser el crédito (teleCredit). */
+function ventaDePrograma(a, esProg){
+  if (!a || !a.sale || a.tipoVisita==="servicio" || typeof esProg!=="function") return false;
+  return !!(esProg(a.agendo) || esProg(a.teleId));
+}
+/* Pendiente: siempre, aunque la cita sea de otro periodo. Aprobada o cancelada: solo si cae en el periodo. */
+function entraEnMarcar(a, esProg, enPeriodo){
+  if (!ventaDePrograma(a, esProg)) return false;
+  if ((a.saleStatus||"pendiente")==="pendiente") return true;
+  return !!enPeriodo;
+}
+function payloadEstadoVenta(status, uid, now, saleLog){
+  const o = {saleStatus:status, saleStatusAt:now, saleStatusBy:uid};
+  if (saleLog!==undefined) o.saleLog = saleLog;
+  return o;
+}
+function payloadSinCom(valor, saleLog){
+  const o = {sinCom:valor};
+  if (saleLog!==undefined) o.saleLog = saleLog;
+  return o;
+}
+function camposEstadoVentaOk(obj){
+  if (!obj || typeof obj!=="object") return false;
+  const ks = Object.keys(obj);
+  return ks.length>0 && ks.every(k => SALE_STATUS_CAMPOS.indexOf(k)!==-1);
+}
+/* ===== /ESTADO DE LA VENTA ===== */
+function escribirEstadoVenta(id, status){
+  if (SALE_STATUS_VALORES.indexOf(status)<0) return Promise.reject(new Error("estado"));
+  const now = Date.now();
+  const upd = payloadEstadoVenta(status, S.uid, now, firebase.firestore.FieldValue.arrayUnion({at:now, by:S.uid, t:"Estado: "+(SALE_ST[status]||status)}));
+  return S.db.doc("appts/"+id).update(upd);
+}
+function escribirSinCom(id, valor){
+  const now = Date.now();
+  const upd = payloadSinCom(valor ? valor : firebase.firestore.FieldValue.delete(), firebase.firestore.FieldValue.arrayUnion({at:now, by:S.uid, t:"Comisiones: "+(valor ? (SINCOM_TXT[valor]||valor)+" (sin comisión)" : "normal")}));
+  return S.db.doc("appts/"+id).update(upd);
+}
 /* Días laborales (lunes a sábado) entre dos fechas YYYY-MM-DD, ambas incluidas */
 function workDays(a, b){ let n = 0; for (let d = a; d <= b; d = addDays(d,1)){ const [y,m,da] = d.split("-").map(Number); if (new Date(Date.UTC(y,m-1,da,12)).getUTCDay() !== 0) n++; } return n; }
 const startOf = t => t.startDate || (t.joinedAt ? laDate(t.joinedAt) : "2000-01-01");
@@ -2124,8 +2169,7 @@ function motivaCard(){ const t = today(); const n = Math.floor(laToMs(t,"12:00")
   return `<div class="card" style="text-align:center;padding:18px 16px;margin-bottom:14px;background:linear-gradient(135deg,#7a0a14,#b3121f 55%,#c9971f);border:3px solid #e9c25a;box-shadow:0 10px 26px rgba(122,10,20,.35);color:#fff"><div style="font:800 13px/1 Manrope,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffe08a">✨ Mensaje del día ✨</div><p style="font-family:var(--serif);font-size:clamp(20px,5.4vw,26px);line-height:1.3;margin:10px 0 4px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.3)">“${esc(txt)}”</p>${cita?`<div style="font-size:14px;color:#ffe9b0;font-style:italic">${esc(cita)}</div>`:""}</div>`; }
 /* ===== Ventas que esperan "Aprobada" o "Cancelada" (para que el distribuidor no se olvide) ===== */
 function ventasPorAprobar(){ const r = role(); const grupo = isDist() ? new Set(grupoDe(S.uid).map(m => m.id)) : new Set();
-  const apr = typeof puedeAprobar==="function" && puedeAprobar(); const deProg = a => { const t = S.members[a.teleId]; return !!(t && t.role==="tele" && !t.upline); };
-  return Object.entries(S.appts).filter(([,a]) => a.sale && (a.saleStatus||"pendiente")==="pendiente" && a.status==="hecha" && (a.socioId===S.uid || grupo.has(a.socioId) || a.pasoPor===S.uid || (r==="admin" && pagadorDe(a.socioId)===S.uid) || (apr && deProg(a)))).sort((a,b) => a[1].when - b[1].when); }
+  return Object.entries(S.appts).filter(([,a]) => a.sale && (a.saleStatus||"pendiente")==="pendiente" && a.status==="hecha" && (a.socioId===S.uid || grupo.has(a.socioId) || a.pasoPor===S.uid || (r==="admin" && pagadorDe(a.socioId)===S.uid))).sort((a,b) => a[1].when - b[1].when); }
 function porAprobarCard(){ const l = ventasPorAprobar(); if (!l.length) return "";
   return `<div class="card" style="border:2px solid var(--warn,#a3651a)"><h2>💰 Ventas por reportar <span class="tag tg-warn">${l.length}</span></h2><p class="note" style="margin-top:-6px">Estas ventas siguen "pendientes". Cuando sepas si la orden se aprobó o se canceló, toca la venta y márcala. Así cuentan en los pagos y en el ranking.</p>
     <div class="list">${l.map(([id,a]) => `<button class="item" data-appt="${id}"><div><div class="t">${esc(cName(a))} · <b>${money(+a.amount||0)}</b></div><div class="m">${fmt(a.when,{day:"numeric",month:"short"})} · ${esc(memberName(a.socioId))}${Date.now()-a.when > 7*864e5 ? " · ⚠️ hace más de una semana" : ""}</div></div><span class="pill acc">Reportar</span></button>`).join("")}</div></div>`; }
@@ -2329,7 +2373,7 @@ function viewPagosTele(){
   if (esLiderTM()) h += `<div class="card" style="padding:12px 14px;border:2px solid var(--accent)"><h2 style="margin:0">👥 Reporte de mi equipo</h2><p class="note" style="margin:4px 0 0">Nómina de todas las telemarketers, con el detalle de cada una.</p></div>` + nominaCard() + nominaTeleCard();
   return h; }
 function viewHoy(r){
-  const rg = range(S.f.period); const top = reporteDiaCard() + (r!=="tele" ? miAgendaCard() : "") + porAprobarCard(); let h = areasCard() + (r==="tele" ? preCitasCard() + pendLlamarCard() : "") + recCard();
+  const rg = range(S.f.period); const top = reporteDiaCard() + (r!=="tele" ? miAgendaCard() : "") + (r==="tele" ? ventasMarcarCard(S.f.vst) : "") + porAprobarCard(); let h = areasCard() + (r==="tele" ? preCitasCard() + pendLlamarCard() : "") + recCard();
   if (r==="tele"){
     const d = teleEval(S.uid, range("hoy")); const mL = +S.config.metaLlamadas||80, mC = +S.config.metaCitas||4;
     h += `<div class="card"><h2>Tu día<span class="note">Meta: ${mL} llamadas · ${mC} citas</span></h2><div class="tiles">
@@ -2870,6 +2914,7 @@ function openAppt(id, o0={}){
   const canClient = r==="admin" || (r==="tele" && !S.me?.upline) || (a._priv && (a.agendo===S.uid || a.teleId===S.uid || a.socioId===S.uid || liderAcc));
   /* La líder (Carly) puede aprobar o cancelar cualquier venta, también las que Dirección o los distribuidores reportan como hechas */
   const soloEstado = !canResult && puedeAprobar() && a.sale;
+  const marcaVenta = puedeAprobar() && !!a.sale;
   openModal(`<h3>${esc(cName(a))}</h3>
     <div class="note">${fmt(a.when,{weekday:"short",day:"numeric",month:"short"})}, ${horaCita(a)} · hora San Diego · <b>${esc(origenTxt(a))}</b>${a.source?` · ${esc(a.source)}`:""}${a.origenBase?` · ${a.origenBase==="vieja"?"🗂️ base vieja":"🆕 prospecto nuevo"}`:""}${a.refBy?` · referida por <b>${esc(a.refBy)}</b>`:""}${canEdit ? ` <a href="#" id="ap-base" style="white-space:nowrap">✏️ cambiar base</a>` : ""}</div>
     ${a.status!=="agendada" && (a.resNote || a.refsDemo || (a.resultBy && a.resultBy!==a.socioId)) ? `<div class="banner">${notasDe(a).length ? notasDe(a).map(x => `<div style="margin-bottom:6px">📝 ${esc(x.t)}<div class="note">${x.viejo ? "Comentario anterior" : `— <b>${esc(memberName(x.by))}</b> · ${fmt(x.at,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}`}</div></div>`).join("") : a.resNote?`📝 <b>Qué pasó:</b> ${esc(a.resNote)}`:""}${a.refsDemo?`<div>👥 <b>${a.refsDemo}</b> referidos sacados en la demo</div>`:""}${a.resultBy && a.resultBy!==a.socioId?`<div class="note">Resultado (${esc(ST_TXT_R(a))}) marcado por ${esc(memberName(a.resultBy))}${a.resultAt?" · "+fmt(a.resultAt,{weekday:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""}</div>`:""}</div>` : ""}
@@ -2882,7 +2927,7 @@ function openAppt(id, o0={}){
     <div id="ap-hist"></div>
     <div>${a.phone?`<div><a href="tel:${esc(String(a.phone).replace(/[^0-9+]/g,""))}" style="color:inherit"><b>📞 ${esc(a.phone)}</b></a></div>`:""}${a.city||a.address?`<div>${esc([a.address,a.city].filter(Boolean).join(", "))}</div><a class="btn small ghost" style="margin-top:6px;display:inline-block" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([a.address,a.city].filter(Boolean).join(", "))}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a>`:""}<div class="note">Socio: ${esc(memberName(a.socioId))} · agendó ${esc(memberName(a.teleId))} · fuente ${esc(a.source||"")}</div></div>
     ${a.notes?`<p style="white-space:pre-wrap;margin:0">${esc(a.notes)}</p>`:""}
-    ${soloEstado ? `<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>${sinComSel(a)}<p class="note" style="margin:0">Como líder puedes aprobar o cancelar esta venta.</p>` : ""}
+    ${marcaVenta ? `<div class="eyebrow">Estado de la orden · ${money(a.amount)}</div><div class="opts">${SALE_STATUS_VALORES.map(k=>`<button type="button" class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${SALE_ST[k]}</button>`).join("")}</div>${sinComSel(a)}<p class="note" style="margin:0">Marca si la orden se aprobó, se canceló o vuelve a pendiente.</p>` : ""}
     ${canResult && a.tipoVisita==="servicio" ? `<div class="eyebrow">🛠️ Servicio</div><div class="opts"><button class="opt ${a.status==="hecha"?"on":""}" data-sv="hecha">✅ Hecho</button><button class="opt ${a.status==="no_se_hizo"?"on":""}" data-sv="no_se_hizo">❌ No hecho</button></div>
       ${a._priv ? `<label class="f" style="margin-top:6px">Nota del servicio<textarea class="i" id="sv-note" maxlength="1000" placeholder="Ej: se cambió la válvula; vuelve en 6 meses…">${esc(notaMia(a))}</textarea></label><button class="btn small ghost" id="sv-nsave">Guardar nota</button>` : ""}` : ""}
     ${canResult && a.tipoVisita!=="servicio"?`<div class="eyebrow">Resultado de la cita</div><div class="opts">
@@ -2893,7 +2938,7 @@ function openAppt(id, o0={}){
       <button class="opt ${a.pendCall&&!a.pendCall.hecho?"on":""}" data-ar="llamar">📞 No pudo, llamar para reagendar</button>
       <button class="opt ${a.status==="cancelada"?"on":""}" data-ar="cancelada">Cancelada</button></div><div id="ar-extra"></div>
       ${a.sale && (a.saleLog||[]).length ? `<div class="note" style="margin:4px 0">🧾 Cambios de la venta: ${(a.saleLog||[]).slice(-4).map(x => `${fmt(x.at,{day:"numeric",month:"short"})} · ${esc(memberName(x.by))} · ${esc(x.t)}`).join(" · ")}</div>` : ""}
-      ${a.sale && (r!=="tele" || S.me?.lider || puedeAprobar())?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>${sinComSel(a)}`:""}`:""}
+      ${a.sale && !marcaVenta && r!=="tele"?`<div class="eyebrow">Estado de la venta · ${money(a.amount)}</div><div class="opts">${Object.entries(SALE_ST).map(([k,l])=>`<button type="button" class="opt ${(a.saleStatus||"pendiente")===k?"on":""}" data-ss="${k}">${l}</button>`).join("")}</div>${sinComSel(a)}`:""}`:""}
     ${canClient?`<button class="btn small ghost" id="ap-cli">✏️ Editar datos del cliente</button>`:""}
     ${canEdit?`<div class="eyebrow">Reprogramar · cambiar día u hora</div><div class="grid2"><input class="i" type="date" id="ap-date" value="${laDate(o0.seg && segVis(a) ? a.segWhen : a.when)}" aria-label="Fecha" style="min-width:0;width:100%;max-width:100%">${timeSel("ap-time",laTime(o0.seg && segVis(a) ? a.segWhen : a.when))}${o0.seg && segVis(a) ? "" : ventSel("ap-vent", ventDe(a))}<button class="btn small ghost" id="ap-move">${o0.seg && segVis(a) ? "Cambiar fecha del seguimiento" : "Cambiar fecha u hora"}</button></div>${o0.seg && segVis(a) ? `<p class="note" id="ap-segh" style="margin:0 0 8px">Esto mueve el seguimiento. La demostración se queda en su día.</p>` : ""}${!(o0.seg && segVis(a)) && r==="tele" && !S.me?.upline && S.uid!==a.teleId ? `<div class="f" style="margin-top:8px"><span>Al rehacer esta cita, ¿a quién le cuenta?</span><label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-me" value="me" checked style="margin-top:3px"> Esta cita me cuenta a mí</label><label style="display:flex;align-items:flex-start;gap:8px;margin-top:4px;cursor:pointer"><input type="radio" name="ap-cred" id="ap-cred-keep" value="keep" style="margin-top:3px"> Que le siga contando a ${esc(memberName(a.teleId))}</label></div>` : ""}${segVis(a) && !o0.seg ? `<div class="eyebrow" id="ap-segh">Reprogramar el seguimiento</div><div class="grid2"><input class="i" type="date" id="ap-segdate" value="${laDate(a.segWhen)}" aria-label="Fecha del seguimiento">${timeSel("ap-segtime",laTime(a.segWhen))}<button class="btn small ghost" id="ap-segmove">Cambiar fecha del seguimiento</button></div><p class="note" style="margin:0 0 8px">Esto mueve el seguimiento. La demostración se queda en su día.</p>` : ""}`:""}
     ${a.sale && S.uid===ownerUid() && a.socioId!==S.uid ? `<div class="eyebrow">💼 Comisión que te paga por esta venta</div><div class="grid2"><input class="i" id="pd-v" type="number" inputmode="decimal" min="0" step="0.5" value="${a.pctDir ?? ""}" placeholder="Normal (automático)"><div style="align-self:end"><button class="btn small ghost" id="pd-save">Guardar %</button></div></div><p class="note" style="margin:2px 0 8px">Ej.: le diste la cita y fue con tu emprendedora nueva → pon <b>15</b>. Ese % reemplaza el cálculo automático. Del total, el % de telemarketing (normalmente 5%) entra a la nómina y el resto es ingreso tuyo, aparte, y no entra al cuadre. Vacío = cálculo normal.</p>` : ""}
@@ -2928,7 +2973,7 @@ function openAppt(id, o0={}){
     $("#chat-send") && ($("#chat-send").onclick = send);
     $("#chat-in") && ($("#chat-in").onkeydown = e => { if (e.key==="Enter"){ e.preventDefault(); send(); } });
     const save = async upd => { /* en cada venta queda visible el nombre del cliente (solo el nombre) para la nómina de Dirección */
-      if (!soloEstado && !(role()==="tele" && "saleStatus" in upd) && (upd.sale || a.sale) && a._priv && a.client && a.nomVenta !== String(a.client).trim().slice(0,80)) upd = {...upd, nomVenta:String(a.client).trim().slice(0,80)};
+      if (!camposEstadoVentaOk(upd) && !soloEstado && !(role()==="tele" && "saleStatus" in upd) && (upd.sale || a.sale) && a._priv && a.client && a.nomVenta !== String(a.client).trim().slice(0,80)) upd = {...upd, nomVenta:String(a.client).trim().slice(0,80)};
       try { await chain("appt:"+id, () => S.db.doc("appts/"+id).update(upd)); closeModal(); toast("Guardado"); } catch(e){ writeErr(e); } };
     const needAc = esEmp(S.members[a.socioId]);
     const acb = () => needAc ? `<div class="f" style="grid-column:1/-1"><span>¿Cómo fue a la cita? <b style="color:var(--bad,#c0392b)">*</b></span><div class="opts" style="margin-top:4px"><button type="button" class="opt ${a.acomp===false?"on":""}" data-ac="solo">🙋 Fue solo</button><button type="button" class="opt ${a.acomp===true?"on":""}" data-ac="acomp">🤝 Con entrenador</button></div><select class="i" id="ac-who" style="margin-top:6px;${a.acomp===true?"":"display:none"}"><option value="">¿Quién fue el entrenador?</option>${socios().filter(m=>m.id!==a.socioId).map(m=>`<option value="${m.id}" ${a.entrenador===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select></div>` : "";
@@ -2964,8 +3009,8 @@ function openAppt(id, o0={}){
           saveR({status:"hecha", sale:true, amount:amt, saleStatus:a.saleStatus||"pendiente", resultAt: a.sale && a.resultAt ? a.resultAt : Date.now(), ...(a.sale && +a.amount !== amt ? {saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:`Monto: ${money(+a.amount||0)} → ${money(amt)}`})} : {}), resultBy: a.sale && a.resultBy ? a.resultBy : S.uid, ...(ps ? {pasoPor:ps.value} : {})}); }; return; }
       $("#ar-extra").innerHTML = `<div class="grid2" style="margin-top:8px">${k==="hecha"?acb()+rb():""}${nb()}<div style="align-self:end"><button class="btn" id="ar-ok">${LBL[k]}</button></div></div>`; bindAc(); $("#ar-note") && $("#ar-note").focus();
       $("#ar-ok").onclick = () => saveR({status:k, sale:false, amount:0, segWhen:null, resultAt:Date.now(), resultBy:S.uid, ...(k==="no_se_hizo" && a.tipoVisita!=="servicio" ? {pendCall:{dia:addDays(today(),1), hora:"", at:Date.now(), by:S.uid, intentos:a.pendCall?.intentos||0, log:a.pendCall?.log||[], auto:true}} : {})}); });
-    document.querySelectorAll("[data-sincom]").forEach(b => b.onclick = () => { const k = b.dataset.sincom; save({sinCom: k ? k : firebase.firestore.FieldValue.delete(), saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:"Comisiones: "+(k ? SINCOM_TXT[k]+" (sin comisión)" : "normal")})}); });
-    document.querySelectorAll("[data-ss]").forEach(b => b.onclick = () => save({saleStatus:b.dataset.ss, saleStatusAt:Date.now(), saleStatusBy:S.uid, saleLog:firebase.firestore.FieldValue.arrayUnion({at:Date.now(), by:S.uid, t:"Estado: "+(SALE_ST[b.dataset.ss]||b.dataset.ss)})}));
+    document.querySelectorAll("[data-sincom]").forEach(b => b.onclick = () => { escribirSinCom(id, b.dataset.sincom).then(() => { closeModal(); toast("Guardado"); }, writeErr); });
+    document.querySelectorAll("[data-ss]").forEach(b => b.onclick = () => { escribirEstadoVenta(id, b.dataset.ss).then(() => { closeModal(); toast("Guardado"); }, writeErr); });
     $("#fix-priv") && ($("#fix-priv").onclick = () => {
       openModal(`<h3>Datos del cliente</h3><div class="grid2"><label class="f">Nombre del cliente<input class="i" id="fx-name"></label><label class="f">Teléfono<input class="i" id="fx-phone" inputmode="tel"></label><label class="f">Ciudad<input class="i" id="fx-city"></label><label class="f">Dirección<input class="i" id="fx-addr"></label><label class="f" style="grid-column:1/-1">Notas<textarea class="i" id="fx-notes"></textarea></label></div><div class="row"><button class="btn" id="fx-save">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`, () => {
         $("#fx-save").onclick = async () => { const n = $("#fx-name").value.trim(); if (!n){ toast("Escribe el nombre del cliente"); return; }
@@ -3201,8 +3246,8 @@ function viewRanking(){ if (role()==="tele" && !S.rkIni){ S.rkIni = 1; S.f.perio
   const soc = socios().map(s => { const e = socioEval(s.id, rg); return {id:s.id, name:s.name, referidos:e.referidos, citas:e.citas, demos:e.demos, ventas:e.ventas, monto:e.monto}; }).sort((a,b)=>b.monto-a.monto||b.ventas-a.ventas||b.demos-a.demos||b.referidos-a.referidos);
   const since = Date.now() - 30*864e5;
   const feed = Object.entries(S.appts).map(([id,a]) => ({...a, _id:id})).filter(a => a.sale && (a.saleStatus||"pendiente")!=="cancelada" && ventaAt(a) >= since).sort((a,b)=>ventaAt(b)-ventaAt(a)).slice(0,15);
-  let h = `<div class="card"><h2>Periodo ${periodChips(["semana","quin","quinant","mes","mesant"])}</h2><p class="note" style="margin:-4px 0 6px"><b>${rangoTxt(p)}</b> · las ventas aprobadas cuentan el día que se aprobaron (igual que la nómina)</p><div class="row" style="gap:6px;margin:-4px 0 8px"><span class="note">O escoge las fechas:</span><input class="i" type="date" id="rk-a" value="${p.startsWith("w:") ? p.split(":")[1] : ""}" style="max-width:155px;padding:6px 8px"><span class="note">al</span><input class="i" type="date" id="rk-b" value="${p.startsWith("w:") ? p.split(":")[2] : ""}" style="max-width:155px;padding:6px 8px"><button class="btn small ${p.startsWith("w:")?"":"ghost"}" id="rk-ok">Ver</button></div><p class="note" style="margin:-6px 0 0">Se ordena por volumen de ventas. Las comisiones de cada persona son privadas y no salen aquí.</p></div>`;
-  h += `<div class="card"><h2>Últimas ventas</h2>${feed.length?`<div class="list">${feed.map(a=>`<div class="item" ${role()==="admin"||a.socioId===S.uid?`data-appt="${a._id}" style="cursor:pointer"`:`style="cursor:default"`}><div><div class="t nm-av">${av(a.socioId,34)}<span>🔥 ${esc(memberName(a.socioId))} vendió ${money(a.amount)}</span></div><div class="m">${deQuienCita(a)}${a.city?" · "+esc(a.city):""} · ${a.saleStatus==="aprobada" ? '<span style="color:#15803d;font-weight:700">aprobada</span>' : '<span style="color:#7e22ce;font-weight:700">en verificación</span>'}</div></div><span class="note" style="text-align:right">${fmt(ventaAt(a),{day:"numeric",month:"short"})}${a.saleStatus==="aprobada" && a.saleStatusAt && laDate(a.saleStatusAt)!==laDate(ventaAt(a)) ? `<br><small>aprobada ${fmt(a.saleStatusAt,{day:"numeric",month:"short"})}</small>` : ""}</span></div>`).join("")}</div>`:`<div class="empty">Todavía no hay ventas este mes. ¡La primera puede ser la tuya!</div>`}</div>`;
+  let h = (puedeAprobar() && !tabsFor(role()).some(t => t[0]==="hoy") ? ventasMarcarCard(S.f.vst) : "") + `<div class="card"><h2>Periodo ${periodChips(["semana","quin","quinant","mes","mesant"])}</h2><p class="note" style="margin:-4px 0 6px"><b>${rangoTxt(p)}</b> · las ventas aprobadas cuentan el día que se aprobaron (igual que la nómina)</p><div class="row" style="gap:6px;margin:-4px 0 8px"><span class="note">O escoge las fechas:</span><input class="i" type="date" id="rk-a" value="${p.startsWith("w:") ? p.split(":")[1] : ""}" style="max-width:155px;padding:6px 8px"><span class="note">al</span><input class="i" type="date" id="rk-b" value="${p.startsWith("w:") ? p.split(":")[2] : ""}" style="max-width:155px;padding:6px 8px"><button class="btn small ${p.startsWith("w:")?"":"ghost"}" id="rk-ok">Ver</button></div><p class="note" style="margin:-6px 0 0">Se ordena por volumen de ventas. Las comisiones de cada persona son privadas y no salen aquí.</p></div>`;
+  h += `<div class="card"><h2>Últimas ventas</h2>${feed.length?`<div class="list">${feed.map(a=>`<div class="item" ${role()==="admin"||a.socioId===S.uid||puedeAprobar()?`data-appt="${a._id}" style="cursor:pointer"`:`style="cursor:default"`}><div><div class="t nm-av">${av(a.socioId,34)}<span>🔥 ${esc(memberName(a.socioId))} vendió ${money(a.amount)}</span></div><div class="m">${deQuienCita(a)}${a.city?" · "+esc(a.city):""} · ${a.saleStatus==="aprobada" ? '<span style="color:#15803d;font-weight:700">aprobada</span>' : '<span style="color:#7e22ce;font-weight:700">en verificación</span>'}</div></div><span class="note" style="text-align:right">${fmt(ventaAt(a),{day:"numeric",month:"short"})}${a.saleStatus==="aprobada" && a.saleStatusAt && laDate(a.saleStatusAt)!==laDate(ventaAt(a)) ? `<br><small>aprobada ${fmt(a.saleStatusAt,{day:"numeric",month:"short"})}</small>` : ""}</span></div>`).join("")}</div>`:`<div class="empty">Todavía no hay ventas este mes. ¡La primera puede ser la tuya!</div>`}</div>`;
   h += board("Telemarketers · monto aprobado", teles, [["citas","citas"],["demos","demostraciones"],["ventas","ventas hechas"],["hecho","vendido (con lo que falta aprobar)"],["aprob","aprobadas"]], "monto", false, "rkt");
   h += board("Distribuidores y emprendedores", soc, [["referidos","referidos"],["citas","citas"],["demos","demostraciones"],["ventas","ventas"]], "monto");
   /* Ventas aprobadas: lo que ya se aprobó (lo que cuenta para comisiones) */
@@ -3270,12 +3315,20 @@ function openInviteMsg(id, data){
     $("#inv-copy").onclick = async () => { try { await navigator.clipboard.writeText(txt); toast("Mensaje copiado"); } catch { $("#inv-txt").select(); toast("Mantén presionado el texto para copiarlo"); } };
   });
 }
-/* La líder aprueba o cancela las ventas de telemarketing (solo números, sin datos del cliente) */
-function ventasLider(p){
-  const rg = range(p); const ids = new Set(byRole("tele").filter(t=>!t.upline).map(t=>t.id).concat(byRole("baja").map(t=>t.id)));
-  const l = Object.entries(S.appts).filter(([,a]) => a.sale && ids.has(a.teleId) && inR(a.when||0, rg)).sort((x,y)=>y[1].when-x[1].when);
-  return `<div class="card"><h2>Ventas por aprobar<span class="note">${PLABEL[p]}</span></h2>${l.length?`<div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Socio</th><th>Telemarketer</th><th class="n">Monto</th><th>Estado</th></tr></thead><tbody>${l.map(([id,a])=>{ const st=a.saleStatus||"pendiente"; return `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td>${esc(memberName(a.socioId))}</td><td>${esc(memberName(a.teleId))}</td><td class="n"><b>${money(a.amount)}</b></td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${Object.entries(SALE_ST).map(([k,lb])=>`<button class="btn small ${st===k?"":"ghost"}" data-ss2="${id}|${k}">${k==="pendiente"?"Pendiente":lb}</button>`).join("")}</div></td></tr>`; }).join("")}</tbody></table></div><p class="note">Solo aprobadas cuentan para comisión.</p>`:`<div class="empty">No hay ventas en este periodo.</div>`}</div>`;
+/* Órdenes del programa: la telemarketer (y la líder) las marcan aquí. Sin comisiones ni nómina.
+   forzar: la pantalla Mi equipo también se la muestra a la dueña. */
+function ventasMarcarCard(p, opt){
+  opt = opt || {};
+  if (!opt.forzar && (typeof puedeAprobar!=="function" || !puedeAprobar())) return "";
+  const cur = ["semana","quin","quinant","mes","mesant"].includes(p) ? p : "quin";
+  const rg = range(cur);
+  const l = Object.entries(S.appts||{}).filter(([,a]) => entraEnMarcar(a, esTeleProg, inR(a.when||0, rg))).sort((x,y) => (y[1].when||0)-(x[1].when||0));
+  const chips = opt.chips===false ? "" : `<div class="chips" style="margin-bottom:8px">${[["quin","Esta quincena"],["quinant","Quincena anterior"],["mes","Este mes"],["mesant","Mes anterior"],["semana","Esta semana"]].map(([k,lab]) => `<button type="button" class="chip ${cur===k?"on":""}" data-vst="${k}">${lab}</button>`).join("")}</div>`;
+  const quien = a => esTeleProg(a.agendo) ? a.agendo : a.teleId;
+  const rows = l.map(([id,a]) => { const st = a.saleStatus||"pendiente"; return `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td>${esc(memberName(a.socioId))}</td><td>${esc(memberName(quien(a)))}</td><td class="n"><b>${money(a.amount)}</b></td><td><div class="row" style="gap:4px;flex-wrap:wrap">${SALE_STATUS_VALORES.map(k => `<button type="button" class="btn small ${st===k?"":"ghost"}" data-ss2="${id}|${k}">${k==="pendiente"?"Pendiente":SALE_ST[k]}</button>`).join("")}</div></td></tr>`; }).join("");
+  return `<div class="card"><h2>Órdenes por marcar<span class="note">${esc(PLABEL[cur]||cur)}</span></h2><p class="note" style="margin-top:-6px">Marca si la orden se aprobó, se canceló o sigue pendiente. Las pendientes salen siempre, aunque la cita sea de antes. Solo se guarda el estado de la venta.</p>${chips}${l.length?`<div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Socio</th><th>Telemarketer</th><th class="n">Monto</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">No hay órdenes de telemarketing en este periodo.</div>`}</div>`;
 }
+function ventasLider(p){ return ventasMarcarCard(p, {chips:false, forzar:true}); }
 /* Citas que sacó cada telemarketer: la líder ve el movimiento de su equipo y entra a cada cita */
 /* Resumen de un día: por telemarketer (cuántas sacó y para quién) o por socio (cuántas tiene y quién se las sacó).
    Se puede contar por el día en que se sacó la cita o por el día de la cita. */
@@ -3712,8 +3765,8 @@ async function doBackupAll(){
 }
 /* Recordatorio semanal para Dirección: si pasaron 7 días sin respaldo */
 const esLiderProg = () => role()==="tele" && !!S.me?.lider && !S.me?.upline;
-/* Puede aprobar o cancelar ventas de las telemarketers del programa: la líder y todas las telemarketers del programa (pedido de Katerine, dic 2026) */
-const puedeAprobar = () => esLiderProg() || (role()==="tele" && !S.me?.upline);
+/* Puede aprobar o cancelar órdenes: cualquier telemarketer del programa, incluida la líder. Una tele externa (con upline) no. */
+const puedeAprobar = () => puedeMarcarVenta({role: role(), upline: S.me && S.me.upline});
 /* Cuando una telemarketer del programa sale del equipo, su agenda (citas por confirmar y llamadas guardadas) pasa sola a la líder (Carly), marcada con de quién era */
 async function heredarAgendas(){ if (!esLiderProg() || Date.now() - (S.herAt||0) < 10*60e3) return; S.herAt = Date.now();
   const bajas = Object.entries(S.members||{}).filter(([id,m]) => m.role==="baja" && m.prevRole==="tele" && !m.upline && id!==S.uid);
@@ -4017,6 +4070,7 @@ function bindCommon(){
   const m = $("#main");
   const all = (sel, fn) => m.querySelectorAll(sel).forEach(fn);
   all("[data-period]", b => b.onclick = () => { S.f.period = b.dataset.period; render(); });
+  all("[data-vst]", b => b.onclick = () => { S.f.vst = b.dataset.vst; render(); });
   all("[data-pagsec]", b => b.onclick = () => { S.f.pagSec = b.dataset.pagsec; render(); });
   all("[data-go2]", b => b.onclick = () => go(b.dataset.go2));
   all("[data-world]", b => b.onclick = () => setWorld(b.dataset.world));
@@ -4025,7 +4079,7 @@ function bindCommon(){
   all("[data-pcv]", b => b.onclick = () => { S.f.pcv = b.dataset.pcv; render(); });
   all("[data-pcq]", b => b.onclick = e => { e.stopPropagation(); const [k,id] = b.dataset.pcq.split("|"); pcRapido(k, id); });
   document.querySelectorAll("[data-pemp]").forEach(inp => inp.onchange = async () => { const cur = {...(S.me?.planEmp || planDe(S.uid) || DEF_EMP)}; document.querySelectorAll("[data-pemp]").forEach(x => { cur[x.dataset.pemp] = x.value==="" ? DEF_EMP[x.dataset.pemp] : +x.value; }); try { await S.db.doc("members/"+S.uid).update({planEmp:cur}); toast("Plan de comisiones guardado"); } catch(e){ writeErr(e); } });
-  document.querySelectorAll("[data-ss2]").forEach(b => b.onclick = async () => { const [id,k] = b.dataset.ss2.split("|"); try { await S.db.doc("appts/"+id).update({saleStatus:k, saleStatusAt:Date.now(), saleStatusBy:S.uid}); toast("Venta: "+SALE_ST[k]); } catch(e){ writeErr(e); } });
+  document.querySelectorAll("[data-ss2]").forEach(b => b.onclick = async () => { const p = String(b.dataset.ss2||"").split("|"), id = p[0], k = p[1]; try { await escribirEstadoVenta(id, k); toast("Venta: "+(SALE_ST[k]||k)); } catch(e){ writeErr(e); } });
   document.querySelectorAll("[data-pend]").forEach(b => b.onclick = () => openAppt(b.dataset.pend));
   const nb2 = document.getElementById("noti-on"); if (nb2) nb2.onclick = async () => { S.notiAsked = true; try { await Notification.requestPermission(); } catch {} render(); if (notiOk()) toast("Avisos activados"); };
   vigilar();
