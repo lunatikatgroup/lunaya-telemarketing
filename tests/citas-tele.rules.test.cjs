@@ -1,5 +1,6 @@
 /* Una tele del programa edita y rehace la cita de otro socio y otra tele,
-   aunque el distribuidor la haya quitado y la ficha no tenga tv. No puede borrarla ni aprobar la venta. */
+   aunque el distribuidor la haya quitado y la ficha no tenga tv. No puede borrarla.
+   Sí puede marcar el estado de la venta, y solo con los campos de la regla. */
 const test = require("node:test");
 const fs = require("fs");
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
@@ -44,7 +45,15 @@ test("la tele del programa rehace la cita de otra tele y otro socio", async () =
     when: 2000, status: "agendada", sale: false, amount: 0,
     rehechoPor: "lucia", rehechoAt: 9, teleCredit: "lucia", origen: "tm"
   }));
-  await assertFails(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "aprobada" }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), {
+    saleStatus: "aprobada", saleStatusAt: 10, saleStatusBy: "lucia",
+    saleLog: [{ at: 10, by: "lucia", t: "Estado: Aprobada" }]
+  }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "pendiente", saleStatusAt: 11, saleStatusBy: "lucia" }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "cancelada", saleStatusAt: 12, saleStatusBy: "lucia", sinCom: "nivel9" }));
+  await assertFails(updateDoc(doc(lucia, "appts/c1"), {
+    saleStatus: "aprobada", saleStatusAt: 13, saleStatusBy: "lucia", nomVenta: "Zuleika"
+  }));
 });
 
 test("una tele externa no entra a esa ficha ni la rehace", async () => {
@@ -52,6 +61,7 @@ test("una tele externa no entra a esa ficha ni la rehace", async () => {
   await assertFails(getDoc(doc(ext, "apptp/c1")));
   await assertFails(updateDoc(doc(ext, "apptp/c1"), { client: "No" }));
   await assertFails(updateDoc(doc(ext, "appts/c1"), { when: 3000, rehechoPor: "ext", rehechoAt: 9, teleCredit: "ext", origen: "tm" }));
+  await assertFails(updateDoc(doc(ext, "appts/c1"), { saleStatus: "aprobada", saleStatusAt: 10, saleStatusBy: "ext", saleLog: [] }));
 });
 
 test("la tele del programa mueve el seguimiento sin aprobar la venta", async () => {
