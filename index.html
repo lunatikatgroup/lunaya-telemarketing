@@ -214,27 +214,27 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612170622"></script>
-<script src="anuncios.js?v=202612170622"></script>
-<script src="tabla.js?v=202612170622"></script>
-<script src="historia.js?v=202612170622"></script>
-<script src="credito.js?v=202612170622"></script>
-<script src="portal-listas.js?v=202612170622"></script>
-<script src="referidos.js?v=202612170622"></script>
-<script src="origen.js?v=202612170622"></script>
-<script src="lecturas.js?v=202612170622"></script>
-<script src="perfil.js?v=202612170622"></script>
-<script src="propio.js?v=202612170622"></script>
-<script src="juego.js?v=202612170622"></script>
-<script src="depositos.js?v=202612170622"></script>
-<script src="canceladas.js?v=202612170622"></script>
-<script src="transfer.js?v=202612170622"></script>
-<script src="inventario.js?v=202612170622"></script>
-<script src="ideas.js?v=202612170622"></script>
+<script src="demo.js?v=202612170642"></script>
+<script src="anuncios.js?v=202612170642"></script>
+<script src="tabla.js?v=202612170642"></script>
+<script src="historia.js?v=202612170642"></script>
+<script src="credito.js?v=202612170642"></script>
+<script src="portal-listas.js?v=202612170642"></script>
+<script src="referidos.js?v=202612170642"></script>
+<script src="origen.js?v=202612170642"></script>
+<script src="lecturas.js?v=202612170642"></script>
+<script src="perfil.js?v=202612170642"></script>
+<script src="propio.js?v=202612170642"></script>
+<script src="juego.js?v=202612170642"></script>
+<script src="depositos.js?v=202612170642"></script>
+<script src="canceladas.js?v=202612170642"></script>
+<script src="transfer.js?v=202612170642"></script>
+<script src="inventario.js?v=202612170642"></script>
+<script src="ideas.js?v=202612170642"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612170622";
+const APP_VER = "202612170642";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -798,7 +798,7 @@ function tabsFor(r){
   else if ((r==="tele" || r==="socio") && S.me?.asistente && S.me?.soloAsist) tabs = [["cobros","Pagos"],["kag","Agenda"],["ranking","Reportes"]];
   else if (r==="tele" && S.me?.asistente) tabs = [["hoy","Hoy"],["cobros","Cobros"],["registrar","Registrar"],["citas","Citas"],["ranking","Ranking"], ...(S.me?.lider ? [["lider","Mi equipo"]] : [])];
   else if (r==="socio" && S.me?.asistente && !isDist()) tabs = [["hoy","Hoy"],["cobros","Cobros"],["citas","Mis citas"],["juego","Leads"],["ranking","Ranking"]];
-  else if (r==="tele") tabs = S.me?.lider ? [["hoy","Hoy"],["registrar","Registrar"],["citas","Citas"],["juego","Leads"],["ranking","Ranking"],["lider","Mi equipo"]] : [["hoy","Hoy"],["registrar","Registrar"],["citas","Citas"],["juego","Leads"],["ranking","Ranking"]];
+  else if (r==="tele") tabs = S.me?.lider ? [["hoy","Hoy"],["registrar","Registrar"],["citas","Citas"],["juego","Leads"],["ranking","Ranking"],["pagos","Pagos"],["lider","Mi equipo"]] : [["hoy","Hoy"],["registrar","Registrar"],["citas","Citas"],["juego","Leads"],["ranking","Ranking"],["pagos","Pagos"]];
   else if (r==="socio") tabs = isDist() ? [["hoy","Hoy"],["citas","Citas"],["juego","Leads"],["grupo","Mi grupo"],["pagos","Pagos"],["ranking","Ranking"]] : [["hoy","Hoy"],["citas","Mis citas"],["juego","Leads"],["ranking","Ranking"]];
   if (r==="socio" && typeof esEmp==="function" && esEmp(S.me) && !tabs.some(t => t[0]==="trans")) tabs.splice(Math.min(2, tabs.length), 0, ["trans","Mis clientes"]);
   /* Canceladas vive dentro de Leads para quien ya tiene esa tarjeta. La pestaña
@@ -1288,8 +1288,8 @@ function teleNominaCard(){ const p = ["quin","quinant","mes","mesant"].includes(
     ${garTiles}${v.length ? `<div class="tiles"><div class="tile"><b>${v.length}</b><span>Ventas aprobadas</span></div><div class="tile"><b>${money(tot)}</b><span>Volumen</span></div><div class="tile acc"><b>${money(totC*pct/100)}</b><span>Tu comisión</span>${totC<tot?`<small>las de Nivel 9 o DFP no pagan comisión</small>`:""}</div></div>
     ${Object.entries(g).map(([k,l]) => { const vol = l.reduce((t,a)=>t+(+a.amount||0),0), volC = l.reduce((t,a)=>t+comBase(a),0); return `<details style="margin-top:8px"><summary style="cursor:pointer"><b>${esc(memberName(k))}</b> · ${l.length} venta(s) · ${money(vol)} · tu comisión <b>${money(volC*pct/100)}</b></summary>
       <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Socio</th><th class="n">Venta</th><th class="n">Tu comisión</th></tr></thead><tbody>${l.map(a => `<tr><td class="note">${fmt(a.when,{day:"numeric",month:"short"})}</td><td><b>${esc(nom(a))}</b>${sinComTag(a)}</td><td>${esc(memberName(a.socioId))}</td><td class="n">${money(+a.amount||0)}</td><td class="n">${money(comBase(a)*pct/100)}</td></tr>`).join("")}</tbody></table></div></details>`; }).join("")}` : `<div class="empty">No tienes ventas aprobadas en este periodo.</div>`}</div>`;
-  /* La líder ve además lo que cada distribuidor tiene que pagar, con el detalle de cada venta */
-  if (S.me?.lider && !S.me?.upline) h += liderNominaCard(rg, p) + aporteDetalle(p);
+  /* La líder ve además su % como líder. Lo que paga cada distribuidor ya no se le muestra (Katerine, 17 dic 2026). */
+  if (S.me?.lider && !S.me?.upline) h += liderNominaCard(rg, p);
   return h; }
 /* La líder: su % sobre las ventas aprobadas de las demás telemarketers del programa (las mismas que cuenta la nómina) */
 function liderNominaCard(rg, p){ const lp = +(planTeleDe("").liderPct||0); const ids = new Set(commissions(rg, "").map(x => x.t.id).filter(id => id !== S.uid));
@@ -1517,7 +1517,7 @@ function viewCobros(){ if (!esAsist() && role()!=="admin") return `<div class="c
 const grupoPago = a => pagaVenta(a) || pagadorDe(a.socioId) || a.socioId;
 const socioOrden = id => { const m = S.members[id] || {}; return (id===ownerUid() ? "0" : m.role==="admin" ? "1" : "2") + (m.name||"").toLowerCase(); };
 function nominaVentas(t, rg){ return Object.values(S.appts).filter(a => a.teleId===t.id && a.tipoVisita!=="servicio" && a.sale && ((a.saleStatus==="aprobada" && enCorte(a, rg)) || (a.status==="hecha" && (a.saleStatus||"pendiente")==="pendiente" && (a.when||0) < rg[1]))).sort((x,y) => socioOrden(grupoPago(x)).localeCompare(socioOrden(grupoPago(y))) || (x.socioId===grupoPago(x) ? 0 : 1) - (y.socioId===grupoPago(y) ? 0 : 1) || memberName(x.socioId).localeCompare(memberName(y.socioId)) || x.when-y.when); }
-function nominaTeleCard(p){ const own = p==null || p===""; if (own) p = pagPer("ntp"); if (S.uid!==ownerUid() && !esAsist() && role()!=="admin") return ""; const rg = range(p); const rows = commissions(rg, "").filter(x => x.total || x.ventas || x.pend || x.citasReq);
+function nominaTeleCard(p){ const own = p==null || p===""; if (own) p = pagPer("ntp"); if (S.uid!==ownerUid() && !esAsist() && role()!=="admin" && !esLiderTM()) return ""; const rg = range(p); const rows = commissions(rg, "").filter(x => x.total || x.ventas || x.pend || x.citasReq);
   const tot = rows.reduce((t,x)=>t+x.total,0); const st = a => a.saleStatus || "pendiente";
   return `<div class="card"><h2>🧾 Nómina de telemarketers ${own?pagChips("ntp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2><p class="note" style="margin-top:-6px">Sueldo + comisión de cada una, con el detalle de sus órdenes. La comisión se paga solo sobre ventas <b>aprobadas</b>.</p>
     ${rows.length ? rows.map(x => { const vs = nominaVentas(x.t, rg); return `<details style="margin-top:6px"><summary style="cursor:pointer"><b>${esc(x.t.name)}</b> · ${money(x.total)} <span class="note">(sueldo ${money(x.sueldo)}${x.ajustado ? " ✏️" : ""}${x.base && !x.cumple && x.cerrado ? " · no llegó a la meta "+x.citasReq+"/"+x.req : ""} + comisión ${money(x.comision)})</span></summary>
@@ -1789,7 +1789,7 @@ function render(){
   const needsWorld = (S.view==="registrar") || (S.view==="citas" && r==="tele");
   if (S.view==="registrar" && (r==="tele" || r==="admin")) html += enVivoCard();
   if (needsWorld && !worldOk()) html += worldPicker();
-  else html += ({hoy:viewHoy, ideas:(() => viewIdeas()), registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`), cancel:(() => window.viewCanceladas ? viewCanceladas() : `<div class="card empty">Cargando…</div>`), inv:(() => window.viewInventario ? viewInventario() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
+  else html += ({hoy:viewHoy, ideas:(() => viewIdeas()), registrar:viewRegistrar, citas:viewCitas, grupo:viewGrupo, pagos:(r==="admin" ? viewPagos : r==="tele" ? viewPagosTele : viewPagosDist), cobros:viewCobros, equipo:viewEquipo, lider:viewLider, ranking:viewRanking, kag:viewKAgenda, juego:(x => window.viewJuego ? viewJuego(x) : `<div class="card empty">Cargando…</div>`), depositos:(() => window.viewDepositos ? viewDepositos() : `<div class="card empty">Cargando…</div>`), trans:(() => window.viewTransferidos ? viewTransferidos() : `<div class="card empty">Cargando…</div>`), cancel:(() => window.viewCanceladas ? viewCanceladas() : `<div class="card empty">Cargando…</div>`), inv:(() => window.viewInventario ? viewInventario() : `<div class="card empty">Cargando…</div>`)}[S.view])(r);
   main.innerHTML = html; bindCommon(); setTimeout(() => { try { avisoReporteDia(); } catch {} }, 3000); setTimeout(mostrarNovedades, 1200); refreshChat(); if (S.view==="juego" && window.bindJuego) bindJuego(); if ((S.view==="depositos" || (S.view==="pagos" && S.f.pagSec==="depositos")) && window.bindDepositos) bindDepositos(); if (S.view==="trans" && window.bindTransferidos) bindTransferidos(); if ((S.view==="cancel" || (S.view==="juego" && S.f.leadArea==="cancel")) && window.bindCanceladas) bindCanceladas(); if (S.view==="inv" && window.bindInventario) bindInventario(); if (S.view==="ideas" && window.bindIdeas) bindIdeas(); if (window.bindDemo) bindDemo();
   if (S.openAppt && S.appts[S.openAppt] && !!S.appts[S.openAppt]._priv !== S.openPrivState && !document.querySelector(".modal input:focus,.modal textarea:focus")) openAppt(S.openAppt);
   if (fid){ const el = document.getElementById(fid); if (el){ el.focus(); if (sel && "setSelectionRange" in el) try { el.setSelectionRange(sel[0], sel[1]); } catch {} } }
@@ -1803,7 +1803,7 @@ function renderHeader(r){
   const T = {hoy: r==="admin" ? "Resultados del equipo" : (first ? `Hola, ${first}` : "Hoy"), registrar:"Registrar llamadas", citas: r==="socio"?"Mis citas":"Citas", pagos:"Ventas y comisiones", cobros:"Cobros a distribuidores", kag:"Agenda de Katerine", ranking:"Ranking del equipo", equipo:"Equipo", lider:"Mi equipo de telemarketing", juego:"Leads", depositos:"Depósitos pendientes", trans:"Mis clientes transferidos", cancel:"Ventas canceladas", cobra:"Cobranza y postventa", reclut:"Reclutamiento", inv:"Inventario"};  const Sb = {hoy: r==="admin" ? "Efectividad de cada telemarketer y de cada socio." : r==="tele" ? "Tu actividad y tu efectividad." : "Tus citas, demostraciones y ventas.", registrar:"Toca un botón por cada llamada que hagas. Los contactos se quedan en el Drive del socio.", citas:"Hora de San Diego. Toca una cita para marcar el resultado.", pagos:"Ventas por persona y comisión de cada telemarketer.", equipo:"Accesos, roles, metas y comisiones.", ranking:"Quién va adelante este mes. ¡A ponerse en la pila!", lider:"Efectividad y comisiones de cada telemarketer. Solo tú y Katerine ven esta pantalla.", juego:"Leads Meta, cartuchos y niveles de crédito. Cada área guarda sus llamadas.", depositos:"Quién le debe un depósito a Katerine, cuánto y cuántos son.", trans:"Clientes que Katerine te pasó. Anota la visita, el servicio y el pago automático.", cancel:"Cancelaciones de tu distribución. No incluyen las de Katerine.", cobra:"Cuentas, entregas y pagos.", reclut:"Candidatas del equipo.", inv:"Existencias, movimientos y pedidos a Hy Cite. Lo ven Katerine, Andrés y la cuenta de bots."};
   if (!S.authUser){ $("#title").textContent = "Bienvenidos"; $("#subtitle").textContent = "El sistema de telemarketing del equipo Lunaya."; $("#who").innerHTML = ""; pintarAtras(); return; }
   if (r==="nuevo"||r==="pendiente"){ $("#title").textContent = "Te damos la bienvenida a Lunaya"; $("#subtitle").textContent = "Registra tu nombre para entrar."; }
-  else { $("#title").textContent = T[S.view] || ""; $("#subtitle").textContent = Sb[S.view] || "";
+  else { $("#title").textContent = (S.view==="pagos" && r==="tele") ? "Pagos" : (T[S.view] || ""); $("#subtitle").textContent = (S.view==="pagos" && r==="tele") ? "" : (Sb[S.view] || "");
     if (S.view==="juego") { const area = S.f.leadArea || (S.f.credito ? "credito" : ""); const nombres = {meta:"Leads de Meta", ref:"Referencias de clientes (4 en 14)", cartucho:"Cartucho", credito:"Niveles de crédito", cumple:"Cumpleaños", cancel:"Ventas canceladas"}; if (nombres[area]) $("#title").textContent = nombres[area]; }
     if (S.view==="pagos" && S.f.pagSec==="depositos" && typeof veDepositos==="function" && veDepositos()) { $("#title").textContent = "Depósitos pendientes"; $("#subtitle").textContent = Sb.depositos; }
   }
@@ -2218,6 +2218,22 @@ function avisoReporteDia(){ const r = role(); if (r!=="socio" && r!=="admin") re
 /* Accesos a las otras áreas (páginas aparte, mismo login): Reclutamiento para Dirección, Cobranza para la dueña, el bot y quien esté en el equipo */
 function areasCard(){ const rec = S.isOwner || role()==="admin", cob = veCobranza(); if (!rec && !cob) return "";
   return `<div class="card" style="padding:12px 14px"><div class="row" style="gap:8px">${rec ? `<a class="btn" href="reclutamiento/" target="_blank" rel="noopener">👥 Reclutamiento</a>` : ""}${cob ? `<a class="btn dark" href="cobranza/" target="_blank" rel="noopener">💳 Cobranza y postventa</a>` : ""}</div></div>`; }
+/* Telemarketer: "Tu pago de la quincena" (antes estaba en Hoy; desde el 17 dic 2026 vive en su pestaña Pagos) */
+function tuPagoQuinCard(){ let h = "";
+  const qOpts = quincenasLista(6); const qp = qOpts.some(o => o.p===S.f.tqp) ? S.f.tqp : qOpts[0].p; const mine = commissions(range(qp), S.me?.upline||"").find(x => x.t.id===S.uid);
+  if (mine) h += `<div class="card"><h2>Tu pago de la quincena</h2><label class="f" style="margin-top:-6px">Quincena<select class="i" data-tqsel>${qOpts.map((o,i) => `<option value="${o.p}" ${o.p===qp?"selected":""}>${i===0?"Esta quincena · ":""}${o.txt}</option>`).join("")}</select></label><p class="note">${rangoTxt(qp)} · se paga lo aprobado hasta el día antes del corte (las órdenes se cobran ~2 días después); lo demás pasa a la próxima quincena.</p><div class="tiles">
+    <div class="tile"><b>${money(mine.own)}</b><span>${mine.pct}% de tus ventas aprobadas</span><small>${money(mine.monto)} aprobado${mine.pend?` · ${mine.pend} pendiente(s)`:""}</small></div>
+    ${S.me?.lider?`<div class="tile"><b>${money(mine.lead)}</b><span>${com().liderPct}% del equipo</span></div>`:""}<div class="tile acc"><b>${money(mine.comision)}</b><span>Total comisión</span></div>${mine.base?`<div class="tile"><b>${money(mine.sueldo)}</b><span>Sueldo de la quincena</span><small>${mine.citasReq} de ${mine.req} citas</small></div><div class="tile acc"><b>${money(mine.total)}</b><span>Total a cobrar</span></div>`:""}</div>
+    <p class="note">La comisión sale solo de ventas aprobadas. Las pendientes suman en la quincena en que las aprueben.</p><button class="btn" data-minom="${qp}">📄 Ver mi pago detallado</button>
+    ${mine.base ? (() => { const sw = teleEval(S.uid, range("semana")).citas; return `<div class="banner ${sw>=metaSem()?"good":"warn"}" style="margin-top:8px">📅 Esta semana llevas <b>${sw} de ${metaSem()} citas</b>. El requisito para cobrar el sueldo base es ${metaSem()} citas por semana (${metaSem()*4} al mes).</div>`; })() : ""}
+    ${mine.base?`<div class="eyebrow" style="margin-top:10px">Sueldo garantizado (aparte de la comisión)</div><div class="tiles"><div class="tile"><b>${money(mine.sueldo)}</b><span>Acumulado esta quincena</span><small>${mine.dias} de ${mine.diasMes} días laborales</small></div><div class="tile ${mine.cumple?"":"warn"}"><b>${mine.citasReq} / ${mine.req}</b><span>Citas para cobrar el sueldo</span><small>${mine.cumple ? "✅ ya cumpliste" : `te faltan ${mine.req - mine.citasReq}`} · meta ${metaSem()} por semana</small></div><div class="tile"><b>${money(mine.total)}</b><span>Total a cobrar</span><small>comisión + sueldo</small></div></div>`:""}</div>`;
+  return h; }
+/* Pestaña Pagos de cada telemarketer: solo su propio pago. La líder ve además, abajo en la misma página, el reporte de nómina de todo su equipo (sin lo que pagan los distribuidores). */
+function viewPagosTele(){
+  if (role()!=="tele") return `<div class="card empty">Esta pantalla es solo para telemarketers.</div>`;
+  let h = tuPagoQuinCard() + teleNominaCard();
+  if (esLiderTM()) h += `<div class="card" style="padding:12px 14px;border:2px solid var(--accent)"><h2 style="margin:0">👥 Reporte de mi equipo</h2><p class="note" style="margin:4px 0 0">Nómina de todas las telemarketers, con el detalle de cada una.</p></div>` + nominaCard() + nominaTeleCard();
+  return h; }
 function viewHoy(r){
   const rg = range(S.f.period); const top = reporteDiaCard() + (r!=="tele" ? miAgendaCard() : "") + porAprobarCard(); let h = areasCard() + (r==="tele" ? preCitasCard() + pendLlamarCard() : "") + recCard();
   if (r==="tele"){
@@ -2233,14 +2249,20 @@ function viewHoy(r){
     h += `<div class="card"><h2>Tu efectividad ${periodChips()}</h2>${evalTiles(e)}${e.sinRes?`<p class="note">${e.sinRes} cita(s) tuyas aún no tienen resultado del socio.</p>`:""}</div>`;
     const per = socios().map(s => ({s, e:teleEval(S.uid, rg, s.id)})).filter(x => x.e.calls || x.e.citas || x.e.demos);
     h += `<div class="card"><h2>Por socio<span class="note">${PLABEL[S.f.period]}</span></h2>${per.length?evalTable(per.map(x=>({name:x.s.name, e:x.e, id:x.s.id})), true):`<div class="empty">Sin actividad en este periodo.</div>`}</div>`;
-    const qOpts = quincenasLista(6); const qp = qOpts.some(o => o.p===S.f.tqp) ? S.f.tqp : qOpts[0].p; const mine = commissions(range(qp), S.me?.upline||"").find(x => x.t.id===S.uid);
-    if (mine) h += `<div class="card"><h2>Tu pago de la quincena</h2><label class="f" style="margin-top:-6px">Quincena<select class="i" data-tqsel>${qOpts.map((o,i) => `<option value="${o.p}" ${o.p===qp?"selected":""}>${i===0?"Esta quincena · ":""}${o.txt}</option>`).join("")}</select></label><p class="note">${rangoTxt(qp)} · se paga lo aprobado hasta el día antes del corte (las órdenes se cobran ~2 días después); lo demás pasa a la próxima quincena.</p><div class="tiles">
-      <div class="tile"><b>${money(mine.own)}</b><span>${mine.pct}% de tus ventas aprobadas</span><small>${money(mine.monto)} aprobado${mine.pend?` · ${mine.pend} pendiente(s)`:""}</small></div>
-      ${S.me?.lider?`<div class="tile"><b>${money(mine.lead)}</b><span>${com().liderPct}% del equipo</span></div>`:""}<div class="tile acc"><b>${money(mine.comision)}</b><span>Total comisión</span></div>${mine.base?`<div class="tile"><b>${money(mine.sueldo)}</b><span>Sueldo de la quincena</span><small>${mine.citasReq} de ${mine.req} citas</small></div><div class="tile acc"><b>${money(mine.total)}</b><span>Total a cobrar</span></div>`:""}</div>
-      <p class="note">La comisión sale solo de ventas aprobadas. Las pendientes suman en la quincena en que las aprueben.</p><button class="btn" data-minom="${qp}">📄 Ver mi pago detallado</button>
-      ${mine.base ? (() => { const sw = teleEval(S.uid, range("semana")).citas; return `<div class="banner ${sw>=metaSem()?"good":"warn"}" style="margin-top:8px">📅 Esta semana llevas <b>${sw} de ${metaSem()} citas</b>. El requisito para cobrar el sueldo base es ${metaSem()} citas por semana (${metaSem()*4} al mes).</div>`; })() : ""}
-      ${mine.base?`<div class="eyebrow" style="margin-top:10px">Sueldo garantizado (aparte de la comisión)</div><div class="tiles"><div class="tile"><b>${money(mine.sueldo)}</b><span>Acumulado esta quincena</span><small>${mine.dias} de ${mine.diasMes} días laborales</small></div><div class="tile ${mine.cumple?"":"warn"}"><b>${mine.citasReq} / ${mine.req}</b><span>Citas para cobrar el sueldo</span><small>${mine.cumple ? "✅ ya cumpliste" : `te faltan ${mine.req - mine.citasReq}`} · meta ${metaSem()} por semana</small></div><div class="tile"><b>${money(mine.total)}</b><span>Total a cobrar</span><small>comisión + sueldo</small></div></div>`:""}</div>`;
-    h += teleNominaCard() + citasDiaCard();
+    /* La asistente no tiene la pestaña Pagos: sigue viendo su pago aquí, en Hoy, como antes */
+    if (esAsist()){
+      const qOpts = quincenasLista(6); const qp = qOpts.some(o => o.p===S.f.tqp) ? S.f.tqp : qOpts[0].p; const mine = commissions(range(qp), S.me?.upline||"").find(x => x.t.id===S.uid);
+      if (mine) h += `<div class="card"><h2>Tu pago de la quincena</h2><label class="f" style="margin-top:-6px">Quincena<select class="i" data-tqsel>${qOpts.map((o,i) => `<option value="${o.p}" ${o.p===qp?"selected":""}>${i===0?"Esta quincena · ":""}${o.txt}</option>`).join("")}</select></label><p class="note">${rangoTxt(qp)} · se paga lo aprobado hasta el día antes del corte (las órdenes se cobran ~2 días después); lo demás pasa a la próxima quincena.</p><div class="tiles">
+    <div class="tile"><b>${money(mine.own)}</b><span>${mine.pct}% de tus ventas aprobadas</span><small>${money(mine.monto)} aprobado${mine.pend?` · ${mine.pend} pendiente(s)`:""}</small></div>
+    ${S.me?.lider?`<div class="tile"><b>${money(mine.lead)}</b><span>${com().liderPct}% del equipo</span></div>`:""}<div class="tile acc"><b>${money(mine.comision)}</b><span>Total comisión</span></div>${mine.base?`<div class="tile"><b>${money(mine.sueldo)}</b><span>Sueldo de la quincena</span><small>${mine.citasReq} de ${mine.req} citas</small></div><div class="tile acc"><b>${money(mine.total)}</b><span>Total a cobrar</span></div>`:""}</div>
+    <p class="note">La comisión sale solo de ventas aprobadas. Las pendientes suman en la quincena en que las aprueben.</p><button class="btn" data-minom="${qp}">📄 Ver mi pago detallado</button>
+    ${mine.base ? (() => { const sw = teleEval(S.uid, range("semana")).citas; return `<div class="banner ${sw>=metaSem()?"good":"warn"}" style="margin-top:8px">📅 Esta semana llevas <b>${sw} de ${metaSem()} citas</b>. El requisito para cobrar el sueldo base es ${metaSem()} citas por semana (${metaSem()*4} al mes).</div>`; })() : ""}
+    ${mine.base?`<div class="eyebrow" style="margin-top:10px">Sueldo garantizado (aparte de la comisión)</div><div class="tiles"><div class="tile"><b>${money(mine.sueldo)}</b><span>Acumulado esta quincena</span><small>${mine.dias} de ${mine.diasMes} días laborales</small></div><div class="tile ${mine.cumple?"":"warn"}"><b>${mine.citasReq} / ${mine.req}</b><span>Citas para cobrar el sueldo</span><small>${mine.cumple ? "✅ ya cumpliste" : `te faltan ${mine.req - mine.citasReq}`} · meta ${metaSem()} por semana</small></div><div class="tile"><b>${money(mine.total)}</b><span>Total a cobrar</span><small>comisión + sueldo</small></div></div>`:""}</div>`;
+      
+    } else {
+      h += `<div class="card" style="padding:12px 14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span>💸 Tu reporte de pagos está en la pestaña <b>Pagos</b>.</span><button class="btn small" data-go2="pagos">Ver Pagos</button></div></div>`;
+    }
+    h += (esAsist() ? teleNominaCard() : "") + citasDiaCard();
   } else if (r==="socio"){
     const pend = Object.entries(S.appts).filter(([,a]) => a.socioId===S.uid && a.status==="agendada" && a.tipoVisita!=="servicio" && a.when < Date.now()-3600e3);
     const up = Object.entries(S.appts).filter(([,a]) => a.socioId===S.uid && a.status==="agendada" && a.when >= Date.now()-3600e3).sort((a,b)=>a[1].when-b[1].when).slice(0,5);
