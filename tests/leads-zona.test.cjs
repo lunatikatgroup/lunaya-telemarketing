@@ -293,12 +293,15 @@ test("un Ya se llamó sin cita sigue en Por llamar, con o sin marca de Ya es cli
     vieja: { phone: "7185550188", sale: true, saleStatus: "aprobada", status: "hecha", cuenta: "2417275425594056", city: "NEW YORK", tipoVisita: "", createdAt: 10 * DIA, when: 10 * DIA }
   };
   for (const lead of [josefina, sinNota]) {
-    assert.equal(LZ.pasaFiltro(lead, "nuevo"), false, lead.name + " no cabe en el filtro viejo de solo Nuevos");
+    assert.equal(LZ.pasaFiltro(lead, "nuevo"), false, lead.name + " no cabe en Nuevos");
+    assert.equal(LZ.pasaFiltro(lead, "seguimiento"), true, lead.name + " pasa a Seguimiento");
     assert.equal(LZ.pasaFiltro(lead, "llamar"), true);
     assert.equal(LZ.pasaFiltro(lead, "llamado"), true);
     assert.equal(LZ.pasaFiltro(lead, "pendiente"), true);
     const seg = LZ.seguimientoTele(lead, ap);
     assert.equal(seg.pendiente, true);
+    assert.equal(seg.enNuevos, false);
+    assert.equal(seg.enSeguimiento, true);
     assert.equal(seg.yaSeLlamo, true);
     assert.equal(seg.yaCliente, true);
     assert.equal(seg.editable, true);
@@ -310,9 +313,14 @@ test("un Ya se llamó sin cita sigue en Por llamar, con o sin marca de Ya es cli
   assert.equal(LZ.avisoCliente(sinNota.tel, ap, "").cuenta, "2417275425594056");
   assert.equal(LZ.avisoCliente(sinNota.tel, ap, "").lugar, "NEW YORK");
   assert.equal(LZ.pasaFiltro(cita, "llamar"), false);
+  assert.equal(LZ.pasaFiltro(cita, "seguimiento"), false);
   assert.equal(LZ.pasaFiltro(no, "llamar"), false);
+  assert.equal(LZ.pasaFiltro(no, "seguimiento"), false);
+  assert.equal(LZ.pasaFiltro({ status: "llamado", apptId: "apx" }, "seguimiento"), false);
   assert.equal(LZ.seguimientoTele(no, {}).asignable, false);
+  assert.equal(LZ.seguimientoTele(no, {}).enSeguimiento, false);
   assert.equal(LZ.seguimientoTele(cita, {}).asignable, false);
+  assert.equal(LZ.seguimientoTele(cita, {}).enSeguimiento, false);
 
   const r = LZ.armar({
     uid: "kat",
@@ -336,24 +344,84 @@ test("un Ya se llamó sin cita sigue en Por llamar, con o sin marca de Ya es cli
   assert.deepEqual(filas.map(x => x.name), ["atrasado", "nuevo", "sin fecha", "futuro"]);
 });
 
-test("la vista de Leads abre en Por llamar y el formulario sigue pudiendo agendar", () => {
+test("Nuevos y Seguimiento parten la lista sin mezclarlos, y lo vencido sube en Seguimiento", () => {
+  const nuevo = { status: "nuevo", at: 9 };
+  const sinEstado = { at: 3 };
+  const llamado = { status: "llamado", at: 4 };
+  const noContesta = { status: "no_contesta", intentos: [{ r: "nc", at: 2 }] };
+  const cita = { status: "cita", apptId: "apx" };
+  const no = { status: "no_interesa" };
+  assert.equal(LZ.pasaFiltro(nuevo, "nuevo"), true);
+  assert.equal(LZ.pasaFiltro(nuevo, "seguimiento"), false);
+  assert.equal(LZ.pasaFiltro(sinEstado, "nuevo"), true);
+  assert.equal(LZ.pasaFiltro(sinEstado, "seguimiento"), false);
+  assert.equal(LZ.pasaFiltro(llamado, "nuevo"), false);
+  assert.equal(LZ.pasaFiltro(llamado, "seguimiento"), true);
+  assert.equal(LZ.pasaFiltro(noContesta, "nuevo"), false);
+  assert.equal(LZ.pasaFiltro(noContesta, "seguimiento"), true);
+  assert.equal(LZ.seguimientoTele(nuevo, {}).enNuevos, true);
+  assert.equal(LZ.seguimientoTele(nuevo, {}).enSeguimiento, false);
+  assert.equal(LZ.seguimientoTele(llamado, {}).enNuevos, false);
+  assert.equal(LZ.seguimientoTele(llamado, {}).enSeguimiento, true);
+  for (const lead of [nuevo, sinEstado, llamado, noContesta, cita, no]) {
+    const enNuevos = LZ.pasaFiltro(lead, "nuevo");
+    const enSeg = LZ.pasaFiltro(lead, "seguimiento");
+    assert.equal(enNuevos && enSeg, false, "un lead no puede estar en las dos");
+    assert.equal(LZ.pasaFiltro(lead, "llamar"), enNuevos || enSeg);
+    assert.equal(LZ.pasaFiltro(lead, "todos"), true);
+  }
+  const hoy = "2026-12-17";
+  const soloSeg = [
+    { name: "futuro", status: "llamado", volver: "2026-12-19", at: 8 },
+    { name: "hoy", status: "llamado", volver: hoy, at: 2 },
+    { name: "atrasado", status: "llamado", volver: "2026-12-16", at: 1 },
+    { name: "sin fecha", status: "llamado", at: 7 },
+    { name: "nuevo", status: "nuevo", at: 99 }
+  ].filter(l => LZ.pasaFiltro(l, "seguimiento")).sort((a, b) => LZ.ordenPorLlamar(a, b, hoy));
+  assert.deepEqual(soloSeg.map(x => x.name), ["atrasado", "hoy", "sin fecha", "futuro"]);
+  const pendientes = LZ.armar({
+    uid: "kat", juegos, appts, cubo: "pendiente",
+    leads: {
+      n: { kind: "jugador", code: "BR", name: "Nueva", tel: "7185550101", at: 9, status: "nuevo", socioId: "kat" },
+      s: { kind: "jugador", code: "BR", name: "Llamada", tel: "7185550102", at: 8, status: "llamado", socioId: "kat" }
+    }
+  });
+  assert.deepEqual(pendientes.lista.map(x => x.id).sort(), ["n", "s"]);
+});
+
+test("Leads abre en Nuevos, Seguimiento es un chip ahí mismo y el formulario sigue pudiendo agendar", () => {
+  const areas = juego.slice(juego.indexOf("function viewLeadsAreas"), juego.indexOf("function viewLeadsMeta"));
   const vista = juego.slice(juego.indexOf("function viewLeadsMeta"), juego.indexOf("function bindJuego()"));
   const abierto = juego.slice(juego.indexOf("function openLead"), juego.indexOf("function openCampana"));
-  assert.match(vista, /S\.f\.lead \|\| "llamar"/);
-  assert.match(vista, /Por llamar/);
+  const chips = vista.slice(vista.indexOf('[["nuevo","Nuevos"]'), vista.indexOf('].map(([k,l])=>`<button class="chip ${f===k?"on":""}" data-lf='));
+  assert.match(vista, /S\.f\.lead === "llamar" \|\| !S\.f\.lead\) \? "nuevo"/);
+  assert.match(chips, /\["nuevo","Nuevos"\],\["seguimiento","Seguimiento"\],\["cita","Con cita"\],\["no_interesa","No le interesa"\],\["todos","Todos"\]/);
+  assert.match(vista, /data-lf="/);
+  assert.match(vista, /pasaK\(x, k\)/);
   assert.match(vista, /Ya se llamó/);
   assert.match(vista, /pasaFiltro/);
+  assert.match(vista, /data-metasub="zona"/);
+  assert.match(vista, /Por zona/);
   assert.match(vista, /g\.items\.length\?"open"/);
+  assert.match(vista, /en seguimiento/);
   assert.doesNotMatch(vista, /g\.nuevos\?"open"/);
+  assert.doesNotMatch(chips, /Por llamar|Ya se llamó/);
   assert.match(vista, /id="lq"/);
+  assert.match(areas, /card\("cancel"/);
+  assert.match(areas, /Nuevos/);
+  assert.match(areas, /Seguimiento/);
+  assert.match(areas, /en seguimiento/);
   assert.match(abierto, /id="ld-st"/);
   assert.match(abierto, /id="ld-volver"/);
   assert.match(abierto, /id="ld-cita"/);
   assert.match(abierto, /Agendar cita/);
   assert.match(abierto, /volver/);
+  assert.match(abierto, /Pasó a Seguimiento/);
+  assert.doesNotMatch(abierto, /S\.f\.lead = "llamar"/);
   assert.match(juego, /data-lead=/);
   assert.match(html, /\["juego","Leads"\]/);
-  assert.doesNotMatch(html, /\["zona"|data-view="zona"|\["pendientes"/);
+  assert.doesNotMatch(html, /\["zona"|data-view="zona"|\["pendientes"|\["seguimiento"|data-view="seguimiento"/);
   assert.match(zonaSrc, /function pasaFiltro/);
+  assert.match(zonaSrc, /f === "seguimiento"/);
   assert.doesNotMatch(zonaSrc, /onSnapshot|\.collection\(|firebase|firestore|S\.db|\.get\(/);
 });
