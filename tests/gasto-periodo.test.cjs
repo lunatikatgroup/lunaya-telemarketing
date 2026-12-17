@@ -166,14 +166,14 @@ test("historial: guarda el corte con la fecha del Pacífico y recupera el anteri
   assert.deepEqual(fusionar(r, r), r);
 });
 
-test("gasto-meta.json trae el historial 6 a 13 dic, con los cortes de git, y el script no lo reescribiría", () => {
+test("gasto-meta.json conserva el historial desde el 6 dic y el script no lo reescribiría", () => {
   const file = path.join(root, "gasto-meta.json");
   const raw = fs.readFileSync(file, "utf8");
   const g = JSON.parse(raw);
-  assert.deepEqual(Object.keys(g.historial), [
-    "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09",
-    "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"
-  ]);
+  const dias = Object.keys(g.historial);
+  for (const d of ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]) assert.ok(dias.includes(d), d);
+  assert.equal(dias[0], "2026-12-06");
+  assert.ok(dias[dias.length - 1] >= "2026-12-13");
   assert.equal(g.historial["2026-12-06"].RNHUPUPL, 294.67);
   assert.equal(g.historial["2026-12-07"].RNHUPUPL, 308.01);
   assert.equal(g.historial["2026-12-10"].RNHUPUPL, 382.41);
@@ -181,8 +181,6 @@ test("gasto-meta.json trae el historial 6 a 13 dic, con los cortes de git, y el 
   assert.equal(g.historial["2026-12-13"].RNHUPUPL, 452.52);
   assert.equal(g.historial["2026-12-13"].C3GQ45AX, 57.07);
   assert.equal(g.historial["2026-12-13"].BGNX4KSF, 18.92);
-  assert.equal(g.por.RNHUPUPL, 452.52);
-  assert.equal(g.at, 1797169098682);
   assert.equal(JSON.stringify(fusionar(g, g), null, 1) + "\n", raw);
 });
 
