@@ -74,15 +74,31 @@
     return mejor;
   }
 
-  /* Una venta aprobada anterior, con el mismo teléfono, que no es la cita de este lead. */
-  function yaEsCliente(tel, appts, propioId) {
+  /* Una venta aprobada anterior, con el mismo teléfono, que no es la cita de este lead.
+     Solo avisa. No esconde el lead: sigue en Por llamar hasta que sea cita o no le interese. */
+  function avisoCliente(tel, appts, propioId) {
     const t = tel10(tel);
-    if (!t) return false;
-    return Object.entries(appts || {}).some(([id, a]) => {
+    if (!t) return null;
+    let hit = null;
+    Object.entries(appts || {}).some(([id, a]) => {
       if (id === propioId || !a || a.tipoVisita === "servicio" || !a.sale) return false;
       if ((a.saleStatus || "") !== "aprobada") return false;
-      return tel10(a.phone) === t;
+      if (tel10(a.phone) !== t) return false;
+      hit = a;
+      return true;
     });
+    if (!hit) return null;
+    return { cuenta: String(hit.cuenta || "").trim(), lugar: String(hit.city || "").trim() };
+  }
+  function yaEsCliente(tel, appts, propioId) { return !!avisoCliente(tel, appts, propioId); }
+
+  /* La marca puede venir de una venta aprobada o de la nota («Ya es cliente · cuenta …»). */
+  function marcaYaCliente(lead, appts, propioId) {
+    const id = propioId !== undefined ? propioId : (lead && lead.apptId);
+    const av = avisoCliente(lead && (lead.tel || lead.phone), appts, id);
+    const enNota = /ya es cliente/i.test(String((lead && lead.notes) || ""));
+    if (!av && !enNota) return null;
+    return { yaCliente: true, cuenta: av ? av.cuenta : "", lugar: av ? av.lugar : "", enNota: !av && enNota };
   }
 
   function estadoDe(lead, appt, yaCliente) {
@@ -104,10 +120,54 @@
     }
     if (st === "cita") return { clave: "cita", texto: "Cita agendada", cubo: "cita" };
     if (st === "no_interesa") return { clave: "no_interesa", texto: "No le interesa", cubo: "otro" };
-    if (yaCliente) return { clave: "cliente", texto: "Ya es cliente", cubo: "otro" };
+    /* Ya es cliente no saca al lead de Pendientes: la telemarketer tiene que poder volver a llamarlo. */
+    void yaCliente;
     if ((ult && ult.r === "nc") || st === "no_contesta") return { clave: "no_contesta", texto: "No contesta", cubo: "pendiente" };
     if (st === "llamado" || intentos.length) return { clave: "llamado", texto: "Llamado / en seguimiento", cubo: "pendiente" };
     return { clave: "nuevo", texto: "Nuevo / pendiente", cubo: "pendiente" };
+  }
+
+  /* Vista de trabajo de telemarketing. «llamar» (Por llamar) es la de todos los días:
+     nuevos y ya llamados que todavía no son cita. «Ya es cliente» no los quita.
+     Salen de ahí al pasar a cita o a no le interesa. */
+  function pasaFiltro(lead, filtro) {
+    const st = (lead && lead.status) || "nuevo";
+    const f = filtro || "llamar";
+    if (!lead) return false;
+    if (f === "todos") return true;
+    if (f === "llamar" || f === "pendiente") return st !== "cita" && st !== "no_interesa" && !lead.apptId;
+    return st === f;
+  }
+
+  /* Lo que la telemarketer puede hacer con el lead que ya está en memoria. */
+  function seguimientoTele(lead, appts) {
+    const marca = marcaYaCliente(lead, appts);
+    const pendiente = pasaFiltro(lead, "llamar");
+    return {
+      pendiente,
+      yaSeLlamo: pasaFiltro(lead, "llamado"),
+      yaCliente: !!(marca && marca.yaCliente),
+      editable: !!lead,
+      asignable: !!lead && pendiente
+    };
+  }
+
+  /* Por llamar: primero lo atrasado o de hoy, luego los nuevos, luego el seguimiento sin fecha, luego una fecha futura. */
+  function ordenPorLlamar(la, lb, hoy) {
+    const rank = l => {
+      const st = (l && l.status) || "nuevo";
+      const v = String((l && l.volver) || "").slice(0, 10);
+      if (v && hoy && v <= hoy && st !== "cita" && st !== "no_interesa") return 0;
+      if (st === "nuevo") return 1;
+      if (!v) return 2;
+      return 3;
+    };
+    const ra = rank(la), rb = rank(lb);
+    if (ra !== rb) return ra - rb;
+    const va = String((la && la.volver) || "").slice(0, 10);
+    const vb = String((lb && lb.volver) || "").slice(0, 10);
+    if ((ra === 0 || ra === 3) && va !== vb) return va < vb ? -1 : 1;
+    return (+(lb && lb.at) || 0) - (+(la && la.at) || 0);
   }
 
   function adsDeUid(juegos, uid) {
@@ -186,13 +246,15 @@
       if (!l || l.kind !== "jugador" || !codes.has(l.code)) return;
       const c = porCode[l.code];
       const ap = citaDe(l, appts);
-      const ya = yaEsCliente(l.tel || l.phone, appts, ap && ap.id);
+      const marca = marcaYaCliente(l, appts, ap && ap.id);
+      const ya = !!(marca && marca.yaCliente);
       const est = estadoDe(l, ap && ap.a, ya);
       const mov = movimiento(l, ap && ap.a);
       filas.push({
         id, nombre: l.name || "Sin nombre", tel: l.tel || l.phone || "", nota: String(l.notes || "").trim().slice(0, 300),
         llego: +l.at || 0, code: l.code, campana: c.nombre, zona: c.zona,
         estado: est.texto, clave: est.clave, cubo: est.cubo, yaCliente: !!ya,
+        volver: String(l.volver || "").slice(0, 10),
         respondio: mov.respondio, respondioTxt: mov.respondioTxt,
         cita: mov.cita, citaCancelada: mov.citaCancelada, citaTxt: mov.citaTxt,
         demo: mov.demo, demoTxt: mov.demoTxt,
@@ -254,5 +316,8 @@
     return '<button type="button" class="btn small ghost" data-adcamp="' + e(code) + '" title="Ver todos los leads que llegaron de esta campaña" style="padding:2px 8px;text-align:left">' + e(nombre) + "</button>";
   }
 
-  return { CUBOS, lecturasExtra, normalizar, zonaAnuncio, estadoDe, movimiento, resumenDe, citaDe, armar, filaActiva, nombreHtml, adsDeUid };
+  return {
+    CUBOS, lecturasExtra, normalizar, zonaAnuncio, estadoDe, movimiento, resumenDe, citaDe, armar, filaActiva, nombreHtml, adsDeUid,
+    fold, yaEsCliente, avisoCliente, marcaYaCliente, pasaFiltro, seguimientoTele, ordenPorLlamar
+  };
 });
