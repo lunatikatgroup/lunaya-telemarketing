@@ -303,6 +303,11 @@ function pxInit(){ try { const id = pxId(); const qs = new URLSearchParams(locat
   fbq("init", id); fbq("track", "PageView"); } catch(e){ console.log("px", e); } }
 function pxPaso(n, d){ try { if (window.fbq && pxId()) fbq("trackCustom", n, d||{}); } catch {} } /* pasos del juego para ver dónde se queda la gente */
 function pxLead(eid){ try { if (window.fbq && pxId()) fbq("track", "Lead", {content_name:"juego"}, {eventID:String(eid||"")}); } catch {} }
+/* ¿El número ya estaba? Solo cuando la base lo niega (permission-denied). Si falló la señal o el servicio, el lead NO se guardó: nunca se dice «ya participó». */
+const yaEstaba = e => !!e && e.code==="permission-denied" && !/quota|429|too many/i.test(String(e.message||""));
+const NO_GUARDO = "No se pudo guardar por la conexión. Tu regalo sigue apartado: espera un momento y toca el botón otra vez.";
+/* Pone al día lo que la base compara al guardar (contador, nombre del link, dueño). true = algo había cambiado y vale la pena reintentar */
+function ponerAlDia(J, d){ if (!d) return false; let cambio = false; [["n",0],["pid",""],["socioId",""],["up",""],["tv",false],["by",""],["ref",""]].forEach(([k,v]) => { const x = d[k] ?? v; if (x !== (J[k] ?? v)){ J[k] = x; cambio = true; } }); return cambio; }
 async function startJuego(code, avance){
   S.publicGame = true;
   pxInit();
@@ -599,13 +604,13 @@ async function startJuego(code, avance){
         saved.done = true; saved.name = name; saved.tel = t; save(); showDone();
       } catch(e){ console.log(e); pxPaso("FormError", {motivo:"guardar", codigo:String(e && e.code || "")});
         /* el contador cambió mientras jugaba: se reintenta con el número nuevo */
-        try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "Reclamar mi regalo"; return document.getElementById("jg-send").click(); } } catch {}
+        try { const js = await S.db.doc("juegos/"+code).get(); if (ponerAlDia(J, js.data())){ b.disabled = false; b.textContent = "Reclamar mi regalo"; return document.getElementById("jg-send").click(); } } catch {}
         /* Antes cualquier falla decía «Ese número ya participó» y la gente se iba. Ahora: 1ª falla se reintenta sola; 2ª pide tocar otra vez;
            solo si el MISMO número falla 3 veces (y el contador está al día) se dice que ya participó. */
         const fallas = (saved.fallas && saved.fallas.t === t ? saved.fallas.n : 0) + 1; saved.fallas = {t, n:fallas}; save();
         b.disabled = false; b.textContent = "Reclamar mi regalo";
         if (fallas === 1){ err.textContent = ""; b.disabled = true; b.textContent = "Guardando…"; return setTimeout(() => { b.disabled = false; document.getElementById("jg-send").click(); }, 1500); }
-        err.textContent = fallas === 2 ? "No se pudo guardar. Revisa tu señal y toca «Reclamar mi regalo» otra vez."
+        err.textContent = !yaEstaba(e) ? NO_GUARDO : fallas === 2 ? "No se pudo guardar. Revisa tu número y toca «Reclamar mi regalo» otra vez."
           : "Ese número ya participó en esta promoción. Si crees que es un error, revisa que el número esté bien escrito."; }
     };
   }
@@ -649,8 +654,8 @@ async function startJuego(code, avance){
         const bt = S.db.batch(); bt.set(S.db.doc("leads/"+lid), qz() ? {...ld, quiz:qz()} : ld); bt.update(S.db.doc("juegos/"+code), {n:(J.n||0)+1, last:lid}); await bt.commit();
         saved.done = true; saved.name = name; saved.tel = t; save(); showSorteo(); }
       catch(e){ console.log(e);
-        try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "¡Quiero participar!"; return document.getElementById("jg-send").click(); } } catch {}
-        b.disabled = false; b.textContent = "¡Quiero participar!"; err.textContent = "Ese número ya está participando en este sorteo."; } };
+        try { const js = await S.db.doc("juegos/"+code).get(); if (ponerAlDia(J, js.data())){ b.disabled = false; b.textContent = "¡Quiero participar!"; return document.getElementById("jg-send").click(); } } catch {}
+        b.disabled = false; b.textContent = "¡Quiero participar!"; err.textContent = yaEstaba(e) ? "Ese número ya está participando en este sorteo." : NO_GUARDO; } };
   }
   /* Regalo para todas: deja sus datos y recibe un regalo (sin fecha ni ganadores) */
   function showRegalo(so, patro, premio){
@@ -691,8 +696,8 @@ async function startJuego(code, avance){
         const bt = S.db.batch(); bt.set(S.db.doc("leads/"+lid), qz() ? {...ld, quiz:qz()} : ld); bt.update(S.db.doc("juegos/"+code), {n:(J.n||0)+1, last:lid}); await bt.commit();
         saved.done = true; saved.name = name; saved.tel = t; save(); showRegalo(so, patro, premio); }
       catch(e){ console.log(e);
-        try { const js = await S.db.doc("juegos/"+code).get(); const n2 = js.data()?.n || 0; if (n2 !== (J.n||0)){ J.n = n2; b.disabled = false; b.textContent = "¡Participar!"; return document.getElementById("jg-send").click(); } } catch {}
-        b.disabled = false; b.textContent = "¡Participar!"; err.textContent = "Ese número ya está registrado en esta promoción."; } };
+        try { const js = await S.db.doc("juegos/"+code).get(); if (ponerAlDia(J, js.data())){ b.disabled = false; b.textContent = "¡Participar!"; return document.getElementById("jg-send").click(); } } catch {}
+        b.disabled = false; b.textContent = "¡Participar!"; err.textContent = yaEstaba(e) ? "Ese número ya está registrado en esta promoción." : NO_GUARDO; } };
   }
   /* «Este es tu propio enlace»: la clienta jugó su mismo link. No se guarda como referida ni suma a su 4 en 14 */
   function showPropio(){ setTimeout(musicStop, 1500); const nm = firstName(shownName || saved.propio);
@@ -770,14 +775,33 @@ function subJuegos(){ if (window.subAnuncios) setTimeout(subAnuncios, 0);
   q.forEach(([f,v]) => jgSub(f, v).forEach(u => S.unsub.push(u)));
   setTimeout(() => S.leadsReady = true, 5000); setTimeout(vincularRepetidos, 8000);
 }
+/* Firestore CIERRA una escucha cuando da error (límite diario, sesión, permisos) y no la vuelve a abrir: la lista se quedaba vieja sin avisar
+   y parecía que no llegaban leads. Aquí se vuelve a abrir sola, cada vez más espaciado, y mientras tanto sale el aviso de leadsCaidos().
+   Límite diario: cada 15 min. Sin permiso: 3 intentos y ya (no es un corte). */
+const esperaEscucha = (n, cuota) => cuota ? 15*60e3 : Math.min(5*60e3, 3000 * Math.pow(3, n-1));
+function escuchaViva(clave, abrir){ let off = null, t = null, fin = false, n = 0; const C = S.escCaidas ||= {};
+  const bien = () => { n = 0; if (C[clave]){ delete C[clave]; setTimeout(() => render(), 0); } };
+  const mal = e => { if (fin) return; console.log("escucha", clave, e); n++; const cuota = typeof esCuota==="function" && esCuota(e);
+    if (!cuota && e && e.code==="permission-denied" && n > 3){ delete C[clave]; return; }
+    const antes = C[clave]; C[clave] = {desde: antes ? antes.desde : Date.now(), cuota: !!cuota};
+    clearTimeout(t); t = setTimeout(abre, esperaEscucha(n, cuota)); if (!antes) render(); };
+  const abre = () => { if (!fin) off = abrir(bien, mal); };
+  abre();
+  return () => { fin = true; clearTimeout(t); delete C[clave]; try { off && off(); } catch {} }; }
+function leadsCaidos(){ const c = Object.values(S.escCaidas||{}); if (!c.length) return ""; const desde = Math.min(...c.map(x => x.desde));
+  return `<div class="banner warn" id="leads-caidos">⚠️ <b>La lista de leads no se está actualizando</b> desde ${fmt(desde, {weekday:"short", hour:"numeric", minute:"2-digit"})}. ${c.some(x => x.cuota) ? "Lunaya llegó al límite diario de la base de datos; se libera a medianoche (hora del Pacífico)." : "Se está reconectando sola."} Puede haber leads nuevos que todavía no ves.</div>`; }
+/* Cuándo llegó el último lead de anuncio y cuántos van hoy y ayer, sin importar si ya se llamaron o si el anuncio terminó */
+function llegadasMeta(sid){ const L = Object.values(S.leads||{}).filter(l => l.kind==="jugador" && (l.socioId||"")===sid && grupoLead(l)==="meta").sort((a,b) => (b.at||0)-(a.at||0));
+  if (!L.length) return ""; const hoy = today(), ay = addDays(hoy, -1); const n = d => L.filter(l => laDate(l.at||0)===d).length;
+  return `<div class="banner" id="llegadas-meta">🕐 <b>Último lead que llegó:</b> ${esc(L[0].name)} · ${fmt(L[0].at, {weekday:"long", day:"numeric", month:"short", hour:"numeric", minute:"2-digit"})}<br>Hoy <b>${n(hoy)}</b> · Ayer <b>${n(ay)}</b> <span class="note" style="color:inherit">(todos, también los que ya se llamaron)</span></div>`; }
 /* Suscribe links y prospectos de un filtro; devuelve cómo cancelarlo (para quitar el acceso de una telemarketer a un distribuidor) */
 function jgSub(f, v){ const k = f+"|"+v;
-  const u1 = S.db.collection("juegos").where(f, "==", v).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.jl[k] = m; S.juegos = Object.assign({}, ...Object.values(S.jl)); linksSiempre(m); if (S.view==="juego") render(); }, e => console.log("juegos", k, e));
+  const u1 = escuchaViva("juegos|"+k, (bien, mal) => S.db.collection("juegos").where(f, "==", v).onSnapshot(s => { bien(); const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.jl[k] = m; S.juegos = Object.assign({}, ...Object.values(S.jl)); linksSiempre(m); if (S.view==="juego") render(); }, mal));
   let primeraL = true; /* la primera carga de CADA consulta no avisa: son prospectos viejos, no nuevos */
-  const u2 = S.db.collection("leads").where(f, "==", v).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.ll[k] = m; const prev = S.leads; S.leads = Object.assign({}, ...Object.values(S.ll));
+  const u2 = escuchaViva("leads|"+k, (bien, mal) => S.db.collection("leads").where(f, "==", v).onSnapshot(s => { bien(); const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.ll[k] = m; const prev = S.leads; S.leads = Object.assign({}, ...Object.values(S.ll));
       const avisa = S.leadsReady && !primeraL; primeraL = false;
       if (avisa){ Object.entries(S.leads).forEach(([id,l]) => { if (!prev[id] && l.kind==="jugador" && !propioLead(l) && (toast(`📣 Llegó un prospecto nuevo${zonaNYLead(l) ? " 🗽 " + zonaNYLead(l).toUpperCase() : ""}: ${l.name}`), (()=>{ try { jgTick(880,.25,.15); setTimeout(()=>jgTick(1175,.25,.2),180); } catch {} })(), true)) avisar(`${S.juegos?.[l.code]?.anuncio ? "📣 Prospecto nuevo" : "🎁 Prospecto nuevo"}: ${l.name}`, `${ganoTxt(l)}${l.ref && !S.juegos?.[l.code]?.anuncio?" · amiga de "+l.ref:""}${otrasVeces(id).length?" · 🔁 ya estaba en otro programa":""}`, () => { go("juego"); setTimeout(() => window.openLead && openLead(id), 300); }); }); }
-      render(); }, e => console.log("leads", k, e));
+      render(); }, mal));
   return [u1, u2, () => { delete S.jl[k]; delete S.ll[k]; S.juegos = Object.assign({}, ...Object.values(S.jl)); S.leads = Object.assign({}, ...Object.values(S.ll)); }];
 }
 /* Avance de un cliente: amigas que jugaron y visitas hechas (citas de esas amigas marcadas "Demostración hecha") */
@@ -1278,6 +1302,7 @@ function viewLeadsMeta(r, volver, sec){
     ${SEC==="meta" && !vistaEmp && window.anunciosCard ? anunciosCard() : ""}
     <div class="card" style="border-left:6px solid ${SEC==="meta"?"#be185d":"#15803d"}"><h2>${SEC==="meta"?"📣 Leads de Meta":"👥 Referencias de clientes (4 en 14)"}${fs?" · "+esc(cortoSoc(fs)):""}<span class="note">${delSoc.filter(([,l]) => pasaK(l, "nuevo")).length} nuevo(s) · ${delSoc.filter(([,l]) => pasaK(l, "seguimiento")).length} en seguimiento</span></h2>
       <p class="note" style="margin:-4px 0 8px">${SEC==="meta" ? "Solo los que jugaron directo en un anuncio de Facebook o Instagram." : "Llegaron por el link de un cliente (4 en 14 o desde una cita), por una amiga que reenvió su link, por la hoja o cuaderno o por una campaña por mensaje. No son de Meta, aunque el cliente haya llegado por un anuncio."} <b>Nuevos</b> es la lista corta: los que todavía no se han llamado. Al marcar Ya se llamó, y mientras no sea cita ni No le interesa, pasa a <b>Seguimiento</b>. Ahí se abre cada campaña, lo de Volver a llamar de hoy o atrasado sube arriba, y Ya es cliente sigue etiquetado para agendar.</p>
+      ${SEC==="meta" ? llegadasMeta(fs) : ""}
       <input class="i" id="lq" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(S.f.lq||"")}" autocomplete="off" style="margin-bottom:8px">
       ${qLead ? `<p class="note" style="margin:-2px 0 8px">La búsqueda mira todos los estados de este distribuidor, también Seguimiento.</p>` : ""}
       ${SEC==="ref" ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${[["","Todos los referidos"], ...tiposRef].map(([k,l]) => [k, l, k ? delSoc.filter(([,x]) => origenLead(x)===k).length : delSoc.length]).filter(([k,,n]) => !k || n || sub===k).map(([k,l,n]) => `<button class="chip ${sub===k?"on":""}" data-lsub="${k}">${l} <b>${n}</b></button>`).join("")}</div>` : ""}
