@@ -1,4 +1,5 @@
-/* Ventas de la quincena para la líder (Carly) y Dirección.
+/* Ventas de la quincena para la líder del programa (Carly).
+   Dirección, distribuidores y telemarketers normales no entran.
    Solo arma listas con citas y personas que ya están en memoria.
    No consulta la base y no calcula lo que se paga. */
 (function (root, factory) {
@@ -13,12 +14,11 @@
     return !!(p && p.role === "socio" && p.tipo === DIST);
   }
 
-  /* La líder del programa (tele, líder, sin upline) y Dirección. Un distribuidor no, aunque se marque líder. */
+  /* Solo la líder del programa: telemarketer, marcada líder y sin upline.
+     Dirección (admin), un distribuidor y una telemarketer normal no entran. */
   function puedeVer(p) {
     if (!p || esDistribuidor(p)) return false;
-    if (p.isOwner || p.role === "admin") return true;
-    if (p.role === "tele" && p.lider && !p.upline) return true;
-    return false;
+    return p.role === "tele" && !!p.lider && !p.upline;
   }
 
   function addDays(d, n) {

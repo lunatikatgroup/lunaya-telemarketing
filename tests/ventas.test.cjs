@@ -129,13 +129,17 @@ test("el detalle de una telemarketer trae cliente, producto, monto, quién vendi
   assert.equal(rows[1].distId, "kat");
 });
 
-test("la líder y Dirección entran; el distribuidor no, aunque sea líder o dueño", () => {
+test("solo la líder del programa entra; Dirección, el distribuidor y una telemarketer normal no", () => {
   assert.equal(V.puedeVer({ role: "tele", lider: true, upline: "" }), true);
-  assert.equal(V.puedeVer({ role: "admin", isOwner: true }), true);
-  assert.equal(V.puedeVer({ role: "admin" }), true);
+  assert.equal(V.puedeVer({ role: "tele", lider: true }), true);
+  assert.equal(V.puedeVer({ role: "admin", isOwner: true }), false);
+  assert.equal(V.puedeVer({ role: "admin" }), false);
+  assert.equal(V.puedeVer({ role: "admin", lider: true, upline: "", isOwner: true }), false);
   assert.equal(V.puedeVer({ role: "tele", upline: "" }), false);
+  assert.equal(V.puedeVer({ role: "tele", lider: false, upline: "" }), false);
   assert.equal(V.puedeVer({ role: "tele", lider: true, upline: "dist" }), false);
   assert.equal(V.puedeVer({ role: "socio", tipo: "Socio distribuidor", lider: true, isOwner: true }), false);
+  assert.equal(V.puedeVer({ role: "socio", tipo: "Socio distribuidor" }), false);
   assert.equal(V.puedeVer({ role: "socio", tipo: "Emprendedor" }), false);
   assert.equal(V.puedeVer(null), false);
 });
@@ -153,7 +157,7 @@ function cuerpo(nombre) {
   return html.slice(start, start + 1 + salto);
 }
 
-test("Ventas es una pestaña solo de la líder y de Dirección, y no pide lecturas", () => {
+test("Ventas es una pestaña solo de la líder del programa, y no pide lecturas", () => {
   assert.match(html, /<script src="ventas\.js\?v=/);
   const vista = cuerpo("viewVentas");
   assert.match(vista, /Ventas\.corte\(/);
@@ -169,32 +173,73 @@ test("Ventas es una pestaña solo de la líder y de Dirección, y no pide lectur
   assert.match(vista, /Aprobada/);
   assert.match(vista, /Cancelada/);
   assert.match(vista, /laToMs\(c\.desde/);
+  assert.match(vista, /solo para la líder de telemarketing del programa/);
+  assert.doesNotMatch(vista, /Dirección/);
   assert.doesNotMatch(vista, /S\.db|\.collection\(|onSnapshot|comision|liderPct|sueldo|nomina|2%|1%/);
   assert.equal(html.split("function escribirEstadoVenta").length - 1, 1);
   const ver = cuerpo("veVentasEspacio");
   assert.match(ver, /isDist\(\)\) return false/);
   assert.match(ver, /window\.Ventas\.puedeVer/);
+  assert.match(ver, /r==="tele" && !!\(S\.me && S\.me\.lider\) && !\(S\.me && S\.me\.upline\)/);
+  assert.doesNotMatch(ver, /r==="admin"/);
   const tabs = cuerpo("tabsFor");
   assert.match(tabs, /\["ventas","Ventas"\]/);
   assert.match(tabs, /veVentasEspacio\(r\)/);
+  assert.doesNotMatch(tabs, /r==="admin"\) tabs = \[\["ventas"/);
   assert.match(html, /isDist\(\) \? \[\["hoy","Hoy"\],\["citas","Citas"\],\["juego","Leads"\],\["grupo","Mi grupo"\],\["pagos","Pagos"\],\["ranking","Ranking"\]\]/);
   assert.doesNotMatch(cuerpo("viewGrupo"), /viewVentas|data-vtel|data-vq/);
   assert.doesNotMatch(cuerpo("viewPagosDist"), /viewVentas|data-vtel|data-vq/);
 });
 
-test("la barra de la líder y de un distribuidor respeta quién ve Ventas", () => {
-  const src = html.slice(html.indexOf("function veVentasEspacio"), html.indexOf("function tabsFor"));
+test("la barra inferior muestra Ventas solo a la líder del programa", () => {
+  const src = html.slice(html.indexOf("function veVentasEspacio"), html.indexOf("function syncNavHints"));
   const Ventas = V;
-  function ve(me, r, dist) {
-    const ctx = { isDist: () => !!dist, window: { Ventas: Ventas }, S: { me: me, isOwner: !!(me && me.isOwner) } };
-    vm.runInNewContext(src + "\nthis.out = veVentasEspacio(" + JSON.stringify(r) + ");", ctx);
+  function barra(me, r) {
+    const ctx = {
+      isDist: () => !!(me && me.role === "socio" && me.tipo === "Socio distribuidor"),
+      sinTele: () => false,
+      veCobranza: () => false,
+      window: { Ventas: Ventas },
+      S: { me: me, isOwner: !!(me && me.isOwner) }
+    };
+    vm.runInNewContext(src + "\nthis.tabs = tabsFor(" + JSON.stringify(r) + ");\nthis.ve = veVentasEspacio(" + JSON.stringify(r) + ");", ctx);
+    return ctx;
+  }
+  function ids(ctx) { return Array.from(ctx.tabs, t => String(t[0])); }
+  const lider = barra({ role: "tele", lider: true, upline: "" }, "tele");
+  assert.equal(lider.ve, true);
+  assert.equal(ids(lider)[0], "hoy");
+  assert.equal(ids(lider)[1], "ventas");
+  assert.equal(String(lider.tabs.find(t => String(t[0]) === "ventas")[1]), "Ventas");
+  const admin = barra({ role: "admin", isOwner: true, lider: true }, "admin");
+  assert.equal(admin.ve, false);
+  assert.equal(ids(admin).includes("ventas"), false);
+  assert.equal(ids(admin)[0], "hoy");
+  assert.equal(ids(admin).includes("pagos"), true);
+  const admin2 = barra({ role: "admin" }, "admin");
+  assert.equal(admin2.ve, false);
+  assert.equal(ids(admin2).includes("ventas"), false);
+  const tele = barra({ role: "tele", upline: "" }, "tele");
+  assert.equal(tele.ve, false);
+  assert.equal(ids(tele).includes("ventas"), false);
+  assert.equal(ids(tele).includes("pagos"), true);
+  const externa = barra({ role: "tele", lider: true, upline: "dist" }, "tele");
+  assert.equal(externa.ve, false);
+  assert.equal(ids(externa).includes("ventas"), false);
+  const dist = barra({ role: "socio", tipo: "Socio distribuidor", lider: true, isOwner: true }, "socio");
+  assert.equal(dist.ve, false);
+  assert.equal(ids(dist).includes("ventas"), false);
+  assert.equal(ids(dist).includes("grupo"), true);
+  const emp = barra({ role: "socio", tipo: "Emprendedor" }, "socio");
+  assert.equal(emp.ve, false);
+  assert.equal(ids(emp).includes("ventas"), false);
+
+  function veSinModulo(me, r) {
+    const ctx = { isDist: () => false, window: {}, S: { me: me, isOwner: !!(me && me.isOwner) } };
+    vm.runInNewContext(html.slice(html.indexOf("function veVentasEspacio"), html.indexOf("function tabsFor")) + "\nthis.out = veVentasEspacio(" + JSON.stringify(r) + ");", ctx);
     return ctx.out;
   }
-  assert.equal(ve({ role: "tele", lider: true, upline: "" }, "tele", false), true);
-  assert.equal(ve({ role: "admin", isOwner: true }, "admin", false), true);
-  assert.equal(ve({ role: "admin" }, "admin", false), true);
-  assert.equal(ve({ role: "tele", upline: "" }, "tele", false), false);
-  assert.equal(ve({ role: "tele", lider: true, upline: "dist" }, "tele", false), false);
-  assert.equal(ve({ role: "socio", tipo: "Socio distribuidor", lider: true, isOwner: true }, "socio", true), false);
-  assert.equal(ve({ role: "socio", tipo: "Emprendedor" }, "socio", false), false);
+  assert.equal(veSinModulo({ role: "tele", lider: true, upline: "" }, "tele"), true);
+  assert.equal(veSinModulo({ role: "admin", isOwner: true }, "admin"), false);
+  assert.equal(veSinModulo({ role: "tele", upline: "" }, "tele"), false);
 });

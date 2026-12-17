@@ -214,30 +214,30 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612180330"></script>
-<script src="anuncios.js?v=202612180330"></script>
-<script src="tabla.js?v=202612180330"></script>
-<script src="historia.js?v=202612180330"></script>
-<script src="credito.js?v=202612180330"></script>
-<script src="portal-listas.js?v=202612180330"></script>
-<script src="referidos.js?v=202612180330"></script>
-<script src="origen.js?v=202612180330"></script>
-<script src="lecturas.js?v=202612180330"></script>
-<script src="perfil.js?v=202612180330"></script>
-<script src="propio.js?v=202612180330"></script>
-<script src="leads-zona.js?v=202612180330"></script>
-<script src="juego.js?v=202612180330"></script>
-<script src="depositos.js?v=202612180330"></script>
-<script src="canceladas.js?v=202612180330"></script>
-<script src="transfer.js?v=202612180330"></script>
-<script src="inventario.js?v=202612180330"></script>
-<script src="ideas.js?v=202612180330"></script>
-<script src="detalle-tele.js?v=202612180330"></script>
-<script src="ventas.js?v=202612180330"></script>
+<script src="demo.js?v=202612180449"></script>
+<script src="anuncios.js?v=202612180449"></script>
+<script src="tabla.js?v=202612180449"></script>
+<script src="historia.js?v=202612180449"></script>
+<script src="credito.js?v=202612180449"></script>
+<script src="portal-listas.js?v=202612180449"></script>
+<script src="referidos.js?v=202612180449"></script>
+<script src="origen.js?v=202612180449"></script>
+<script src="lecturas.js?v=202612180449"></script>
+<script src="perfil.js?v=202612180449"></script>
+<script src="propio.js?v=202612180449"></script>
+<script src="leads-zona.js?v=202612180449"></script>
+<script src="juego.js?v=202612180449"></script>
+<script src="depositos.js?v=202612180449"></script>
+<script src="canceladas.js?v=202612180449"></script>
+<script src="transfer.js?v=202612180449"></script>
+<script src="inventario.js?v=202612180449"></script>
+<script src="ideas.js?v=202612180449"></script>
+<script src="detalle-tele.js?v=202612180449"></script>
+<script src="ventas.js?v=202612180449"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612180330";
+const APP_VER = "202612180449";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -869,11 +869,11 @@ function veCobranza(){
   if (window.Cobranza && Cobranza.enStaffCobranza) return Cobranza.enStaffCobranza(email, staff);
   return !!(staff && email && Object.prototype.hasOwnProperty.call(staff, email));
 }
-/* Ventas: la líder del programa y Dirección. Un distribuidor no entra, aunque también sea líder. */
+/* Ventas: solo la líder del programa (Carly). Dirección, un distribuidor y una telemarketer normal no entran. */
 function veVentasEspacio(r){
   if (typeof isDist==="function" && isDist()) return false;
   if (window.Ventas && window.Ventas.puedeVer) return window.Ventas.puedeVer({ role: r, lider: !!(S.me && S.me.lider), upline: (S.me && S.me.upline) || "", tipo: (S.me && S.me.tipo) || "", isOwner: !!S.isOwner });
-  return r==="admin" || (r==="tele" && !!(S.me && S.me.lider) && !(S.me && S.me.upline));
+  return r==="tele" && !!(S.me && S.me.lider) && !(S.me && S.me.upline);
 }
 function tabsFor(r){
   if (sinTele()) return veCobranza() ? [["cobra","Cobranza"]] : [];
@@ -3471,7 +3471,7 @@ const firstName2 = n => String(n||"").trim().split(/\s+/)[0];
 /* Pantalla Ventas: mes y quincena, todas las telemarketers del programa.
    Solo usa S.members y S.appts, que ya están en memoria. El estado lo guarda escribirEstadoVenta. */
 function viewVentas(){
-  if (!veVentasEspacio(role())) return `<div class="card empty">Esta pantalla es solo para la líder de telemarketing y para Dirección.</div>`;
+  if (!veVentasEspacio(role())) return `<div class="card empty">Esta pantalla es solo para la líder de telemarketing del programa.</div>`;
   if (!window.Ventas) return `<div class="card empty">Actualiza la app para abrir Ventas.</div>`;
   const hoy = today();
   const mes = /^\d{4}-\d{2}$/.test(S.f.vMes||"") ? S.f.vMes : hoy.slice(0,7);
