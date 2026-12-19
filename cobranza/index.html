@@ -81,6 +81,9 @@ html.embebido .brand{display:none!important}
 .ord-grp{margin-top:16px}
 .ord-grp:first-of-type{margin-top:4px}
 .ord-grp h3{font-family:var(--serif);font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ord-vistas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ord-vistas .btn{width:100%;padding:12px 8px;font-size:14px;white-space:nowrap}
+.ord-subchips{margin-top:10px}
 .tiles.ord-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .tiles.ord-tiles .tile{padding:8px 6px}
 .tiles.ord-tiles .tile b{font-size:20px}
@@ -100,7 +103,7 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202612191747"></script>
+<script src="logic.js?v=202612191800"></script>
 <script src="../transfer.js?v=202611291323"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
@@ -480,7 +483,7 @@ function filaOrden([id,o]){
   const cn = o.clientId && S.cli[o.clientId] ? nombreDe(S.cli[o.clientId]) : (o.nombre||"Cliente"); const vt = o.clientId && S.cli[o.clientId] ? vendTxt(S.cli[o.clientId]) : "";
   const tr = S.trans[id];
   const seg = tr ? `Cliente de ${esc(tr.emprendedorNombre||"emprendedor")} · visita ${tr.visita?esc(tr.visita):"falta"} · servicio ${tr.servicio?esc(tr.servicio):"falta"} · autopago ${tr.autopago?"sí":"no"}` : "Sin transferir";
-  const tags = `${g==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:g==="semana"?`<span class="tag tg-warn">Esta semana</span>`:g==="pasada"?`<span class="tag tg-warn">Fecha pasada</span>`:""}`;
+  const tags = `${g==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:g==="pasada"?`<span class="tag tg-warn">Fecha pasada</span>`:""}`;
   return `<div class="item ord-card ${cls}" style="${postventaEstilo(tr)}"><div class="ord-main" data-ord="${esc(id)}"><div class="t">${esc(cn)} ${postventaEtiqueta(tr)} ${tags}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}${bloqueOrden(o)}${bloqueEntrega(o)}<div class="ord-meta"><span class="tag ${o.autopay?"tg-good":"tg-mute"}">${o.autopay?"Autopay "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo||""):"Sin autopay"}</span><span class="tag tg-mute">${seg}</span></div></div>${puedeTransferir()?`<button class="btn small" data-trans="${esc(id)}">Transferir al emprendedor</button>`:""}</div>`;
 }
 function seccionPaquetes(titulo, rows){ return rows.length ? `<div class="ord-grp"><h3>${titulo} <span class="note">${rows.length}</span></h3><div class="list">${rows.map(filaOrden).join("")}</div></div>` : ""; }
@@ -493,27 +496,30 @@ function vPost(){
   if (fp==="con") ords = ords.filter(([id]) => postventaHecha(S.trans[id]));
   else if (fp==="sin") ords = ords.filter(([id]) => S.trans[id] && !postventaHecha(S.trans[id]));
   const hoy = today();
-  const vista = S.f.postVista || "proximos";
+  const vista = S.f.postVista==="ordenes" ? "ordenes" : "entregas";
+  const filtroOrd = S.f.postFiltro || "todas";
   const nHoy = ords.filter(([,o]) => L.grupoPaquete(o, hoy)==="hoy").length;
-  const nSem = ords.filter(([,o]) => L.grupoPaquete(o, hoy)==="semana").length;
+  const nProx = ords.filter(([,o]) => L.vistaPaquete(o, "entregas", hoy)).length;
   const nPend = ords.filter(([,o]) => L.vistaPaquete(o, "pendientes", hoy)).length;
   const nEnt = ords.filter(([,o]) => L.vistaPaquete(o, "entregados", hoy)).length;
-  const visibles = ords.filter(([,o]) => L.vistaPaquete(o, vista, hoy));
-  const porGrupo = g => visibles.filter(([,o]) => L.grupoPaquete(o, hoy)===g).sort((a,b) => L.cmpEntrega(a[1], b[1]));
+  const visibles = vista==="entregas"
+    ? ords.filter(([,o]) => L.vistaPaquete(o, "entregas", hoy))
+    : ords.filter(([,o]) => filtroOrd==="todas" ? true : L.vistaPaquete(o, filtroOrd, hoy));
   let cuerpo = "";
   if (!ords.length) cuerpo = `<div class="empty">Todavía no hay órdenes de postventa. Las ventas que ya estaban en la lista de abajo siguen ahí.</div>`;
-  else if (!visibles.length) cuerpo = `<div class="empty">${vista==="proximos"?"No hay paquetes próximos. Revisa Pendientes si hay fechas pasadas sin confirmar.":vista==="pendientes"?"No hay paquetes pendientes de fechas pasadas ni entregas sin confirmar.":vista==="entregados"?"Todavía no hay paquetes entregados y confirmados.":"Nadie en este filtro."}</div>`;
-  else if (vista==="proximos") cuerpo = seccionPaquetes("Llegan hoy", porGrupo("hoy")) + seccionPaquetes("Esta semana", porGrupo("semana")) + seccionPaquetes("Próximos", porGrupo("luego")) + seccionPaquetes("Sin fecha de entrega", porGrupo("sinfecha"));
-  else if (vista==="pendientes") cuerpo = seccionPaquetes("Pendientes de fechas pasadas", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="pasada").sort((a,b) => L.cmpEntrega(a[1], b[1]))) + seccionPaquetes("Entregados sin confirmar", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="entregado").sort((a,b) => L.cmpEntrega(b[1], a[1])));
-  else if (vista==="entregados") cuerpo = `<div class="list">${visibles.sort((a,b) => L.cmpEntrega(b[1], a[1])).map(filaOrden).join("")}</div>`;
-  else cuerpo = seccionPaquetes("Llegan hoy", porGrupo("hoy")) + seccionPaquetes("Esta semana", porGrupo("semana")) + seccionPaquetes("Próximos", porGrupo("luego")) + seccionPaquetes("Sin fecha de entrega", porGrupo("sinfecha")) + seccionPaquetes("Pendientes de fechas pasadas", porGrupo("pasada")) + seccionPaquetes("Entregados", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="entregado").sort((a,b) => L.cmpEntrega(b[1], a[1])));
-  const chips = [["proximos","Próximos paquetes"],["pendientes","Pendientes"],["entregados","Entregados"],["todas","Todas las órdenes"]].map(([k,l]) => `<button class="chip ${vista===k?"on":""}" data-pvista="${k}">${l}</button>`).join("");
+  else if (!visibles.length) cuerpo = `<div class="empty">${vista==="entregas"?"No hay paquetes próximos. En Órdenes puedes ver pendientes y entregados.":filtroOrd==="pendientes"?"No hay paquetes pendientes de fechas pasadas ni entregas sin confirmar.":filtroOrd==="entregados"?"Todavía no hay paquetes entregados y confirmados.":"Nadie en este filtro."}</div>`;
+  else if (vista==="entregas") cuerpo = L.gruposPorFechaEntrega(visibles, hoy).map(g => seccionPaquetes(g.titulo, g.rows)).join("");
+  else if (filtroOrd==="pendientes") cuerpo = seccionPaquetes("Pendientes de fechas pasadas", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="pasada").sort((a,b) => L.cmpEntrega(a[1], b[1]))) + seccionPaquetes("Entregados sin confirmar", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="entregado").sort((a,b) => L.cmpEntrega(b[1], a[1])));
+  else if (filtroOrd==="entregados") cuerpo = `<div class="list">${visibles.sort((a,b) => L.cmpEntrega(b[1], a[1])).map(filaOrden).join("")}</div>`;
+  else cuerpo = `<div class="list">${visibles.slice().sort((a,b) => (+b[1].createdAt||0)-(+a[1].createdAt||0) || String(a[1].nombre||"").localeCompare(String(b[1].nombre||""), "es")).map(filaOrden).join("")}</div>`;
+  const vistas = `<div class="ord-vistas"><button class="btn ${vista==="entregas"?"":"ghost"}" data-pvista="entregas">Entregas por fecha</button><button class="btn ${vista==="ordenes"?"dark":"ghost"}" data-pvista="ordenes">Órdenes</button></div>`;
+  const sub = vista==="ordenes" ? `<div class="chips ord-subchips">${[["todas","Todas"],["pendientes","Pendientes"],["entregados","Entregados"]].map(([k,l]) => `<button class="chip ${filtroOrd===k?"on":""}" data-pfiltro="${k}">${l}</button>`).join("")}</div>` : "";
   const legacy = Object.entries(S.cli).filter(([,c]) => c.etapa==="postventa");
   return `<div class="card"><div class="row"><button class="btn" id="add-ord">Nueva orden</button>${isOwner()||isBot()?`<button class="btn dark" id="imp-ord">Importar órdenes</button>`:""}</div>
-    <p class="note">La orden y la entrega del paquete van por separado. Arisbel confirma cuando el cliente ya recibió.</p></div>
-    <div class="card"><h2>Paquetes y órdenes <span class="note">${ords.length}</span></h2>
-    <div class="tiles ord-tiles"><div class="tile"><b>${nHoy}</b><span>Llegan hoy</span></div><div class="tile"><b>${nSem}</b><span>Esta semana</span></div><div class="tile"><b>${nPend}</b><span>Pendientes</span></div><div class="tile"><b>${nEnt}</b><span>Entregados</span></div></div>
-    <div class="chips" style="margin-top:10px">${chips}</div>
+    <p class="note">Entregas por fecha muestra cada día de llegada. Órdenes es la lista de pedidos. Arisbel confirma cuando el cliente ya recibió.</p></div>
+    <div class="card"><h2>${vista==="entregas"?"Entregas por fecha":"Órdenes"} <span class="note">${vista==="entregas"?nProx:ords.length}</span></h2>
+    <div class="tiles ord-tiles"><div class="tile"><b>${nHoy}</b><span>Llegan hoy</span></div><div class="tile"><b>${nProx}</b><span>Próximos</span></div><div class="tile"><b>${nPend}</b><span>Pendientes</span></div><div class="tile"><b>${nEnt}</b><span>Entregados</span></div></div>
+    ${vistas}${sub}
     ${cuerpo}</div>
     ${resumenTrans()}
     <div class="card"><h2>Clientes que ya estaban en postventa <span class="note">${legacy.length}</span></h2><p class="note" style="margin-top:-6px">El flujo de antes: bienvenida, visita y pago automático. No se borró.</p>${legacy.length?`<div class="list">${legacy.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">Ninguno.</div>`}</div>
@@ -1336,6 +1342,7 @@ function bind(){
   all("[data-ord]", b => b.onclick = () => verOrden(b.dataset.ord));
   all("[data-trans]", b => b.onclick = ev => { ev.stopPropagation(); openTransferir(b.dataset.trans); });
   all("[data-pvista]", b => b.onclick = () => { S.f.postVista = b.dataset.pvista; render(); });
+  all("[data-pfiltro]", b => b.onclick = () => { S.f.postFiltro = b.dataset.pfiltro; render(); });
   all("[data-trem]", b => b.onclick = () => { S.f.trem = b.dataset.trem; render(); });
   all("[data-tpost]", b => b.onclick = () => { S.f.tpost = b.dataset.tpost; render(); });
   const q = $("#q"); if (q) q.oninput = () => { S.f.q = q.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = q.selectionStart; render(); const e = $("#q"); if (e){ e.focus(); try { e.setSelectionRange(pos,pos); } catch(err){} } }, 280); };

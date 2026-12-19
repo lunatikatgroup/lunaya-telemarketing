@@ -739,6 +739,17 @@
     const anio = t && String(p.y) !== t.slice(0, 4) ? " " + p.y : "";
     return DIA_CORTO[p.dow] + " " + dia + anio;
   }
+  /* Encabezado de cada día de llegada. Ej.: Hoy · Sáb 19 dic / Mañana · Dom 20 dic / Mar 22 dic */
+  function fmtSeccionEntrega(iso, hoy) {
+    const p = partesFechaISO(iso);
+    if (!p) return "Sin fecha de entrega";
+    const t = asDate(hoy) || "";
+    const cuerpo = DIA_CORTO[p.dow] + " " + p.d + " " + MES_CORTO[p.m - 1];
+    const anio = t && String(p.y) !== t.slice(0, 4) ? " " + p.y : "";
+    if (t && p.iso === t) return "Hoy · " + cuerpo;
+    if (t && p.iso === addDaysISO(t, 1)) return "Mañana · " + cuerpo;
+    return cuerpo + anio;
+  }
   /* hoy / semana / luego / pasada / sinfecha / entregado. Un paquete ya entregado sale de próximos. */
   function grupoPaquete(o, hoy) {
     o = o || {};
@@ -754,7 +765,7 @@
   }
   function vistaPaquete(o, vista, hoy) {
     const g = grupoPaquete(o, hoy);
-    if (vista === "todas") return true;
+    if (vista === "todas" || vista === "ordenes") return true;
     if (vista === "entregados") return g === "entregado" && !!(o && o.recibio);
     if (vista === "pendientes") return g === "pasada" || (g === "entregado" && !(o && o.recibio));
     return g === "hoy" || g === "semana" || g === "luego" || g === "sinfecha";
@@ -763,6 +774,21 @@
     const fa = asDate(a && a.entrega) || "9999-99-99";
     const fb = asDate(b && b.entrega) || "9999-99-99";
     return fa.localeCompare(fb);
+  }
+  /* Agrupa paquetes por la fecha exacta de entrega, del día más próximo al más lejano. */
+  function gruposPorFechaEntrega(rows, hoy) {
+    const map = {};
+    const sin = [];
+    (rows || []).forEach(function (pair) {
+      const f = asDate(pair && pair[1] && pair[1].entrega);
+      if (!f) sin.push(pair);
+      else (map[f] = map[f] || []).push(pair);
+    });
+    const out = Object.keys(map).sort().map(function (f) {
+      return { fecha: f, titulo: fmtSeccionEntrega(f, hoy), rows: map[f] };
+    });
+    if (sin.length) out.push({ fecha: "", titulo: "Sin fecha de entrega", rows: sin });
+    return out;
   }
 
   function sugerirTarjetas(members) {
@@ -794,7 +820,7 @@
     bucketOf: bucketOf, esSkip: esSkip, esUpdate: esUpdate, updateAprobado: updateAprobado, toneOf: toneOf, canPay: canPay,
     digitsCard: digitsCard, maskCard: maskCard, formatCard: formatCard, safeHttps: safeHttps, safeMail: safeMail,
     mensajeCliente: mensajeCliente, parseTable: parseTable, sugerirTarjetas: sugerirTarjetas, enStaffCobranza: enStaffCobranza, revisionFecha: revisionFecha, nombreCompleto: nombreCompleto, nombreMasLargo: nombreMasLargo, asDate: asDate, money: money,
-    fmtDiaCorto: fmtDiaCorto, fmtEntregaPaquete: fmtEntregaPaquete, grupoPaquete: grupoPaquete, vistaPaquete: vistaPaquete, cmpEntrega: cmpEntrega,
+    fmtDiaCorto: fmtDiaCorto, fmtEntregaPaquete: fmtEntregaPaquete, fmtSeccionEntrega: fmtSeccionEntrega, grupoPaquete: grupoPaquete, vistaPaquete: vistaPaquete, cmpEntrega: cmpEntrega, gruposPorFechaEntrega: gruposPorFechaEntrega,
     RES_RECOMPRA: RES_RECOMPRA, esMarcaRecompra: esMarcaRecompra, idRecompra: idRecompra, detectarEnCuenta: detectarEnCuenta, textoListoRecomprado: textoListoRecomprado, armarRecompra: armarRecompra, pendienteRecompra: pendienteRecompra,
     fechaChargeBackDe: fechaChargeBackDe, recompraDelMes: recompraDelMes, sumaRecompra: sumaRecompra, resumenAtraso: resumenAtraso, indiceRecompra: indiceRecompra, estaEnRecomprados: estaEnRecomprados, armarReferencias: armarReferencias,
     RESERVA_PCT: RESERVA_PCT, RESERVA_EJEMPLO: RESERVA_EJEMPLO, reservaCuenta: reservaCuenta, evaluarReserva: evaluarReserva
