@@ -935,8 +935,12 @@ function anunciosResCard(ads, opt={}){ if (!(role()==="admin" || (window.esAsist
   const p = opt.p || (["semana","mes","mesant","todo"].includes(S.f.adp) ? S.f.adp : "todo"); const rg = p==="todo" ? [0, Infinity] : range(p); const enR = t => t >= rg[0] && t < rg[1];
   /* Ver el total o un solo juego (Ruleta, Raspa y gana, Tiro al regalo…). La copia de solo lectura siempre es el total. */
   const tipoAd = j => j.tipo || "ruleta"; const tiposAd = [...new Set(ads.map(([,j]) => tipoAd(j)))];
-  const tsel = !opt.ro && tiposAd.length > 1 && tiposAd.includes(S.f.adt) ? S.f.adt : "";
-  const todosAds = ads; if (tsel) ads = ads.filter(([,j]) => tipoAd(j)===tsel);
+  /* Zona: los juegos cuyo nombre dice Bronx, Queens, Yonkers, Nueva York… son de Nueva York; el resto, San Diego */
+  const esNYAd = j => /\b(bronx|queens|brooklyn|manhattan|staten island|yonkers|nueva york|new york|nyc)\b/i.test(String(j.ref||""));
+  const hayNY = ads.some(([,j]) => esNYAd(j)) && ads.some(([,j]) => !esNYAd(j));
+  const ZN = {ny:{e:"🗽", n:"Nueva York"}, sd:{e:"🌴", n:"San Diego"}};
+  const tsel = !opt.ro && ((tiposAd.length > 1 && tiposAd.includes(S.f.adt)) || (hayNY && ZN[S.f.adt])) ? S.f.adt : "";
+  const todosAds = ads; if (tsel) ads = ads.filter(([,j]) => ZN[tsel] ? (tsel==="ny") === esNYAd(j) : tipoAd(j)===tsel);
   /* Cada cita queda con el prospecto que la originó: por el «📅 Agendar cita» del prospecto o, si se agendó o se le pasó
      a otra persona del territorio sin ese botón, por el mismo teléfono (cita hecha después de que jugó). */
   const citaAdT = a => window.Origen && Origen.fechaCita ? Origen.fechaCita(a) : +(a.when || a.createdAt) || 0;
@@ -981,8 +985,8 @@ function anunciosResCard(ads, opt={}){ if (!(role()==="admin" || (window.esAsist
   const gastoSub = !GP ? (esAdm ? "toca el monto en la tabla para cambiarlo" : "desde el inicio") : GP.modo==="exacto" ? ("gasto del periodo · acumulado: "+m2(GA)) : GP.modo==="parcial" ? ("desde "+diaCorto(GP.desde)+": "+m2(GS)+" · acumulado: "+m2(GA)) : ("acumulado: "+m2(GA));
   const gastoNum = GP && GP.modo==="sin" ? "—" : m2(GS);
   const lbl = {semana:"Esta semana", mes:"Este mes", mesant:"Mes anterior", todo:"Desde el inicio"};
-  const tit = (opt.nombre ? `📊 Resultados de los anuncios de ${esc(opt.nombre)}` : "📊 Resultados de los anuncios") + (tsel ? ` · ${TI(tsel).e} ${esc(TI(tsel).n)}` : "");
-  const chipsT = tiposAd.length > 1 && !opt.ro ? `<div class="chips" style="margin:-2px 0 8px"><button class="chip ${tsel?"":"on"}" data-adt="">📊 Total</button>${tiposAd.map(t => `<button class="chip ${tsel===t?"on":""}" data-adt="${t}">${TI(t).e} ${esc(TI(t).n)}</button>`).join("")}</div>` : "";
+  const tit = (opt.nombre ? `📊 Resultados de los anuncios de ${esc(opt.nombre)}` : "📊 Resultados de los anuncios") + (tsel ? ` · ${(ZN[tsel]||TI(tsel)).e} ${esc((ZN[tsel]||TI(tsel)).n)}` : "");
+  const chipsT = (tiposAd.length > 1 || hayNY) && !opt.ro ? `<div class="chips" style="margin:-2px 0 8px"><button class="chip ${tsel?"":"on"}" data-adt="">📊 Total</button>${hayNY ? ["sd","ny"].map(z => `<button class="chip ${tsel===z?"on":""}" data-adt="${z}">${ZN[z].e} ${ZN[z].n}</button>`).join("") : ""}${(tiposAd.length > 1 ? tiposAd : []).map(t => `<button class="chip ${tsel===t?"on":""}" data-adt="${t}">${TI(t).e} ${esc(TI(t).n)}</button>`).join("")}</div>` : "";
   const tmCard = (S.isOwner && !opt.ro && !opt.emp) ? citasTMAds(todosAds, ads, tsel, enR, primero) : "";
   const kbJ = (S.isOwner && !opt.ro && !opt.emp) ? Math.round(pesoJuegosAd()/1024) : 0;
   const aligerarBtn = kbJ > 150 ? `<div class="row" style="margin:10px 0 0"><button class="btn small" data-aligerar="1">⚡ Hacer que los juegos carguen más rápido</button><span class="note">Las fotos de tus juegos de anuncios pesan ${kbJ} KB; se achican sin que cambie cómo se ven.</span></div>` : "";
@@ -1099,7 +1103,7 @@ function verRevisarVentas(codes){ const F = revisarVentasAds(codes); const st = 
     <div class="row" style="margin-top:10px"><button class="btn ghost" data-close>Cerrar</button></div>`, () => {
       document.querySelectorAll("[data-vinc]").forEach(b => b.onclick = async () => { const [id, lid] = b.dataset.vinc.split("|");
         try { await S.db.doc("config/main").set({adVinc:{[id]:lid}}, {merge:true}); (S.config.adVinc = S.config.adVinc || {})[id] = lid; toast("Listo: ya se cuenta"); verRevisarVentas(codes); render(); } catch(e){ writeErr(e); } }); }); }
-function citasTMAds(todos, ads, tsel, enR, primero){
+function citasTMAds(todos, ads, tsel, enR, primero){ const TT = ({ny:{e:"🗽", n:"Nueva York"}, sd:{e:"🌴", n:"San Diego"}})[tsel] || TI(tsel);
   const socios = new Set(todos.map(([,j]) => j.socioId)); const codes = new Set(ads.map(([c]) => c)); const allCodes = new Set(todos.map(([c]) => c));
   const dueno = a => (typeof duenoOrig==="function" && duenoOrig(a)) || a.dueno || a.transferredFrom || a.socioId;
   const deAnuncio = (id, cs) => !!(primero[id] && cs.has(primero[id].code));
@@ -1118,10 +1122,10 @@ function citasTMAds(todos, ads, tsel, enR, primero){
   const fila = (n, x) => `<tr><td><b>${n}</b></td><td class="n">${x.citas}</td><td class="n">${x.demos}</td><td class="n">${x.ventas}${x.canc ? `<div class="note" style="font-size:10px">${x.canc} cancelada${x.canc>1?"s":""}</div>` : ""}</td><td class="n">${x.aprob}</td><td class="n">${x.refs}</td></tr>`;
   const otrasCitas = tm.filter(x => !deAd.includes(x));
   const otrasVentas = tmTodas.filter(x => !deAdF(x) && esVentaAd(x[1]) && enR(ventaT(x[1])));
-  return `<div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)"><h3 style="margin:0 0 4px">📞 Citas de telemarketing${tsel ? ` · ${TI(tsel).e} ${esc(TI(tsel).n)}` : ""}</h3>
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)"><h3 style="margin:0 0 4px">📞 Citas de telemarketing${tsel ? ` · ${TT.e} ${esc(TT.n)}` : ""}</h3>
     <p class="note" style="margin-top:0">De todas las citas de telemarketing de este periodo (por el día de la cita, hora del Pacífico; las ventas, por el día en que se registró), cuántas salieron de prospectos de ${tsel ? "este juego" : "los anuncios"} (también las que se le pasaron a otra persona del territorio). Las ventas incluyen las canceladas.</p>
     <div class="tiles"><div class="tile"><b>${L.citas}</b><span>Citas de prospectos</span><small>${pc(L.citas, A.citas)} de ${A.citas} citas de telemarketing</small></div><div class="tile"><b>${L.demos}</b><span>Demostraciones hechas</span><small>${pc(L.demos, L.citas)} de esas citas</small></div><div class="tile"><b>${L.ventas}</b><span>Ventas</span><small>${pc(L.ventas, L.demos)} de las demos · ${L.aprob} aprobadas${L.canc ? ` · ${L.canc} cancelada${L.canc>1?"s":""}` : ""}</small></div><div class="tile"><b>${L.refs}</b><span>Referencias sacadas</span><small>de esas demostraciones</small></div></div>
-    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th></th><th class="n">Citas</th><th class="n">Demos hechas</th><th class="n">Ventas hechas</th><th class="n">Aprobadas</th><th class="n">Referencias</th></tr></thead><tbody>${fila("Todas las citas de telemarketing", A)}${fila(tsel ? "De prospectos de "+esc(TI(tsel).n) : "De prospectos de anuncios", L)}${fila("Otras (base de datos, referidos…)", cuenta(otrasCitas, otrasVentas))}</tbody></table></div></div>`; }
+    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th></th><th class="n">Citas</th><th class="n">Demos hechas</th><th class="n">Ventas hechas</th><th class="n">Aprobadas</th><th class="n">Referencias</th></tr></thead><tbody>${fila("Todas las citas de telemarketing", A)}${fila(tsel ? "De prospectos de "+esc(TT.n) : "De prospectos de anuncios", L)}${fila("Otras (base de datos, referidos…)", cuenta(otrasCitas, otrasVentas))}</tbody></table></div></div>`; }
 /* ===== Campañas de Meta listas para los distribuidores =====
    Katerine comparte sus campañas (raspa, ruleta, pajarito, test) como plantillas; cada distribuidor con permiso
    crea SU propio link con un toque: los prospectos le llegan solo a él y él paga su anuncio en su Meta. */
