@@ -214,30 +214,30 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612182210"></script>
-<script src="anuncios.js?v=202612182210"></script>
-<script src="tabla.js?v=202612182210"></script>
-<script src="historia.js?v=202612182210"></script>
-<script src="credito.js?v=202612182210"></script>
-<script src="portal-listas.js?v=202612182210"></script>
-<script src="referidos.js?v=202612182210"></script>
-<script src="origen.js?v=202612182210"></script>
-<script src="lecturas.js?v=202612182210"></script>
-<script src="perfil.js?v=202612182210"></script>
-<script src="propio.js?v=202612182210"></script>
-<script src="leads-zona.js?v=202612182210"></script>
-<script src="juego.js?v=202612182210"></script>
-<script src="depositos.js?v=202612182210"></script>
-<script src="canceladas.js?v=202612182210"></script>
-<script src="transfer.js?v=202612182210"></script>
-<script src="inventario.js?v=202612182210"></script>
-<script src="ideas.js?v=202612182210"></script>
-<script src="detalle-tele.js?v=202612182210"></script>
-<script src="ventas.js?v=202612182210"></script>
+<script src="demo.js?v=202612190554"></script>
+<script src="anuncios.js?v=202612190554"></script>
+<script src="tabla.js?v=202612190554"></script>
+<script src="historia.js?v=202612190554"></script>
+<script src="credito.js?v=202612190554"></script>
+<script src="portal-listas.js?v=202612190554"></script>
+<script src="referidos.js?v=202612190554"></script>
+<script src="origen.js?v=202612190554"></script>
+<script src="lecturas.js?v=202612190554"></script>
+<script src="perfil.js?v=202612190554"></script>
+<script src="propio.js?v=202612190554"></script>
+<script src="leads-zona.js?v=202612190554"></script>
+<script src="juego.js?v=202612190554"></script>
+<script src="depositos.js?v=202612190554"></script>
+<script src="canceladas.js?v=202612190554"></script>
+<script src="transfer.js?v=202612190554"></script>
+<script src="inventario.js?v=202612190554"></script>
+<script src="ideas.js?v=202612190554"></script>
+<script src="detalle-tele.js?v=202612190554"></script>
+<script src="ventas.js?v=202612190554"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612182210";
+const APP_VER = "202612190554";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -2803,26 +2803,36 @@ function apptItem(id,a,seg){ const t = seg ? a.segWhen : a.when;
   const est = estadoDe(a), serv = a.tipoVisita==="servicio", vend = a.sale && (a.saleStatus||"pendiente")!=="cancelada"; const vcol = a.saleStatus==="aprobada" ? ["#15803d","rgba(21,128,61,.16)"] : ["#7e22ce","rgba(126,34,206,.13)"];
   return `<button class="appt ${a.status}" data-appt="${id}" ${seg?`data-seg="1" `:""}${vend && !serv?`style="border-left-color:${vcol[0]};background:linear-gradient(90deg,${vcol[1]},transparent 70%)"`:serv?`style="border-left-color:#0f766e;background:linear-gradient(90deg,rgba(15,118,110,.13),transparent 65%)"`:esLeadMeta(a)?`style="border-left:6px solid #be185d;background:linear-gradient(90deg,rgba(190,24,93,.20),rgba(190,24,93,.04) 75%)"`:est?`style="border-left-color:#1d4ed8;background:linear-gradient(90deg,rgba(29,78,216,.10),transparent 60%)"`:""}><div class="row" style="justify-content:space-between"><span class="h"><span class="hora">${horaCita(a,t)}</span> ${esLeadMeta(a)?`<span class="tag" style="background:#be185d;color:#fff">📣 Cita lead</span> `:""}${esc(cName(a))} ${serv?`<span class="tag" style="background:#0f766e;color:#fff">🛠️ Servicio</span>`:""}${estTag(a)}${(() => { const o = origenCitaDe(id, a); return o==="vieja"?` <span class="tag tg-mute">Base vieja</span>`:o==="nuevo"?` <span class="tag tg-good">Base nueva</span>`:""; })()}${unread(a)?` <span class="tag tg-bad">💬 ${unread(a)} nuevo${unread(a)>1?"s":""}</span>`:(a.chat&&a.chat.length?` <span class="note">💬 ${a.chat.length}</span>`:"")}</span>${tg}</div>${diaTxt(t)}${a.resNote&&a.status!=="agendada"?`<div class="note">📝 ${esc(a.resNote.length>90?a.resNote.slice(0,90)+"…":a.resNote)}</div>`:""}<div class="note">${esc(a.city||"")}${a.address?" · "+esc(a.address):""}</div><div class="note">Socio: ${esc(memberName(a.socioId))} · ${esc(origenTxt(a))}</div></button>`;
 }
+/* Nombre del periodo del territorio: «vie 18 dic», «semana del 14 dic», «16–31 dic», «noviembre 2026» */
+function terrLbl(tp, ref){ const [a,b] = periodBounds(tp, ref), d = x => laToMs(x,"12:00");
+  if (tp==="hoy") return ref===today() ? "Hoy" : fmt(d(ref),{weekday:"short",day:"numeric",month:"short"});
+  if (tp==="semana") return "Semana del "+fmt(d(a),{day:"numeric",month:"short"})+" al "+fmt(d(addDays(b,-1)),{day:"numeric",month:"short"});
+  if (tp==="quin") return "Quincena "+fmt(d(a),{day:"numeric"})+"–"+fmt(d(addDays(b,-1)),{day:"numeric",month:"short"});
+  return fmt(d(a),{month:"long",year:"numeric"}); }
 /* Territorio: resumen por socio o por telemarketer (hoy, semana, mes) */
 function terrResumen(){
   const modo = S.f.tmode==="tele" ? "tele" : "socio";
-  const H = range("hoy"), W = range("semana"), M = range("mes");
+  /* Fecha de referencia: hoy, o el día que se eligió con ◀ ▶ o el calendario (para ver días, semanas, quincenas o meses anteriores) */
+  const ref = /^\d{4}-\d{2}-\d{2}$/.test(S.f.tref||"") && S.f.tref <= today() ? S.f.tref : today(), esHoy = ref===today();
+  const RG = p => { const [a,b] = periodBounds(p, ref); return [laToMs(a,"00:00"), laToMs(b,"00:00")]; };
+  const H = RG("hoy"), W = RG("semana"), M = RG("mes");
   const list = modo==="tele" ? [...byRole("tele"), ...byRole("baja").filter(t=>t.prevRole==="tele")].map(t => t.upline ? {...t, name:`${t.name} (externa · ${memberName(t.upline)})`} : t) : socios();
   const rows = list.map(m => { const ev = rg => modo==="tele" ? teleEval(m.id, rg) : socioEval(m.id, rg);
     const h = ev(H), w = ev(W), mo = ev(M); return {m, h:h.citas, hd:h.demos, hv:h.ventas, w:w.citas, mo:mo.citas, demos:mo.demos, ventas:mo.ventas, monto:mo.monto}; })
     .filter(x => x.mo || x.w || x.h || x.hd || modo==="tele").sort((a,b)=>b.mo-a.mo||b.w-a.w);
   const sel = modo==="tele" ? S.f.aTele : S.f.aSocio;
   const tot = rows.reduce((t,x)=>({h:t.h+x.h,hd:t.hd+x.hd,hv:t.hv+x.hv,w:t.w+x.w,mo:t.mo+x.mo,demos:t.demos+x.demos,ventas:t.ventas+x.ventas,monto:t.monto+x.monto}),{h:0,hd:0,hv:0,w:0,mo:0,demos:0,ventas:0,monto:0});
-  const tp = ["hoy","semana","quin","mes"].includes(S.f.tper) ? S.f.tper : "hoy"; const TP = range(tp);
+  const tp = ["hoy","semana","quin","mes"].includes(S.f.tper) ? S.f.tper : "hoy"; const TP = RG(tp);
   const tap = Object.values(S.appts).filter(a => inR(a.when||0, TP) && (modo!=="tele" || list.some(m => m.id===a.teleId)));
   const T = {citas:tap.length, pend:tap.filter(a => a.status==="agendada").length, demos:tap.filter(a => a.status==="hecha").length};
   const tv = tap.filter(a => a.sale && (a.saleStatus||"pendiente")!=="cancelada"); T.ventas = tv.length; T.monto = tv.reduce((t,a) => t + (+a.amount||0), 0);
-  const Q = range("quin"); rows.forEach(x => { x.q = (modo==="tele" ? teleEval(x.m.id, Q) : socioEval(x.m.id, Q)).citas; }); const totQ = rows.reduce((t,x) => t + x.q, 0);
+  const Q = RG("quin"); rows.forEach(x => { x.q = (modo==="tele" ? teleEval(x.m.id, Q) : socioEval(x.m.id, Q)).citas; }); const totQ = rows.reduce((t,x) => t + x.q, 0);
   return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Citas del territorio</h2><div class="chips"><button class="chip ${modo==="socio"?"on":""}" data-tmode="socio">👥 Por socio</button><button class="chip ${modo==="tele"?"on":""}" data-tmode="tele">📞 Por telemarketer</button></div></div>
     <div class="chips" style="margin-bottom:8px">${[["hoy","Hoy"],["semana","Semana"],["quin","Quincena"],["mes","Mes"]].map(([k,l]) => `<button class="chip ${tp===k?"on":""}" data-tper="${k}">${l}</button>`).join("")}</div>
-    <div class="tiles" style="margin-bottom:10px"><div class="tile"><b>${T.citas}</b><span>Citas</span><small>${T.pend} por hacer</small></div><div class="tile"><b>${T.demos}</b><span>Demos hechas</span><small>${T.citas?Math.round(T.demos*100/T.citas)+"% de las citas":""}</small></div><div class="tile acc"><b>${T.ventas}</b><span>Ventas</span><small>${T.demos?Math.round(T.ventas*100/T.demos)+"% de las demos":""}</small></div><div class="tile"><b>${money(T.monto)}</b><span>Volumen</span><small>${esc({hoy:"hoy",semana:"esta semana",quin:"esta quincena",mes:"este mes"}[tp])}</small></div></div>
+    <div class="row" style="gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><button class="btn small ghost" data-tnav="-1" aria-label="Anterior">◀</button><b style="font-size:15px">${esc(terrLbl(tp, ref))}</b><button class="btn small ghost" data-tnav="1" ${(() => { const [,b] = periodBounds(tp, ref); return b > today() ? "disabled" : ""; })()} aria-label="Siguiente">▶</button><input type="date" id="t-ref" value="${ref}" max="${today()}" style="width:auto;padding:4px 6px">${esHoy?"":`<button class="btn small ghost" data-tnav="0">Volver a hoy</button>`}</div>
+    <div class="tiles" style="margin-bottom:10px"><div class="tile"><b>${T.citas}</b><span>Citas</span><small>${T.pend} por hacer</small></div><div class="tile"><b>${T.demos}</b><span>Demos hechas</span><small>${T.citas?Math.round(T.demos*100/T.citas)+"% de las citas":""}</small></div><div class="tile acc"><b>${T.ventas}</b><span>Ventas</span><small>${T.demos?Math.round(T.ventas*100/T.demos)+"% de las demos":""}</small></div><div class="tile"><b>${money(T.monto)}</b><span>Volumen</span><small>${esc(esHoy ? {hoy:"hoy",semana:"esta semana",quin:"esta quincena",mes:"este mes"}[tp] : terrLbl(tp, ref))}</small></div></div>
     <p class="note" style="margin-top:0">${modo==="tele"?"Citas que agendó cada telemarketer (según el día en que la sacó).":"Citas de cada socio (según el día de la cita)."} Toca un nombre para ver solo sus citas en el calendario.</p>
-    <div class="tbl-wrap"><table><thead><tr><th>${modo==="tele"?"Telemarketer":"Socio"}</th><th class="n">Hoy</th><th class="n">Demos hoy</th><th class="n">Ventas hoy</th><th class="n">Semana</th><th class="n">Quincena</th><th class="n">Mes</th><th class="n">Demos (mes)</th><th class="n">Ventas (mes)</th><th class="n">Volumen (mes)</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>${modo==="tele"?"Telemarketer":"Socio"}</th><th class="n">${esHoy?"Hoy":esc(fmt(laToMs(ref,"12:00"),{day:"numeric",month:"short"}))}</th><th class="n">Demos ${esHoy?"hoy":"del día"}</th><th class="n">Ventas ${esHoy?"hoy":"del día"}</th><th class="n">Semana</th><th class="n">Quincena</th><th class="n">Mes</th><th class="n">Demos (mes)</th><th class="n">Ventas (mes)</th><th class="n">Volumen (mes)</th></tr></thead><tbody>
     ${rows.map(x=>`<tr data-tsel="${x.m.id}" style="cursor:pointer;${sel===x.m.id?"background:var(--accent-soft,#f6d9cc)":""}"><td><span class="nm-av">${av(x.m.id,26)}<b>${esc(x.m.name)}</b></span></td><td class="n">${x.h}</td><td class="n">${x.hd}</td><td class="n">${x.hv}</td><td class="n">${x.w}</td><td class="n">${x.q}</td><td class="n"><b>${x.mo}</b></td><td class="n">${x.demos}</td><td class="n">${x.ventas}</td><td class="n">${money(x.monto)}</td></tr>`).join("")}
     ${rows.length>1?`<tr class="total"><td>Total</td><td class="n">${tot.h}</td><td class="n">${tot.hd}</td><td class="n">${tot.hv}</td><td class="n">${tot.w}</td><td class="n">${totQ}</td><td class="n">${tot.mo}</td><td class="n">${tot.demos}</td><td class="n">${tot.ventas}</td><td class="n">${money(tot.monto)}</td></tr>`:""}</tbody></table></div>
     ${sel?`<button class="btn small ghost" data-tsel="" style="margin-top:8px">Ver todas las citas otra vez</button>`:""}</div>`;
@@ -4292,6 +4302,11 @@ function bindCommon(){
   all("[data-cdia]", b => b.onclick = () => { S.f.cdia = b.dataset.cdia; render(); });
   { const cd = m.querySelector("#cdia"); if (cd) cd.onchange = () => { if (cd.value) { S.f.cdia = cd.value; render(); } }; }
   all("[data-tper]", b => b.onclick = () => { S.f.tper = b.dataset.tper; render(); });
+  all("[data-tnav]", b => b.onclick = () => { const n = +b.dataset.tnav, tp = ["hoy","semana","quin","mes"].includes(S.f.tper) ? S.f.tper : "hoy";
+    const ref = /^\d{4}-\d{2}-\d{2}$/.test(S.f.tref||"") ? S.f.tref : today(); if (!n){ S.f.tref = ""; render(); return; }
+    const [a,b2] = periodBounds(tp, ref); let r = n < 0 ? addDays(a,-1) : b2; if (tp==="hoy") r = addDays(ref, n);
+    if (r > today()) r = today(); S.f.tref = r===today() ? "" : r; render(); });
+  { const tr = document.getElementById("t-ref"); if (tr) tr.onchange = () => { const v = tr.value; S.f.tref = v && v < today() ? v : ""; render(); }; }
   all("[data-origen]", b => b.onclick = () => openOrigen(b.dataset.origen));
   all("[data-perfil]", b => b.onclick = () => openPerfil(b.dataset.perfil));
   all("[data-telecli]", b => b.onclick = e => { e.preventDefault(); openClientesTele(b.dataset.telecli, b.dataset.telebase || "periodo", b.dataset.teleper || ""); });
