@@ -308,3 +308,45 @@ test("el 15% de Rebeca alimenta el cuadre nuevo sin doble conteo, y el socio sig
   assert.equal(items[0].m, 337.2);
   assert.equal(items[0].rows.length, 2);
 });
+
+test("varios abonos de la misma semana se suman; un pago viejo de la semana sigue contando", () => {
+  const pagos = {
+    "u1_2026-12-14_2026-12-20": {payer:"u1", ok:true, monto:50, desde:"2026-12-14", hasta:"2026-12-20"},
+    "u1_2026-12-14_2026-12-20_a1": {payer:"u1", ok:true, monto:200, desde:"2026-12-14", hasta:"2026-12-20", abono:true, nota:"Zelle"},
+    "u1_2026-12-14_2026-12-20_a2": {payer:"u1", ok:true, monto:150, desde:"2026-12-14", hasta:"2026-12-20", abono:true},
+    "u1_2026-12-14_2026-12-20_bad": {payer:"u1", ok:false, monto:999, desde:"2026-12-14", hasta:"2026-12-20", abono:true}
+  };
+  assert.equal(ctx.pagosOkDe(pagos, "u1", "2026-12-14", "2026-12-20"), 400);
+  const R = deudasKatResumen([{nomina:400, pase:0, pagado:ctx.pagosOkDe(pagos, "u1", "2026-12-14", "2026-12-20")}]);
+  assert.equal(R.det[0].pagNom, 400);
+  assert.equal(R.det[0].falta, 0);
+});
+
+test("etiquetas de la tarjeta: $0 pagado no sale en verde; parcial muestra pagada y pendiente", () => {
+  const moneySrc = src.match(/const money = n => .*;/);
+  assert.ok(moneySrc, "no se encontró money()");
+  const pStart = src.indexOf("function nominaPagoPills");
+  const pEnd = src.indexOf("/* Dirección: lo que le debe cada distribuidor");
+  assert.ok(pStart > 0 && pEnd > pStart, "no se encontró nominaPagoPills");
+  const pillCtx = { r2n: ctx.r2n };
+  vm.runInNewContext(moneySrc[0] + "\n" + src.slice(pStart, pEnd), pillCtx);
+  const unpaid = pillCtx.nominaPagoPills({pagNom:0, falta:133.2, favor:0}, "fay|2026-12-16|2026-12-31");
+  assert.match(unpaid, /nómina pendiente \$133\.2/);
+  assert.match(unpaid, /tg-bad/);
+  assert.match(unpaid, /🔍/);
+  assert.match(unpaid, /data-verpagos="fay\|2026-12-16\|2026-12-31"/);
+  assert.doesNotMatch(unpaid, /nómina pagada/);
+  assert.doesNotMatch(unpaid, /tg-good/);
+  const parcial = pillCtx.nominaPagoPills({pagNom:200, falta:200, favor:0}, "kev|2026-12-16|2026-12-31");
+  assert.match(parcial, /nómina pagada \$200/);
+  assert.match(parcial, /nómina pendiente \$200/);
+  assert.match(parcial, /tg-good/);
+  assert.match(parcial, /tg-bad/);
+  const full = pillCtx.nominaPagoPills({pagNom:400, falta:0, favor:0}, "kev|2026-12-16|2026-12-31");
+  assert.match(full, /nómina pagada \$400/);
+  assert.doesNotMatch(full, /nómina pendiente/);
+  const over = pillCtx.nominaPagoPills({pagNom:400, falta:0, favor:25}, "kev|2026-12-16|2026-12-31");
+  assert.match(over, /saldo a favor \$25/);
+  assert.match(src, /function abrirAbono/);
+  assert.match(src, /Registrar abono/);
+});
