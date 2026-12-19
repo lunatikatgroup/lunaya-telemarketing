@@ -1,7 +1,7 @@
 /* La telemarketer del programa (role tele, sin upline, incluida la líder)
    puede marcar una orden como aprobada, cancelada o pendiente.
    El payload cabe en la regla de Firestore:
-   ['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom']. */
+   ['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom', 'aprobadaAt']. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -16,13 +16,13 @@ assert.ok(a > 0 && b > a, "no está el bloque ESTADO DE LA VENTA");
 const ctx = {};
 vm.runInNewContext(src.slice(a, b) + "\nthis.SALE_STATUS_CAMPOS = SALE_STATUS_CAMPOS;\nthis.SALE_STATUS_VALORES = SALE_STATUS_VALORES;", ctx);
 
-const REGLA = ["saleStatus", "saleStatusAt", "saleStatusBy", "saleLog", "sinCom"];
+const REGLA = ["saleStatus", "saleStatusAt", "saleStatusBy", "saleLog", "sinCom", "aprobadaAt"];
 const esProg = id => id === "lucia" || id === "carly" || id === "baja-tele";
 
 test("la lista de campos es exactamente la de la regla de Firestore", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.SALE_STATUS_CAMPOS)), REGLA);
   const rules = fs.readFileSync(path.join(root, "firestore.rules"), "utf8");
-  assert.match(rules, /isProgramTele\(\) && request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasOnly\(\['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom'\]\)/);
+  assert.match(rules, /isProgramTele\(\) && request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasOnly\(\['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom', 'aprobadaAt'\]\)/);
 });
 
 test("una tele del programa y la líder pueden marcar; una tele externa, un socio y dirección no", () => {
@@ -39,13 +39,23 @@ test("una tele del programa y la líder pueden marcar; una tele externa, un soci
 
 test("el payload de aprobar, cancelar y volver a pendiente solo trae campos de la regla", () => {
   const log = { at: 1, by: "lucia", t: "Estado: Aprobada" };
+  const primera = ctx.payloadEstadoVenta("aprobada", "lucia", 99, log, { sale: true, saleStatus: "pendiente" });
+  assert.equal(primera.saleStatus, "aprobada");
+  assert.equal(primera.saleStatusAt, 99);
+  assert.equal(primera.aprobadaAt, 99);
+  assert.equal(primera.saleStatusBy, "lucia");
+  assert.equal(primera.saleLog, log);
+  assert.deepEqual(Object.keys(primera).sort(), ["aprobadaAt", "saleLog", "saleStatus", "saleStatusAt", "saleStatusBy"]);
+  assert.equal(ctx.camposEstadoVentaOk(primera), true);
+
+  const ya = { sale: true, saleStatus: "aprobada", saleStatusAt: 50, aprobadaAt: 50 };
   for (const st of ["aprobada", "cancelada", "pendiente"]) {
-    const upd = ctx.payloadEstadoVenta(st, "lucia", 99, log);
+    const upd = ctx.payloadEstadoVenta(st, "lucia", 99, log, ya);
     assert.equal(upd.saleStatus, st);
-    assert.equal(upd.saleStatusAt, 99);
     assert.equal(upd.saleStatusBy, "lucia");
     assert.equal(upd.saleLog, log);
-    assert.deepEqual(Object.keys(upd).sort(), ["saleLog", "saleStatus", "saleStatusAt", "saleStatusBy"]);
+    assert.equal(upd.saleStatusAt, st === "aprobada" ? 50 : undefined);
+    assert.equal(upd.aprobadaAt, 50);
     assert.equal(ctx.camposEstadoVentaOk(upd), true);
     for (const k of Object.keys(upd)) assert.ok(REGLA.includes(k), k);
     assert.equal("nomVenta" in upd, false);
@@ -54,6 +64,9 @@ test("el payload de aprobar, cancelar y volver a pendiente solo trae campos de l
     assert.equal("status" in upd, false);
     assert.equal("teleId" in upd, false);
   }
+  const pend = ctx.payloadEstadoVenta("pendiente", "lucia", 99, log, { sale: true, saleStatus: "pendiente" });
+  assert.equal("saleStatusAt" in pend, false);
+  assert.equal("aprobadaAt" in pend, false);
   const sin = ctx.payloadSinCom("nivel9", log);
   assert.deepEqual(Object.keys(sin).sort(), ["saleLog", "sinCom"]);
   assert.equal(ctx.camposEstadoVentaOk(sin), true);
@@ -119,8 +132,12 @@ test("Hoy no trae Órdenes por marcar; la tele usa los mismos botones de la cita
   assert.match(ap, /data-ss="\$\{k\}"/);
   const fn = src.slice(src.indexOf("function escribirEstadoVenta"), src.indexOf("function escribirSinCom"));
   assert.match(fn, /payloadEstadoVenta\(status/);
+  assert.match(fn, /S\.appts && S\.appts\[id\]/);
   assert.match(fn, /\.update\(upd\)/);
   assert.doesNotMatch(fn, /nomVenta|client|amount|teleId|socioId/);
+  assert.match(src, /function escribirFechaAprobacion/);
+  assert.match(src, /id="ap-aprob"/);
+  assert.match(src, /S\.me\.role==="admin"/);
   const sin = src.slice(src.indexOf("function escribirSinCom"), src.indexOf("/* Días laborales"));
   assert.match(sin, /payloadSinCom\(/);
   assert.match(sin, /\.update\(upd\)/);

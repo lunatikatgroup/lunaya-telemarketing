@@ -20,8 +20,12 @@ const fechaSrc = take("function fechaCitaTele", "\nfunction teleEval");
 const teleSrc = take("function teleEval", "\nconst SALE_ST");
 const aprobAtSrc = (src.match(/^const aprobAt = .+$/m) || [])[0];
 const enCorteSrc = (src.match(/const NOM_DESFASE = .+; const enCorte = .+;/m) || [])[0];
+const helperStart = src.indexOf("function primeraAprobLog");
+const helperEnd = src.indexOf("function payloadEstadoVenta");
 assert.ok(aprobAtSrc, "no se encontró aprobAt");
 assert.ok(enCorteSrc, "no se encontró NOM_DESFASE/enCorte");
+assert.ok(helperStart > 0 && helperEnd > helperStart, "no se encontró fechaAprobacion");
+const helperSrc = src.slice(helperStart, helperEnd);
 
 function sandbox(appts) {
   const ctx = {
@@ -33,7 +37,7 @@ function sandbox(appts) {
     inR(ms, [a, b]) { return ms >= a && ms < b; },
     partirCitasLista() { return { nueva: 0, vieja: 0, sin: 0 }; }
   };
-  vm.runInNewContext([aprobAtSrc, enCorteSrc, fechaSrc, teleSrc, "; this.teleEval = teleEval; this.fechaCitaTele = fechaCitaTele; this.enCorte = enCorte; this.aprobAt = aprobAt;"].join("\n"), ctx);
+  vm.runInNewContext([helperSrc, aprobAtSrc, enCorteSrc, fechaSrc, teleSrc, "; this.teleEval = teleEval; this.fechaCitaTele = fechaCitaTele; this.enCorte = enCorte; this.aprobAt = aprobAt;"].join("\n"), ctx);
   return ctx;
 }
 
