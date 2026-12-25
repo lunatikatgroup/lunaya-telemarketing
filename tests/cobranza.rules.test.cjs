@@ -299,6 +299,32 @@ test("los depósitos los ven Dirección y el bot, no el distribuidor", async () 
   await assertSucceeds(deleteDoc(doc(db(owner), "depositospendientes/20000002")));
 });
 
+test("los abonos y la agenda caben en el mismo depósito y no abren la lista a otros roles", async () => {
+  const dist = env.authenticatedContext("dist", { email: "dist@example.com" });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "members/dist"), { role: "socio", tipo: "Socio distribuidor", name: "Distribuidor" });
+  });
+  await assertSucceeds(setDoc(doc(db(owner), "depositospendientes/20000003"), deposito("kat", { cuenta: "20000003" })));
+  await assertSucceeds(updateDoc(doc(db(owner), "depositospendientes/20000003"), {
+    abonos: [{ fecha: "2026-12-01", monto: 150, nota: "primer abono" }, { fecha: "2026-12-19", monto: 200, nota: "" }],
+    proximaFecha: "2027-01-19", frecuencia: "mensual", abonoAcordado: 200,
+    actualizado: Date.now(), by: "kat"
+  }));
+  await assertSucceeds(updateDoc(doc(db(bot), "depositospendientes/20000003"), {
+    proximaFecha: "2027-02-19", actualizado: Date.now(), by: "bot1"
+  }));
+  await assertFails(updateDoc(doc(db(owner), "depositospendientes/20000003"), {
+    frecuencia: "anual", actualizado: Date.now(), by: "kat"
+  }));
+  await assertFails(updateDoc(doc(db(owner), "depositospendientes/20000003"), {
+    abonos: "no-es-lista", actualizado: Date.now(), by: "kat"
+  }));
+  await assertFails(getDoc(doc(db(dist), "depositospendientes/20000003")));
+  await assertFails(getDoc(doc(db(aris), "depositospendientes/20000003")));
+  await assertSucceeds(deleteDoc(doc(db(owner), "depositospendientes/20000003")));
+});
+
 function cancelada(by, extra) {
   return Object.assign({
     orden: "A100", cliente: "Ana Ejemplo", telefono: "6195550101", direccion: "123 Main",
