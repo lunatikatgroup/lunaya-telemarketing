@@ -129,14 +129,21 @@ service cloud.firestore {
          // Cualquier telemarketer del programa reporta, da seguimiento y rehace cualquier cita.
          // Va primero: si no, las reglas se pasan del tope de 1000 expresiones antes de llegar aquí.
          // No cambia de socio ni de teleId.
-         // Aprobar o cancelar (solo saleStatus, saleStatusAt, saleStatusBy, saleLog y sinCom) también va aquí:
+         // Aprobar o cancelar (solo saleStatus, saleStatusAt, saleStatusBy, saleLog, sinCom y aprobadaAt) también va aquí:
          // la misma línea al final de este allow no se alcanza, Firestore corta a las 1000 expresiones.
          // Si rehace (cambia when) puede pasarse el crédito (teleCredit) a ella misma.
          (isProgramTele()
              && request.resource.data.socioId == resource.data.socioId && request.resource.data.teleId == resource.data.teleId
-             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sale', 'amount', 'saleStatus', 'resultAt', 'resultBy', 'segWhen', 'refsDemo', 'acomp', 'entrenador', 'when', 'pasoPor', 'nomVenta', 'pendCall', 'saleLog', 'saleStatusAt', 'saleStatusBy', 'sinCom', 'vent', 'origenBase', 'source', 'teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
-             && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom'])
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sale', 'amount', 'saleStatus', 'resultAt', 'resultBy', 'segWhen', 'refsDemo', 'acomp', 'entrenador', 'when', 'pasoPor', 'nomVenta', 'pendCall', 'saleLog', 'saleStatusAt', 'saleStatusBy', 'sinCom', 'aprobadaAt', 'vent', 'origenBase', 'source', 'teleCredit', 'origen', 'rehechoPor', 'rehechoAt'])
+             && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom', 'aprobadaAt'])
                  || request.resource.data.get('saleStatus', 'pendiente') in [resource.data.get('saleStatus', 'pendiente'), 'pendiente'])
+             // La fecha de aprobación, una vez puesta, solo la cambia Dirección.
+             // saleStatusAt puede quedarse o corregirse hacia atrás (historial), nunca hacia adelante.
+             && (resource.data.get('aprobadaAt', 0) == 0
+                 || request.resource.data.get('aprobadaAt', 0) == resource.data.get('aprobadaAt', 0))
+             && ((resource.data.get('aprobadaAt', 0) == 0 && resource.data.get('saleStatus', '') != 'aprobada')
+                 || resource.data.get('saleStatusAt', 0) == 0
+                 || request.resource.data.get('saleStatusAt', 0) <= resource.data.get('saleStatusAt', 0))
              // El crédito (teleCredit) solo puede quedar en ella, con o sin cambiar el día.
              // rehechoPor/rehechoAt solo al cambiar when, y anotándose a ella misma.
              && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['teleCredit', 'origen'])
@@ -162,7 +169,12 @@ service cloud.firestore {
              && request.resource.data.transferReq.to == resource.data.transferReq.to
              && request.resource.data.transferReq.by == resource.data.transferReq.by)
          // Las telemarketers del programa (y la líder) pueden aprobar o cancelar ventas (solo el estado de la venta)
-         || (isProgramTele() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom'])));
+         || (isProgramTele() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saleStatus', 'saleStatusAt', 'saleStatusBy', 'saleLog', 'sinCom', 'aprobadaAt'])
+             && (resource.data.get('aprobadaAt', 0) == 0
+                 || request.resource.data.get('aprobadaAt', 0) == resource.data.get('aprobadaAt', 0))
+             && ((resource.data.get('aprobadaAt', 0) == 0 && resource.data.get('saleStatus', '') != 'aprobada')
+                 || resource.data.get('saleStatusAt', 0) == 0
+                 || request.resource.data.get('saleStatusAt', 0) <= resource.data.get('saleStatusAt', 0))));
       allow delete: if isAdmin() || (isMember() && resource.data.teleId == request.auth.uid) || liderDe(resource.data);
     }
 
