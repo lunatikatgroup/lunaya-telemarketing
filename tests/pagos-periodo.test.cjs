@@ -308,3 +308,108 @@ test("el 15% de Rebeca alimenta el cuadre nuevo sin doble conteo, y el socio sig
   assert.equal(items[0].m, 337.2);
   assert.equal(items[0].rows.length, 2);
 });
+
+test("varios abonos de la misma semana se suman; un pago viejo de la semana sigue contando", () => {
+  const pagos = {
+    "u1_2026-12-14_2026-12-20": {payer:"u1", ok:true, monto:50, desde:"2026-12-14", hasta:"2026-12-20"},
+    "u1_2026-12-14_2026-12-20_a1": {payer:"u1", ok:true, monto:200, desde:"2026-12-14", hasta:"2026-12-20", abono:true, nota:"Zelle"},
+    "u1_2026-12-14_2026-12-20_a2": {payer:"u1", ok:true, monto:150, desde:"2026-12-14", hasta:"2026-12-20", abono:true},
+    "u1_2026-12-14_2026-12-20_bad": {payer:"u1", ok:false, monto:999, desde:"2026-12-14", hasta:"2026-12-20", abono:true}
+  };
+  assert.equal(ctx.pagosOkDe(pagos, "u1", "2026-12-14", "2026-12-20"), 400);
+  const R = deudasKatResumen([{nomina:400, pase:0, pagado:ctx.pagosOkDe(pagos, "u1", "2026-12-14", "2026-12-20")}]);
+  assert.equal(R.det[0].pagNom, 400);
+  assert.equal(R.det[0].falta, 0);
+});
+
+test("etiquetas de la tarjeta: $0 pagado no sale en verde; parcial muestra pagada y pendiente", () => {
+  const moneySrc = src.match(/const money = n => .*;/);
+  assert.ok(moneySrc, "no se encontró money()");
+  const pStart = src.indexOf("function nominaPagoPills");
+  const pEnd = src.indexOf("/* Dirección: lo que le debe cada distribuidor");
+  assert.ok(pStart > 0 && pEnd > pStart, "no se encontró nominaPagoPills");
+  const pillCtx = { r2n: ctx.r2n };
+  vm.runInNewContext(moneySrc[0] + "\n" + src.slice(pStart, pEnd), pillCtx);
+  const unpaid = pillCtx.nominaPagoPills({pagNom:0, falta:133.2, favor:0}, "fay|2026-12-16|2026-12-31");
+  assert.match(unpaid, /nómina pendiente \$133\.2/);
+  assert.match(unpaid, /tg-bad/);
+  assert.match(unpaid, /🔍/);
+  assert.match(unpaid, /data-verpagos="fay\|2026-12-16\|2026-12-31"/);
+  assert.doesNotMatch(unpaid, /nómina pagada/);
+  assert.doesNotMatch(unpaid, /tg-good/);
+  const parcial = pillCtx.nominaPagoPills({pagNom:200, falta:200, favor:0}, "kev|2026-12-16|2026-12-31");
+  assert.match(parcial, /nómina pagada \$200/);
+  assert.match(parcial, /nómina pendiente \$200/);
+  assert.match(parcial, /tg-good/);
+  assert.match(parcial, /tg-bad/);
+  const full = pillCtx.nominaPagoPills({pagNom:400, falta:0, favor:0}, "kev|2026-12-16|2026-12-31");
+  assert.match(full, /nómina pagada \$400/);
+  assert.doesNotMatch(full, /nómina pendiente/);
+  const over = pillCtx.nominaPagoPills({pagNom:400, falta:0, favor:25}, "kev|2026-12-16|2026-12-31");
+  assert.match(over, /saldo a favor \$25/);
+  assert.match(src, /function abrirAbono/);
+  assert.match(src, /Registrar abono/);
+});
+
+test("el garantizado se sigue calculando por días aunque no cumplan la meta; el ajuste manual reusa sueldoAj", () => {
+  assert.match(src, /Por ahora el garantizado se paga completo aunque no lleguen a la meta de citas/);
+  assert.match(src, /let sueldoEf = sd\.sueldo; const sueldoAuto = sueldoEf;/);
+  assert.match(src, /const aj = \(x\.t\.sueldoAj\|\|\{\}\)\[kq\]/);
+  assert.match(src, /if \(ajustado\) sueldoEf = \+aj;/);
+  assert.match(src, /total:sueldoEf\+own\+lead/);
+  assert.doesNotMatch(src, /sueldoEf = cumple \? sd\.sueldo : 0/);
+  assert.match(src, /Sueldo garantizado \(aparte\)/);
+  assert.match(src, /htmlGarCelda\(x, p, up\)/);
+  assert.match(src, /members\/"\+id\)\.set\(\{sueldoAj:/);
+  assert.doesNotMatch(src, /garManual|sueldoManual|ajusteGar/);
+});
+
+test("la celda del garantizado deja editar solo a Dirección, muestra el calculado y permite quitar el monto manual", () => {
+  const gStart = src.indexOf("const puedeAjustarGar");
+  const gEnd = src.indexOf("function comCard");
+  assert.ok(gStart > 0 && gEnd > gStart, "no se encontró htmlGarCelda");
+  const moneySrc = src.match(/const money = n => .*;/);
+  assert.ok(moneySrc);
+  const garCtx = {
+    role: () => "admin",
+    esBot: () => false,
+    money: null,
+    esc: s => String(s ?? ""),
+    range: () => [10, 20],
+    laDate: ms => ms === 10 ? "2026-12-16" : "2026-12-31",
+    addDays: ctx.addDays,
+    addMonths: ctx.addMonths
+  };
+  vm.runInNewContext(moneySrc[0] + "\n" + src.slice(gStart, gEnd), garCtx);
+  const fila = { t:{id:"t1", name:"Ana"}, base:200, sueldo:85.71, sueldoAuto:85.71, ajustado:false, kq:"2026-12-16_2026-12-31", dias:12, diasMes:14, citasReq:5, req:34, cumple:false, cerrado:false };
+  const admin = garCtx.htmlGarCelda(fila, "quin", "");
+  assert.match(admin, /\$85\.71/);
+  assert.match(admin, /12\/14 días/);
+  assert.match(admin, /5\/34 citas · aún no cumple/);
+  assert.doesNotMatch(admin, /sin sueldo/);
+  assert.match(admin, /calculado \$85\.71/);
+  assert.match(admin, /data-garin="t1\|2026-12-16_2026-12-31"/);
+  assert.match(admin, /data-garok=/);
+  assert.doesNotMatch(admin, /Quitar monto manual/);
+  const manual = garCtx.htmlGarCelda({...fila, sueldo:100, ajustado:true}, "quin", "");
+  assert.match(manual, /\$100/);
+  assert.match(manual, /puesto a mano/);
+  assert.match(manual, /calculado \$85\.71/);
+  assert.match(manual, /Quitar monto manual/);
+  garCtx.role = () => "tele";
+  const tele = garCtx.htmlGarCelda(fila, "quin", "");
+  assert.match(tele, /\$85\.71/);
+  assert.doesNotMatch(tele, /data-garin/);
+  assert.doesNotMatch(tele, /Guardar/);
+  garCtx.role = () => "admin";
+  const distVista = garCtx.htmlGarCelda(fila, "quin", "dist1");
+  assert.doesNotMatch(distVista, /data-garin/);
+  garCtx.laDate = ms => ms === 10 ? "2026-12-01" : "2026-12-31";
+  const mes = garCtx.htmlGarCelda(fila, "mes", "");
+  assert.doesNotMatch(mes, /data-garin/);
+  assert.equal(garCtx.esQuincenaPago("mes"), false);
+  garCtx.laDate = ms => ms === 10 ? "2026-12-16" : "2026-12-31";
+  assert.equal(garCtx.esQuincenaPago("quin"), true);
+  garCtx.laDate = ms => ms === 10 ? "2026-12-01" : "2026-12-15";
+  assert.equal(garCtx.esQuincenaPago("quin"), true);
+});
