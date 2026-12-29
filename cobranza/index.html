@@ -79,7 +79,7 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202612191045"></script>
+<script src="logic.js?v=202612192030"></script>
 <script src="../transfer.js?v=202611291323"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
@@ -241,7 +241,8 @@ function completarDesdeVenta(){ if (!isOwner() || !S.db || !S.loaded) return;
     (S.relleno = S.relleno || {})[id] = 1; if (!Object.keys(up).length) return;
     S.db.doc("ccli/"+id).update(up).catch(e => { delete S.relleno[id]; console.log("vendedor", e); }); }); }
 const ventasNuevas = () => { const ya = new Set(Object.values(S.cli).map(c => c.apptId).filter(Boolean)); const desde = Date.now() - 120*864e5;
-  return Object.entries(S.ventas).filter(([id,a]) => a.sale && !ya.has(id) && !a.cobOff && (a.saleStatusAt || a.when || 0) >= desde).sort((x,y) => (y[1].saleStatusAt||y[1].when||0) - (x[1].saleStatusAt||x[1].when||0)); };
+  const aprobCob = a => (a && (a.aprobadaAt || a.saleStatusAt || a.when)) || 0;
+  return Object.entries(S.ventas).filter(([id,a]) => a.sale && !ya.has(id) && !a.cobOff && aprobCob(a) >= desde).sort((x,y) => aprobCob(y[1]) - aprobCob(x[1])); };
 
 function pasaQuery(c){ const q = (S.f.q||"").trim().toLowerCase(); if (!q) return true; const qd = q.replace(/\D/g,"");
   const blob = (nombreDe(c)+" "+(c.apellido||"")+" "+(c.vendedorNombre||"")).toLowerCase();

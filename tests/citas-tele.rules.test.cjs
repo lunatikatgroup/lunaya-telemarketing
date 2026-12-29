@@ -46,14 +46,57 @@ test("la tele del programa rehace la cita de otra tele y otro socio", async () =
     rehechoPor: "lucia", rehechoAt: 9, teleCredit: "lucia", origen: "tm"
   }));
   await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), {
-    saleStatus: "aprobada", saleStatusAt: 10, saleStatusBy: "lucia",
+    saleStatus: "aprobada", saleStatusAt: 10, saleStatusBy: "lucia", aprobadaAt: 10,
     saleLog: [{ at: 10, by: "lucia", t: "Estado: Aprobada" }]
   }));
-  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "pendiente", saleStatusAt: 11, saleStatusBy: "lucia" }));
-  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "cancelada", saleStatusAt: 12, saleStatusBy: "lucia", sinCom: "nivel9" }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "pendiente", saleStatusBy: "lucia" }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "cancelada", saleStatusBy: "lucia", sinCom: "nivel9" }));
+  await assertFails(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "aprobada", saleStatusAt: 13, saleStatusBy: "lucia", aprobadaAt: 13 }));
   await assertFails(updateDoc(doc(lucia, "appts/c1"), {
     saleStatus: "aprobada", saleStatusAt: 13, saleStatusBy: "lucia", nomVenta: "Zuleika"
   }));
+});
+
+test("la tele no mueve hacia adelante la fecha de aprobación; sí puede corregirla hacia atrás", async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, "appts/c1"), {
+      socioId: "otra", teleId: "francely", status: "hecha", sale: true, amount: 650,
+      when: 1000, saleStatus: "aprobada", saleStatusAt: 20, aprobadaAt: 20, saleStatusBy: "lucia"
+    });
+  });
+  const lucia = ctx("lucia");
+  await assertFails(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "aprobada", saleStatusAt: 30, saleStatusBy: "lucia" }));
+  await assertFails(updateDoc(doc(lucia, "appts/c1"), { aprobadaAt: 30 }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "pendiente", saleStatusBy: "lucia", aprobadaAt: 20 }));
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), { saleStatus: "aprobada", saleStatusAt: 20, saleStatusBy: "lucia", aprobadaAt: 20 }));
+});
+
+test("corregir el monto de una venta aprobada no exige tocar la fecha", async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, "appts/c1"), {
+      socioId: "otra", teleId: "francely", status: "hecha", sale: true, amount: 650,
+      when: 1000, saleStatus: "aprobada", saleStatusAt: 20, aprobadaAt: 20, resultAt: 15
+    });
+  });
+  const lucia = ctx("lucia");
+  await assertSucceeds(updateDoc(doc(lucia, "appts/c1"), {
+    status: "hecha", sale: true, amount: 538.65, saleStatus: "aprobada", resultAt: 15
+  }));
+});
+
+test("Dirección sí puede corregir la fecha de aprobación", async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, "members/kat"), { role: "admin", name: "Katerine Luna" });
+    await setDoc(doc(d, "appts/c1"), {
+      socioId: "otra", teleId: "francely", status: "hecha", sale: true, amount: 538.65,
+      when: 1000, saleStatus: "aprobada", saleStatusAt: 20, aprobadaAt: 20
+    });
+  });
+  const kat = ctx("kat");
+  await assertSucceeds(updateDoc(doc(kat, "appts/c1"), { aprobadaAt: 11, saleStatusAt: 11 }));
 });
 
 test("una tele externa no entra a esa ficha ni la rehace", async () => {
