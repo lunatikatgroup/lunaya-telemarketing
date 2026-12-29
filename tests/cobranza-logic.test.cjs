@@ -394,3 +394,70 @@ test("cobranza muestra el saldo total atrasado junto al monto vencido, sin pesta
   }
   assert.equal(n >= 1, true);
 });
+
+test("la fecha de entrega del paquete se lee en español y no se confunde con la orden", () => {
+  const hoy = "2026-12-19";
+  assert.equal(C.fmtEntregaPaquete("2026-12-19", hoy), "Hoy · 19 dic");
+  assert.equal(C.fmtEntregaPaquete("2026-12-20", hoy), "Mañana · 20 dic");
+  assert.equal(C.fmtEntregaPaquete("2026-12-22", hoy), "Mar 22 dic");
+  assert.equal(C.fmtEntregaPaquete("2026-11-28", hoy), "Sáb 28 nov");
+  assert.equal(C.fmtEntregaPaquete("", hoy), "Sin fecha");
+  assert.equal(C.fmtDiaCorto("2026-12-12"), "12 dic");
+  assert.equal(C.fmtSeccionEntrega("2026-12-19", hoy), "Hoy · Sáb 19 dic");
+  assert.equal(C.fmtSeccionEntrega("2026-12-20", hoy), "Mañana · Dom 20 dic");
+  assert.equal(C.fmtSeccionEntrega("2026-12-22", hoy), "Mar 22 dic");
+  assert.equal(C.fmtSeccionEntrega("2026-12-24", hoy), "Jue 24 dic");
+  assert.equal(C.fmtSeccionEntrega("2026-12-28", hoy), "Lun 28 dic");
+});
+
+test("los paquetes próximos no se mezclan con noviembre ni con los ya entregados", () => {
+  const hoy = "2026-12-19";
+  assert.equal(C.grupoPaquete({ entrega: "2026-12-19" }, hoy), "hoy");
+  assert.equal(C.grupoPaquete({ entrega: "2026-12-20" }, hoy), "semana");
+  assert.equal(C.grupoPaquete({ entrega: "2026-12-22" }, hoy), "luego");
+  assert.equal(C.grupoPaquete({ entrega: "2026-11-28" }, hoy), "pasada");
+  assert.equal(C.grupoPaquete({ entrega: "" }, hoy), "sinfecha");
+  assert.equal(C.grupoPaquete({ entrega: "2026-12-19", entregado: true }, hoy), "entregado");
+  assert.equal(C.vistaPaquete({ entrega: "2026-11-28", entregado: false }, "proximos", hoy), false);
+  assert.equal(C.vistaPaquete({ entrega: "2026-11-28", entregado: false }, "pendientes", hoy), true);
+  assert.equal(C.vistaPaquete({ entrega: "2026-12-22", entregado: false }, "entregas", hoy), true);
+  assert.equal(C.vistaPaquete({ entrega: "2026-12-10", entregado: true, recibio: false }, "pendientes", hoy), true);
+  assert.equal(C.vistaPaquete({ entrega: "2026-12-10", entregado: true, recibio: true }, "entregados", hoy), true);
+  assert.equal(C.vistaPaquete({ entrega: "2026-12-10", entregado: true, recibio: true }, "pendientes", hoy), false);
+  const dias = C.gruposPorFechaEntrega([
+    ["a", { entrega: "2026-12-24" }],
+    ["b", { entrega: "2026-12-19" }],
+    ["c", { entrega: "2026-12-22" }],
+    ["d", { entrega: "2026-12-20" }],
+    ["e", { entrega: "2026-12-22" }]
+  ], hoy);
+  assert.deepEqual(dias.map(g => g.titulo), ["Hoy · Sáb 19 dic", "Mañana · Dom 20 dic", "Mar 22 dic", "Jue 24 dic"]);
+  assert.equal(dias[2].rows.length, 2);
+});
+
+test("postventa separa orden y entrega, sin pestaña nueva y sin tocar Pagos", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "cobranza/index.html"), "utf8");
+  assert.equal(html.includes("Entrega del paquete"), true);
+  assert.equal(html.includes("Entregas por fecha"), true);
+  assert.equal(html.includes("data-pfiltro"), true);
+  assert.equal(html.includes("Llegan hoy"), true);
+  const postVista = html.slice(html.indexOf("function vPost("), html.indexOf("function vPagos("));
+  assert.equal(postVista.includes("Esta semana"), false);
+  assert.equal(postVista.includes("Órdenes"), true);
+  assert.equal(html.includes("Nueva orden"), true);
+  assert.equal(html.includes("Importar órdenes"), true);
+  assert.equal(html.includes("Transferir al emprendedor"), true);
+  assert.equal(html.includes('id="add-ord"'), true);
+  assert.equal(html.includes("data-pvista"), true);
+  const menuStart = html.indexOf("const MENU = ");
+  const menu = html.slice(menuStart, html.indexOf(";", menuStart));
+  assert.equal((menu.match(/\["/g) || []).length, 10);
+  const pagos = html.slice(html.indexOf("function vPagos("), html.indexOf("function notasTarjeta("));
+  assert.equal(pagos.includes("Próximos paquetes"), false);
+  assert.equal(pagos.includes("Entrega del paquete"), false);
+  const post = html.slice(html.indexOf("function filaOrden("), html.indexOf("function vPagos("));
+  assert.equal(post.includes("bloqueOrden"), true);
+  assert.equal(post.includes("bloqueEntrega"), true);
+  assert.equal(html.includes('S.db.collection("cpost").onSnapshot'), true);
+  assert.equal((html.match(/collection\("cpost"\)\.onSnapshot/g) || []).length, 1);
+});

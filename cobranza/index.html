@@ -65,6 +65,30 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{font-size:11.5px;tex
 .secret{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.03em}
 .scroll{max-height:280px;overflow:auto;display:grid;gap:6px}
 html.embebido .brand{display:none!important}
+.item.ord-card{flex-direction:column;align-items:stretch;cursor:default;gap:10px}
+.item.ord-card .ord-main{cursor:pointer;min-width:0}
+.item.ord-card .btn{width:100%}
+.ord-k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+.ord-bloque{margin-top:8px;padding:9px 11px;border-radius:12px;background:var(--soft)}
+.ord-bloque.entrega{background:var(--accent-soft)}
+.ord-bloque.entrega.hoy{background:var(--bad-bg)}
+.ord-bloque.entrega.semana,.ord-bloque.entrega.pasada{background:var(--warn-bg)}
+.ord-bloque.entrega.entregado{background:var(--good-bg)}
+.ord-fecha{font-family:var(--serif);font-size:22px;font-weight:700;line-height:1.15;margin-top:2px;color:var(--ink)}
+.ord-prod{font-weight:800;margin-top:2px}
+.ord-sub{color:var(--muted);font-size:13px;margin-top:2px;word-break:break-word}
+.ord-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ord-grp{margin-top:16px}
+.ord-grp:first-of-type{margin-top:4px}
+.ord-grp h3{font-family:var(--serif);font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ord-vistas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ord-vistas .btn{width:100%;padding:12px 8px;font-size:14px;white-space:nowrap}
+.ord-subchips{margin-top:10px}
+.tiles.ord-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tiles.ord-tiles .tile{padding:8px 6px}
+.tiles.ord-tiles .tile b{font-size:20px}
+.tiles.ord-tiles .tile span{font-size:11px}
+@media (min-width:700px){.item.ord-card{flex-direction:row;align-items:flex-start}.item.ord-card .btn{width:auto;flex:none}}
 </style>
 </head>
 <body>
@@ -79,7 +103,7 @@ html.embebido .brand{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config.js"></script>
-<script src="logic.js?v=202612191045"></script>
+<script src="logic.js?v=202612191847"></script>
 <script src="../transfer.js?v=202611291323"></script>
 <script>
 try { if (window.self !== window.top) document.documentElement.classList.add("embebido"); } catch { document.documentElement.classList.add("embebido"); }
@@ -180,8 +204,6 @@ const linea = c => L.esSkip(c) ? "morado" : (L.esUpdate(c) && !L.updateAprobado(
 function llamadasDe(id,c){ const legacy = (c.log||[]).filter(x => x.res && x.res!=="nota").length; if (S.actsReady) return (S.acts[id]||[]).filter(a => a.tipo==="llamada").length + legacy; return (+c.llamadas||0) + legacy; }
 function ultimoDe(id,c){ const t = [c.ultContacto||0, c.ultLlamada||0]; (S.acts[id]||[]).forEach(a => t.push(a.at||0)); (c.log||[]).forEach(x => t.push(x.at||0)); return Math.max(0,...t); }
 function touch(o){ o.updatedAt = Date.now(); if (o.atraso !== undefined && o.atrasoAt === undefined) o.atrasoAt = Date.now(); if (isBot()){ o.lastSyncAt = Date.now(); o.syncedBy = S.email; } return o; }
-function semanaDe(fecha){ if (!fecha) return ""; const t = today(); if (fecha===t) return "hoy"; if (fecha<t) return "pasada"; const mo = mondayOf(t); if (fecha>=mo && fecha<=addDays(mo,6)) return "semana"; return "luego"; }
-
 function boot(){
   const cfg = window.LUNAYA_CONFIG || {}; if (!window.firebase || !cfg.firebase){ $("#main").innerHTML = `<div class="card"><h2>Falta configurar</h2></div>`; return; }
   firebase.initializeApp(cfg.firebase); S.auth = firebase.auth(); S.db = firebase.firestore();
@@ -444,26 +466,62 @@ function resumenTrans(){
     <div class="chips" style="margin-top:8px"><button class="chip ${fp===""?"on":""}" data-tpost="">Todos</button><button class="chip ${fp==="con"?"on":""}" data-tpost="con">Con postventa</button><button class="chip ${fp==="sin"?"on":""}" data-tpost="sin">Sin postventa</button></div>
     <div class="chips" style="margin-top:8px"><button class="chip ${fil===""?"on":""}" data-trem="">Todos los emprendedores</button><button class="chip ${fil==="pend"?"on":""}" data-trem="pend">Seguimiento pendiente</button>${lista.map(([id,g]) => `<button class="chip ${fil===id?"on":""}" data-trem="${esc(id)}">${esc(g.n)} · <b style="color:#b91c1c">${g.sin} sin postventa</b></button>`).join("")}</div></div>`;
 }
+function fechaOrdenDe(o){ return o && o.createdAt ? L.fmtDiaCorto(laDate(o.createdAt)) : ""; }
+function bloqueOrden(o){
+  const bits = [o.pedido ? "Pedido "+esc(o.pedido) : "", fechaOrdenDe(o) ? "Fecha de la orden "+esc(fechaOrdenDe(o)) : ""].filter(Boolean);
+  const pack = [o.carrier ? esc(o.carrier) : "", o.tracking ? esc(o.tracking) : ""].filter(Boolean).join(" · ");
+  return `<div class="ord-bloque"><div class="ord-k">Orden</div>${bits.length?`<div class="ord-sub">${bits.join(" · ")}</div>`:""}<div class="ord-prod">${esc(o.producto||"Sin producto")}</div><div class="ord-sub">${pack||"Sin paquetería ni rastreo"}</div></div>`;
+}
+function bloqueEntrega(o){
+  const hoy = today(); const g = L.grupoPaquete(o, hoy);
+  const estado = o.entregado ? "Entregado" : "En camino";
+  const conf = o.recibio ? "Cliente confirmó"+(o.recibioBy?" · "+esc(first(nameOf(o.recibioBy))):"") : "Sin confirmar";
+  return `<div class="ord-bloque entrega ${g}"><div class="ord-k">Entrega del paquete</div><div class="ord-fecha">${esc(L.fmtEntregaPaquete(o.entrega, hoy))}</div><div class="ord-sub">${estado} · ${conf}</div></div>`;
+}
+function filaOrden([id,o]){
+  const g = L.grupoPaquete(o, today()); const cls = g==="hoy"?"hoy":g==="semana"?"semana":"normal";
+  const cn = o.clientId && S.cli[o.clientId] ? nombreDe(S.cli[o.clientId]) : (o.nombre||"Cliente"); const vt = o.clientId && S.cli[o.clientId] ? vendTxt(S.cli[o.clientId]) : "";
+  const tr = S.trans[id];
+  const seg = tr ? `Cliente de ${esc(tr.emprendedorNombre||"emprendedor")} · visita ${tr.visita?esc(tr.visita):"falta"} · servicio ${tr.servicio?esc(tr.servicio):"falta"} · autopago ${tr.autopago?"sí":"no"}` : "Sin transferir";
+  const tags = `${g==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:g==="pasada"?`<span class="tag tg-warn">Fecha pasada</span>`:""}`;
+  return `<div class="item ord-card ${cls}" style="${postventaEstilo(tr)}"><div class="ord-main" data-ord="${esc(id)}"><div class="t">${esc(cn)} ${postventaEtiqueta(tr)} ${tags}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}${bloqueOrden(o)}${bloqueEntrega(o)}<div class="ord-meta"><span class="tag ${o.autopay?"tg-good":"tg-mute"}">${o.autopay?"Autopay "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo||""):"Sin autopay"}</span><span class="tag tg-mute">${seg}</span></div></div>${puedeTransferir()?`<button class="btn small" data-trans="${esc(id)}">Transferir al emprendedor</button>`:""}</div>`;
+}
+function seccionPaquetes(titulo, rows){ return rows.length ? `<div class="ord-grp"><h3>${titulo} <span class="note">${rows.length}</span></h3><div class="list">${rows.map(filaOrden).join("")}</div></div>` : ""; }
 function vPost(){
   const fil = S.f.trem || "";
-  let ords = Object.entries(S.post).sort((a,b) => String(a[1].entrega||"9999").localeCompare(String(b[1].entrega||"9999")));
+  let ords = Object.entries(S.post);
   if (fil==="pend") ords = ords.filter(([id]) => faltaSeg(S.trans[id]));
   else if (fil) ords = ords.filter(([id]) => (S.trans[id]||{}).emprendedorId===fil);
   const fp = S.f.tpost || "";
   if (fp==="con") ords = ords.filter(([id]) => postventaHecha(S.trans[id]));
   else if (fp==="sin") ords = ords.filter(([id]) => S.trans[id] && !postventaHecha(S.trans[id]));
+  const hoy = today();
+  const vista = S.f.postVista==="ordenes" ? "ordenes" : "entregas";
+  const filtroOrd = S.f.postFiltro || "todas";
+  const nHoy = ords.filter(([,o]) => L.grupoPaquete(o, hoy)==="hoy").length;
+  const nProx = ords.filter(([,o]) => L.vistaPaquete(o, "entregas", hoy)).length;
+  const nPend = ords.filter(([,o]) => L.vistaPaquete(o, "pendientes", hoy)).length;
+  const nEnt = ords.filter(([,o]) => L.vistaPaquete(o, "entregados", hoy)).length;
+  const visibles = vista==="entregas"
+    ? ords.filter(([,o]) => L.vistaPaquete(o, "entregas", hoy))
+    : ords.filter(([,o]) => filtroOrd==="todas" ? true : L.vistaPaquete(o, filtroOrd, hoy));
+  let cuerpo = "";
+  if (!ords.length) cuerpo = `<div class="empty">Todavía no hay órdenes de postventa. Las ventas que ya estaban en la lista de abajo siguen ahí.</div>`;
+  else if (!visibles.length) cuerpo = `<div class="empty">${vista==="entregas"?"No hay paquetes próximos. En Órdenes puedes ver pendientes y entregados.":filtroOrd==="pendientes"?"No hay paquetes pendientes de fechas pasadas ni entregas sin confirmar.":filtroOrd==="entregados"?"Todavía no hay paquetes entregados y confirmados.":"Nadie en este filtro."}</div>`;
+  else if (vista==="entregas") cuerpo = L.gruposPorFechaEntrega(visibles, hoy).map(g => seccionPaquetes(g.titulo, g.rows)).join("");
+  else if (filtroOrd==="pendientes") cuerpo = seccionPaquetes("Pendientes de fechas pasadas", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="pasada").sort((a,b) => L.cmpEntrega(a[1], b[1]))) + seccionPaquetes("Entregados sin confirmar", visibles.filter(([,o]) => L.grupoPaquete(o, hoy)==="entregado").sort((a,b) => L.cmpEntrega(b[1], a[1])));
+  else if (filtroOrd==="entregados") cuerpo = `<div class="list">${visibles.sort((a,b) => L.cmpEntrega(b[1], a[1])).map(filaOrden).join("")}</div>`;
+  else cuerpo = `<div class="list">${visibles.slice().sort((a,b) => (+b[1].createdAt||0)-(+a[1].createdAt||0) || String(a[1].nombre||"").localeCompare(String(b[1].nombre||""), "es")).map(filaOrden).join("")}</div>`;
+  const vistas = `<div class="ord-vistas"><button class="btn ${vista==="entregas"?"":"ghost"}" data-pvista="entregas">Entregas por fecha</button><button class="btn ${vista==="ordenes"?"dark":"ghost"}" data-pvista="ordenes">Órdenes</button></div>`;
+  const sub = vista==="ordenes" ? `<div class="chips ord-subchips">${[["todas","Todas"],["pendientes","Pendientes"],["entregados","Entregados"]].map(([k,l]) => `<button class="chip ${filtroOrd===k?"on":""}" data-pfiltro="${k}">${l}</button>`).join("")}</div>` : "";
   const legacy = Object.entries(S.cli).filter(([,c]) => c.etapa==="postventa");
-  const fila = ([id,o]) => { const m = semanaDe(o.entrega); const cls = m==="hoy"?"hoy":m==="semana"?"semana":"normal";
-    const cn = o.clientId && S.cli[o.clientId] ? nombreDe(S.cli[o.clientId]) : (o.nombre||"Cliente"); const vt = o.clientId && S.cli[o.clientId] ? vendTxt(S.cli[o.clientId]) : "";
-    const tr = S.trans[id];
-    const seg = tr ? `Cliente de ${esc(tr.emprendedorNombre||"emprendedor")} · visita ${tr.visita?esc(tr.visita):"falta"} · servicio ${tr.servicio?esc(tr.servicio):"falta"} · autopago ${tr.autopago?"sí":"no"}` : "Sin transferir";
-    return `<div class="item ${cls}" style="cursor:default;${postventaEstilo(tr)}"><div style="flex:1;min-width:0;cursor:pointer" data-ord="${esc(id)}"><div class="t">${esc(cn)} ${postventaEtiqueta(tr)} ${m==="hoy"?`<span class="tag tg-bad">Llega hoy</span>`:m==="semana"?`<span class="tag tg-warn">Esta semana</span>`:""}</div>${vt?`<div class="m">${esc(vt)}</div>`:""}
-      <div class="m">${esc(o.producto||"Sin producto")} · ${esc(o.carrier||"sin paquetería")} ${o.tracking?`· ${esc(o.tracking)}`:""}</div>
-      <div class="m">${o.entrega?`Entrega ${esc(o.entrega)}`:"Sin fecha"} · ${o.entregado?"Entregado":"En camino"} · ${o.recibio?"Cliente confirmó":"Sin confirmar"} · ${o.autopay?"Autopay "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo||""):"Sin autopay"}</div>
-      <div class="m">${seg}</div></div>${puedeTransferir()?`<button class="btn small" data-trans="${esc(id)}">Transferir al emprendedor</button>`:""}</div>`; };
-  return `${resumenTrans()}<div class="card"><div class="row"><button class="btn" id="add-ord">Nueva orden</button>${isOwner()||isBot()?`<button class="btn dark" id="imp-ord">Importar órdenes</button>`:""}</div>
-    <p class="note">Ordenadas por fecha de entrega. «Llega hoy» y «esta semana» se marcan solas. Quien confirma que el cliente ya recibió es, en la práctica, Arisbel: queda anotado el correo de quien lo marcó.</p></div>
-    <div class="card"><h2>Órdenes <span class="note">${ords.length}</span></h2>${ords.length?`<div class="list">${ords.map(fila).join("")}</div>`:`<div class="empty">Todavía no hay órdenes de postventa. Las ventas que ya estaban en la lista de abajo siguen ahí.</div>`}</div>
+  return `<div class="card"><div class="row"><button class="btn" id="add-ord">Nueva orden</button>${isOwner()||isBot()?`<button class="btn dark" id="imp-ord">Importar órdenes</button>`:""}</div>
+    <p class="note">Entregas por fecha muestra cada día de llegada. Órdenes es la lista de pedidos. Arisbel confirma cuando el cliente ya recibió.</p></div>
+    <div class="card"><h2>${vista==="entregas"?"Entregas por fecha":"Órdenes"} <span class="note">${vista==="entregas"?nProx:ords.length}</span></h2>
+    <div class="tiles ord-tiles"><div class="tile"><b>${nHoy}</b><span>Llegan hoy</span></div><div class="tile"><b>${nProx}</b><span>Próximos</span></div><div class="tile"><b>${nPend}</b><span>Pendientes</span></div><div class="tile"><b>${nEnt}</b><span>Entregados</span></div></div>
+    ${vistas}${sub}
+    ${cuerpo}</div>
+    ${resumenTrans()}
     <div class="card"><h2>Clientes que ya estaban en postventa <span class="note">${legacy.length}</span></h2><p class="note" style="margin-top:-6px">El flujo de antes: bienvenida, visita y pago automático. No se borró.</p>${legacy.length?`<div class="list">${legacy.map(([id,c]) => cItem(id,c)).join("")}</div>`:`<div class="empty">Ninguno.</div>`}</div>
     ${isOwner()?ventasCard(ventasNuevas()):""}`;
 }
@@ -859,7 +917,7 @@ function verOrden(id){ const o = S.post[id]; if (!o) return openOrden(id); const
   openModal(`<h3>📦 ${esc(nom)}</h3>
     ${tel.length===10?`<p style="margin:0 0 8px;font-size:20px"><a href="tel:+1${tel}" style="color:inherit"><b>📞 (${tel.slice(0,3)}) ${tel.slice(3,6)}-${tel.slice(6)}</b></a></p><div class="row" style="gap:6px;margin-bottom:8px"><a class="btn small" href="tel:+1${tel}">📞 Llamar</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/1${tel}">WhatsApp</a></div>`:`<p class="note">Sin teléfono. Agrégalo en ✏️ Editar orden.</p>`}
     ${dir?`<p>📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}">${esc(dir)}</a></p>`:`<p class="note">Sin dirección. Agrégala en ✏️ Editar orden.</p>`}
-    <div class="m" style="margin-bottom:8px">${esc(o.producto||"Sin producto")} · ${o.entrega?"Entrega "+esc(o.entrega):"sin fecha"} · ${o.entregado?"Entregado":"En camino"} · ${o.recibio?"Cliente confirmó":"Sin confirmar"}</div>
+    ${bloqueOrden(o)}${bloqueEntrega(o)}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="tag ${o.servicio?"tg-good":"tg-warn"}">${o.servicio?"✅ Servicio postventa hecho"+(o.servicioAt?" · "+esc(laDate(o.servicioAt).slice(5)):""):"⏳ Falta el servicio postventa"}</span><span class="tag ${o.autopay?"tg-good":"tg-warn"}">${o.autopay?"💳 Pago automático"+(o.autopayFecha?" · "+esc(o.autopayFecha):"")+(o.autopayMetodo?" · "+esc(METODO_AUTO[o.autopayMetodo]||o.autopayMetodo):""):"⏳ Sin pago automático"}</span></div>
     ${o.notas?`<p class="note" style="white-space:pre-wrap">${esc(o.notas)}</p>`:""}
     <div class="eyebrow" style="margin-top:8px">Anotar gestión</div>
@@ -889,18 +947,24 @@ const fmtFecha = ms => { try { return new Date(ms).toLocaleString("es-US",{day:"
 function openOrden(id){
   const o = id ? (S.post[id]||{}) : {};
   const opts = Object.entries(S.cli).sort((a,b)=>String(a[1].nombre||"").localeCompare(String(b[1].nombre||"")));
-  openModal(`<h3>${id?"Orden":"Nueva orden"}</h3><div class="grid2">
+  openModal(`<h3>${id?"Orden":"Nueva orden"}</h3>
+    <div class="eyebrow">Orden</div><div class="grid2">
     <label class="f">Cliente de la lista<select class="i" id="o-cli"><option value="">Escribir el nombre</option>${opts.map(([cid,c]) => `<option value="${esc(cid)}" ${o.clientId===cid?"selected":""}>${esc(nombreDe(c)||cid)}</option>`).join("")}</select></label>
     <label class="f">Nombre<input class="i" id="o-n" value="${esc(o.nombre||"")}"></label>
     <label class="f">Teléfono<input class="i" id="o-t" value="${esc(o.tel||"")}"></label>
     <label class="f" style="grid-column:1/-1">Dirección<input class="i" id="o-d" value="${esc(o.direccion||(o.clientId&&S.cli[o.clientId]?S.cli[o.clientId].direccion||"":""))}"></label>
+    <label class="f">Número de orden<input class="i" id="o-ped" value="${esc(o.pedido||"")}"></label>
     <label class="f">Producto<input class="i" id="o-p" value="${esc(o.producto||"")}"></label>
+    </div>
+    <div class="eyebrow">Entrega del paquete</div><div class="grid2">
     <label class="f">Paquetería<input class="i" id="o-c" value="${esc(o.carrier||"")}" placeholder="UPS"></label>
     <label class="f">Rastreo<input class="i" id="o-tr" value="${esc(o.tracking||"")}"></label>
-    <label class="f">Fecha estimada de entrega<input class="i" type="date" id="o-e" value="${esc(o.entrega||"")}"></label>
-    <label class="f">¿Ya se entregó?<select class="i" id="o-en"><option value="no" ${o.entregado?"":"selected"}>No</option><option value="si" ${o.entregado?"selected":""}>Sí</option></select></label>
+    <label class="f">Fecha de entrega del paquete<input class="i" type="date" id="o-e" value="${esc(o.entrega||"")}"></label>
+    <label class="f">¿Ya se entregó el paquete?<select class="i" id="o-en"><option value="no" ${o.entregado?"":"selected"}>No</option><option value="si" ${o.entregado?"selected":""}>Sí</option></select></label>
     <label class="f">El cliente confirmó que lo recibió<select class="i" id="o-re"><option value="no" ${o.recibio?"":"selected"}>No</option><option value="si" ${o.recibio?"selected":""}>Sí</option></select></label>
     <label class="f">Fecha en que confirmó<input class="i" type="date" id="o-rf" value="${o.recibioAt?laDate(o.recibioAt):""}"></label>
+    </div>
+    <div class="eyebrow">Pago automático</div><div class="grid2">
     <label class="f">Autopay programado<select class="i" id="o-au"><option value="no" ${o.autopay?"":"selected"}>No</option><option value="si" ${o.autopay?"selected":""}>Sí</option></select></label>
     <label class="f">Fecha del autopay<input class="i" type="date" id="o-af" value="${esc(o.autopayFecha||"")}"></label>
     <label class="f">Método programado<select class="i" id="o-am"><option value="">—</option>${Object.entries(METODO_AUTO).map(([k,l]) => `<option value="${k}" ${o.autopayMetodo===k?"selected":""}>${l}</option>`).join("")}</select></label>
@@ -912,7 +976,7 @@ function openOrden(id){
       const nombre = qv("o-n").trim() || (S.cli[qv("o-cli")]||{}).nombre || "";
       if (!nombre) return toast("Escribe el cliente");
       const recibio = qv("o-re")==="si";
-      const data = ordenDoc(Object.assign({}, o, {clientId:qv("o-cli"), nombre, tel:qv("o-t").trim(), direccion:qv("o-d").trim(), producto:qv("o-p").trim(), carrier:qv("o-c").trim(), tracking:qv("o-tr").trim(), entrega:qv("o-e"), entregado:qv("o-en")==="si", recibio, recibioAt: recibio ? (o.recibioAt || (qv("o-rf")?laToMs(qv("o-rf"),"12:00"):Date.now())) : 0, recibioBy: recibio ? (o.recibioBy||S.email) : "", autopay:qv("o-au")==="si", autopayFecha:qv("o-af"), autopayMetodo:qv("o-am"), notas:qv("o-no").slice(0,2000), by:o.by||S.email, createdAt:o.createdAt||Date.now()}));
+      const data = ordenDoc(Object.assign({}, o, {clientId:qv("o-cli"), nombre, tel:qv("o-t").trim(), direccion:qv("o-d").trim(), pedido:qv("o-ped").trim().slice(0,40), producto:qv("o-p").trim(), carrier:qv("o-c").trim(), tracking:qv("o-tr").trim(), entrega:qv("o-e"), entregado:qv("o-en")==="si", recibio, recibioAt: recibio ? (o.recibioAt || (qv("o-rf")?laToMs(qv("o-rf"),"12:00"):Date.now())) : 0, recibioBy: recibio ? (o.recibioBy||S.email) : "", autopay:qv("o-au")==="si", autopayFecha:qv("o-af"), autopayMetodo:qv("o-am"), notas:qv("o-no").slice(0,2000), by:o.by||S.email, createdAt:o.createdAt||Date.now()}));
       try { await guardarOrden(id, data); closeModal(); toast("Orden guardada"); } catch(e){ err(e); }
     };
   });
@@ -1277,6 +1341,8 @@ function bind(){
   const fl = $("#ag-file"); if (fl) fl.onchange = async () => { const f = fl.files && fl.files[0]; fl.value = ""; if (!f) return; try { await importarAutos(f); } catch(e){ toast("No se pudo leer el archivo. Prueba con CSV o Excel."); console.log(e); } };
   all("[data-ord]", b => b.onclick = () => verOrden(b.dataset.ord));
   all("[data-trans]", b => b.onclick = ev => { ev.stopPropagation(); openTransferir(b.dataset.trans); });
+  all("[data-pvista]", b => b.onclick = () => { S.f.postVista = b.dataset.pvista; render(); });
+  all("[data-pfiltro]", b => b.onclick = () => { S.f.postFiltro = b.dataset.pfiltro; render(); });
   all("[data-trem]", b => b.onclick = () => { S.f.trem = b.dataset.trem; render(); });
   all("[data-tpost]", b => b.onclick = () => { S.f.tpost = b.dataset.tpost; render(); });
   const q = $("#q"); if (q) q.oninput = () => { S.f.q = q.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = q.selectionStart; render(); const e = $("#q"); if (e){ e.focus(); try { e.setSelectionRange(pos,pos); } catch(err){} } }, 280); };
