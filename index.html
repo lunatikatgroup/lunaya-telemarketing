@@ -214,30 +214,30 @@ if (/[?&]j=/.test(location.search)) { try { new Image().src = 'portada-ad.jpg?v=
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=202612191045"></script>
-<script src="anuncios.js?v=202612191045"></script>
-<script src="tabla.js?v=202612191045"></script>
-<script src="historia.js?v=202612191045"></script>
-<script src="credito.js?v=202612191045"></script>
-<script src="portal-listas.js?v=202612191045"></script>
-<script src="referidos.js?v=202612191045"></script>
-<script src="origen.js?v=202612191045"></script>
-<script src="lecturas.js?v=202612191045"></script>
-<script src="perfil.js?v=202612191045"></script>
-<script src="propio.js?v=202612191045"></script>
-<script src="leads-zona.js?v=202612191045"></script>
-<script src="juego.js?v=202612191045"></script>
-<script src="depositos.js?v=202612191045"></script>
-<script src="canceladas.js?v=202612191045"></script>
-<script src="transfer.js?v=202612191045"></script>
-<script src="inventario.js?v=202612191045"></script>
-<script src="ideas.js?v=202612191045"></script>
-<script src="detalle-tele.js?v=202612191045"></script>
-<script src="ventas.js?v=202612191045"></script>
+<script src="demo.js?v=202612291847"></script>
+<script src="anuncios.js?v=202612291847"></script>
+<script src="tabla.js?v=202612291847"></script>
+<script src="historia.js?v=202612291847"></script>
+<script src="credito.js?v=202612291847"></script>
+<script src="portal-listas.js?v=202612291847"></script>
+<script src="referidos.js?v=202612291847"></script>
+<script src="origen.js?v=202612291847"></script>
+<script src="lecturas.js?v=202612291847"></script>
+<script src="perfil.js?v=202612291847"></script>
+<script src="propio.js?v=202612291847"></script>
+<script src="leads-zona.js?v=202612291847"></script>
+<script src="juego.js?v=202612291847"></script>
+<script src="depositos.js?v=202612291847"></script>
+<script src="canceladas.js?v=202612291847"></script>
+<script src="transfer.js?v=202612291847"></script>
+<script src="inventario.js?v=202612291847"></script>
+<script src="ideas.js?v=202612291847"></script>
+<script src="detalle-tele.js?v=202612291847"></script>
+<script src="ventas.js?v=202612291847"></script>
 <script>
 /* ===== Constantes ===== */
 /* ===== Versión: si hay una nueva publicada, se avisa para recargar (así todas ven los mismos números) ===== */
-const APP_VER = "202612191045";
+const APP_VER = "202612291847";
 async function checkVer(){ try { const r = await fetch("version.txt?t="+Date.now(), {cache:"no-store"}); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== APP_VER && !document.getElementById("ver-bar")){ const b = document.createElement("div"); b.id = "ver-bar"; b.className = "banner warn"; b.style.cssText = "position:fixed;top:8px;left:8px;right:8px;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px"; b.innerHTML = "<span>🔄 Hay una versión nueva de Lunaya.</span><button class='btn small'>Actualizar</button>"; b.querySelector("button").onclick = () => location.replace(location.pathname + "?v=" + v + location.hash); document.body.appendChild(b); } } catch {} }
 setTimeout(checkVer, 3000); setInterval(checkVer, 5*60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVer(); });
 const TZ = "America/Los_Angeles";
@@ -1746,7 +1746,7 @@ function nominaTeleCard(p){ const own = p==null || p===""; if (own) p = pagPer("
   return `<div class="card"><h2>🧾 Nómina de telemarketers ${own?pagChips("ntp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}</span></h2><p class="note" style="margin-top:-6px">Sueldo + comisión de cada una. Abajo de lo que cobra: el cliente, la distribución por la que pasó y el estado. La comisión se paga solo sobre ventas <b>aprobadas</b>. El cálculo no cambia.</p>
     ${rows.length ? rows.map(x => { const vs = nominaVentas(x.t, rg); return `<details style="margin-top:6px"><summary style="cursor:pointer"><b>${esc(x.t.name)}</b> · ${money(x.total)} <span class="note">(sueldo ${money(x.sueldo)}${x.ajustado ? " ✏️" : ""}${x.base && !x.cumple && x.cerrado ? " · no llegó a la meta "+x.citasReq+"/"+x.req : ""} + comisión ${money(x.comision)})</span></summary>
       ${htmlDesgloseNomina(vs, x.pct)}
-      <p class="note">Citas: ${x.citasReq}${x.base?" de "+x.req+" requeridas":""} · días trabajados ${x.dias}/${x.diasMes}${x.lead?" · 1% de líder "+money(x.lead):""}</p>${S.isOwner ? `<div class="row" style="gap:6px;align-items:center;margin:4px 0"><span class="note">Sueldo de esta quincena: <b>${money(x.sueldo)}</b>${x.ajustado ? ` (puesto a mano · el cálculo daba ${money(x.sueldoAuto)})` : ""}</span><button class="btn small ghost" style="padding:2px 10px" data-sueldoaj="${x.t.id}|${x.kq}|${Math.round(x.sueldoAuto*100)/100}">✏️ Editar sueldo</button></div>` : ""}${x.sinRep && x.sinRep.length ? `<div class="banner warn" style="margin-top:6px">📵 <b>${x.sinRep.length} día(s) sin llamadas reportadas</b> (no cuentan para el sueldo): ${x.sinRep.map(d => `<span style="white-space:nowrap">${fmt(laToMs(d,"12:00"),{weekday:"short",day:"numeric",month:"short"})}${role()==="admin" ? ` <button class="btn small ghost" style="padding:1px 8px" data-dok="${x.t.id}|${d}">✅ Sí trabajó</button>` : ""}</span>`).join(" · ")}</div>` : ""}</details>`; }).join("") : `<div class="empty">No hay nómina en este periodo.</div>`}
+      <p class="note">Citas: ${x.citasReq}${x.base?" de "+x.req+" requeridas":""} · días trabajados ${x.dias}/${x.diasMes}${x.lead?" · 1% de líder "+money(x.lead):""}</p>${puedeAjustarGar() ? `<div class="row" style="gap:6px;align-items:center;margin:4px 0"><span class="note">Sueldo de esta quincena: <b>${money(x.sueldo)}</b>${x.ajustado ? ` (puesto a mano · el cálculo daba ${money(x.sueldoAuto)})` : ""}</span><button class="btn small ghost" style="padding:2px 10px" data-sueldoaj="${x.t.id}|${x.kq}|${Math.round(x.sueldoAuto*100)/100}">✏️ Editar sueldo</button></div>` : ""}${x.sinRep && x.sinRep.length ? `<div class="banner warn" style="margin-top:6px">📵 <b>${x.sinRep.length} día(s) sin llamadas reportadas</b> (no cuentan para el sueldo): ${x.sinRep.map(d => `<span style="white-space:nowrap">${fmt(laToMs(d,"12:00"),{weekday:"short",day:"numeric",month:"short"})}${role()==="admin" ? ` <button class="btn small ghost" style="padding:1px 8px" data-dok="${x.t.id}|${d}">✅ Sí trabajó</button>` : ""}</span>`).join(" · ")}</div>` : ""}</details>`; }).join("") : `<div class="empty">No hay nómina en este periodo.</div>`}
     <div class="row" style="justify-content:space-between;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--accent);color:#fff"><b>Total nómina</b><b style="font-family:var(--serif);font-size:22px">${money(tot)}</b></div>
     <div class="row" style="margin-top:8px"><button class="btn small" data-nomcsv="${p}">📥 Descargar nómina completa (Excel)</button></div></div>`; }
 function nominaCsv(p){ const rg = range(p); const L = [["Telemarketer","Fecha cita","Cliente","Vendió","Estado","Venta","% comisión","Comisión","Sueldo del periodo","Total a pagar"]];
@@ -3190,6 +3190,27 @@ function pagosConDepositos(nomina){
   if (sec==="depositos") return chips + (window.viewDepositos ? viewDepositos() : "");
   return chips + nomina;
 }
+/* Dirección (Katerine y Andrés) puede poner a mano el garantizado de una quincena. Reusa members.sueldoAj; no hay otro campo. */
+const puedeAjustarGar = () => role()==="admin" && !esBot();
+function esQuincenaPago(p){ const rg = range(p); const a = laDate(rg[0]), b = laDate(rg[1]-1);
+  if (a.slice(8)==="01") return b === a.slice(0,8)+"15";
+  if (a.slice(8)==="16") return b === addDays(addMonths(a.slice(0,8)+"01", 1), -1);
+  return false; }
+function htmlGarCelda(x, p, up){
+  if (!x.base) return `—<div class="note">sin sueldo</div>`;
+  const meta = `<div class="note">${x.dias}/${x.diasMes} días</div><div class="note" style="color:${x.cumple?"var(--good)":"var(--bad,#b3261e)"}">${x.cumple?"✅":"⚠️"} ${x.citasReq}/${x.req} citas${!x.cumple ? (x.cerrado ? " · no cumplió" : " · aún no cumple") : ""}</div>`;
+  const calc = `<div class="note">calculado ${money(x.sueldoAuto)}</div>`;
+  const puede = puedeAjustarGar() && !up && esQuincenaPago(p);
+  if (!puede) return `${money(x.sueldo)}${x.ajustado ? calc : ""}${meta}`;
+  const auto = Math.round((+x.sueldoAuto||0)*100)/100;
+  const val = x.ajustado ? Math.round((+x.sueldo||0)*100)/100 : "";
+  return `${money(x.sueldo)}${x.ajustado ? `<div class="note">puesto a mano</div>` : ""}${calc}${meta}
+    <div class="gar-aj" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-top:4px">
+      <input class="i" type="number" inputmode="decimal" min="0" step="0.01" data-garin="${esc(x.t.id)}|${esc(x.kq)}" value="${val}" placeholder="${auto}" style="width:84px;padding:4px 6px" title="Garantizado de esta quincena">
+      <button type="button" class="btn small" data-garok="${esc(x.t.id)}|${esc(x.kq)}">Guardar</button>
+      ${x.ajustado ? `<button type="button" class="btn small ghost" data-gardel="${esc(x.t.id)}|${esc(x.kq)}">Quitar monto manual</button>` : ""}
+    </div>`;
+}
 function comCard(p, up=""){
   if (!up && isDist()) return "";
   const own = p==null || p==="";
@@ -3200,7 +3221,7 @@ function comCard(p, up=""){
   const desg = verDesg && rows.length ? `<div class="eyebrow" style="margin-top:12px">Clientes y distribución</div><p class="note" style="margin-top:0">Abajo de lo que cobra cada telemarketer: el cliente, la distribución por la que pasó y el estado. Los montos son los de la nómina; el cálculo no cambia.</p>` + rows.map(x => `<details style="margin-top:6px" open><summary style="cursor:pointer"><b>${esc(x.t.name)}</b> · ${money(x.total)} <span class="note">sueldo ${money(x.sueldo)} + comisión ${money(x.comision)}</span></summary>${htmlDesgloseNomina(nominaVentas(x.t, range(p)), x.pct)}</details>`).join("") : "";
   const ed = up && up===S.uid ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><span class="note">Tu plan para tus telemarketers:</span><label class="note">Sueldo $<input class="i" type="number" min="0" data-ptele="sueldo" value="${c.sueldo}" style="width:80px;padding:4px 6px"></label><label class="note">% de sus ventas <input class="i" type="number" min="0" step="0.5" data-ptele="pct" value="${c.pct}" style="width:64px;padding:4px 6px"></label><label class="note">% extra líder <input class="i" type="number" min="0" step="0.5" data-ptele="liderPct" value="${c.liderPct}" style="width:64px;padding:4px 6px"></label></div>
     <div class="tbl-wrap" style="margin-bottom:8px"><table><thead><tr><th>Telemarketer</th><th>Plan propio (opcional)</th></tr></thead><tbody>${grupoDe(S.uid).filter(m=>m.role==="tele").map(t=>`<tr><td><b>${esc(t.name)}</b></td><td><div class="row" style="gap:4px;flex-wrap:nowrap"><label class="note">Sueldo $<input class="i" type="number" min="0" data-plan="${t.id}|sueldo" value="${t.sueldo??""}" placeholder="${c.sueldo}" style="width:72px;padding:4px 6px"></label><label class="note">%<input class="i" type="number" min="0" step="0.5" data-plan="${t.id}|pct" value="${t.pct??""}" placeholder="${c.pct}" style="width:56px;padding:4px 6px"></label><label class="note">Inicio<input class="i" type="date" data-start="${t.id}" value="${startOf(t)}" style="padding:4px 6px"></label></div></td></tr>`).join("")}</tbody></table></div>` : "";
-  return `<div class="card"><h2>Comisiones de ${up && up===S.uid ? "mis telemarketers" : "telemarketing"} ${own?pagChips("cmp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}${p==="todo"?"":" · "+rangoTxt(p)}</span></h2>${ed}${rows.length?`<div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Ventas aprobadas</th><th class="n">Volumen aprobado</th><th class="n">Pendientes</th><th class="n">Canceladas</th><th class="n">Comisión propia</th><th class="n">${c.liderPct}% líder (de las demás)</th><th class="n">Total comisión</th><th class="n">Sueldo garantizado (aparte)</th><th class="n">Total a pagar</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(x.t.name)}</b>${x.t.lider?' <span class="tag tg-warn">líder</span>':""}</td><td class="n">${x.ventas}</td><td class="n">${money(x.monto)}</td><td class="n">${x.pend}</td><td class="n">${x.cancel}</td><td class="n">${money(x.own)}<div class="note">${x.pct}% de sus ventas</div></td><td class="n">${x.t.lider?money(x.lead):"—"}</td><td class="n"><b>${money(x.comision)}</b></td><td class="n">${x.base?`${money(x.sueldo)}<div class="note">${x.dias}/${x.diasMes} días</div><div class="note" style="color:${x.cumple?"var(--good)":"var(--bad,#b3261e)"}">${x.cumple?"✅":"⚠️"} ${x.citasReq}/${x.req} citas${!x.cumple && x.cerrado ? " · no cumplió: sin sueldo" : !x.cumple ? " · aún no cumple" : ""}</div>`:`—<div class="note">sin sueldo</div>`}</td><td class="n"><b>${money(x.total)}</b></td></tr>`).join("")}<tr class="total"><td colspan="7">Totales</td><td class="n">${money(rows.reduce((s,x)=>s+x.comision,0))}</td><td class="n">${money(rows.reduce((s,x)=>s+x.sueldo,0))}</td><td class="n">${money(tot)}</td></tr></tbody></table></div>
+  return `<div class="card"><h2>Comisiones de ${up && up===S.uid ? "mis telemarketers" : "telemarketing"} ${own?pagChips("cmp"):""}<span class="note">${pagLab(p)||PLABEL[p]||""}${p==="todo"?"":" · "+rangoTxt(p)}</span></h2>${ed}${rows.length?`<div class="tbl-wrap"><table><thead><tr><th>Telemarketer</th><th class="n">Ventas aprobadas</th><th class="n">Volumen aprobado</th><th class="n">Pendientes</th><th class="n">Canceladas</th><th class="n">Comisión propia</th><th class="n">${c.liderPct}% líder (de las demás)</th><th class="n">Total comisión</th><th class="n">Sueldo garantizado (aparte)</th><th class="n">Total a pagar</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(x.t.name)}</b>${x.t.lider?' <span class="tag tg-warn">líder</span>':""}</td><td class="n">${x.ventas}</td><td class="n">${money(x.monto)}</td><td class="n">${x.pend}</td><td class="n">${x.cancel}</td><td class="n">${money(x.own)}<div class="note">${x.pct}% de sus ventas</div></td><td class="n">${x.t.lider?money(x.lead):"—"}</td><td class="n"><b>${money(x.comision)}</b></td><td class="n">${htmlGarCelda(x, p, up)}</td><td class="n"><b>${money(x.total)}</b></td></tr>`).join("")}<tr class="total"><td colspan="7">Totales</td><td class="n">${money(rows.reduce((s,x)=>s+x.comision,0))}</td><td class="n">${money(rows.reduce((s,x)=>s+x.sueldo,0))}</td><td class="n">${money(tot)}</td></tr></tbody></table></div>
     <p class="note">Plan general: sueldo de ${money(c.sueldo)} al mes, que se va acumulando por cada día laboral (lunes a sábado) desde su fecha de inicio; el mes completo da ${money(c.sueldo)}. Más ${c.pct}% de las ventas aprobadas que salieron de sus citas. La líder suma ${c.liderPct}% de las ventas aprobadas de las demás telemarketers (de las suyas solo cobra su %). La venta cuenta en el mes de la demostración. Quien tiene un plan propio se calcula con su sueldo y su %. El sueldo y las comisiones se prorratean al periodo que elijas; la fórmula no cambia.</p>${desg}`:`<div class="empty">Aún no hay telemarketers aprobadas.</div>`}<div class="row" style="margin-top:10px"><button type="button" class="btn" data-comrep="${p}" data-comup="${up||""}">📄 Ver reporte</button></div></div>`;
 }
 function comReporte(p, up){
@@ -4127,7 +4148,7 @@ function prodCoincide(q, texto){ const T = normProd(texto), Tc = T.replace(/[^a-
   const qc = ws.join("").replace(/[^a-z0-9]/g,""); if (qc.length >= 4 && Tc.includes(qc)) return true;
   return ws.every(w => { const wc = w.replace(/[^a-z0-9]/g,""); return T.includes(w) || (wc && Tc.includes(wc)) || (wc.length >= 5 && Tc.includes(wc.slice(0,-1))); }); }
 /* Katerine edita el sueldo de una telemarketer en una quincena (si faltó un día, un ajuste, etc.) */
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-sueldoaj]"); if (!b || !S.isOwner) return; e.preventDefault(); e.stopPropagation();
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-sueldoaj]"); if (!b || !puedeAjustarGar()) return; e.preventDefault(); e.stopPropagation();
   const [id, kq, auto] = b.dataset.sueldoaj.split("|"); const t = S.members[id] || {}; const cur = (t.sueldoAj||{})[kq];
   openModal(`<h3>✏️ Sueldo de ${esc(t.name||"")}</h3><p class="note">Quincena ${esc(kq.replace("_"," al "))}. El cálculo automático da <b>${money(+auto)}</b>. Escribe el monto que le vas a pagar (por ejemplo, si faltó un día).</p>
     <label class="f">Sueldo de esta quincena $<input class="i" id="sa-v" type="number" inputmode="decimal" step="0.01" min="0" value="${cur!==undefined && cur!==null && cur!=="" ? cur : auto}"></label>
@@ -4218,6 +4239,7 @@ const NOVEDADES = [
   {id:"2026-11-11-lider", para:["lider"], t:"📋 Reportes para tus reuniones", d:"En “Mi equipo”: reporte de la semana o del mes (llamadas, citas, demos, ventas y efectividades), horas trabajadas, embudo de cada telemarketer y el reporte de distribuidores. Se pueden descargar en imagen o PDF. También haces el respaldo semanal desde ahí."},
   {id:"2026-11-11-ventas", para:["todos"], t:"🔥 Últimas ventas más claras", d:"En Ranking cada venta dice de dónde salió la cita (telemarketer, propia o pasada) y si está aprobada (verde) o en verificación (morado). La venta cuenta el día de la cita, aunque se reporte o se apruebe después."},
   {id:"2026-12-17-ventas-quincena", para:["lider","admin"], t:"Ventas, del 1 al 15 y del 16 al fin", d:"Abre la pestaña Ventas. Elige el mes y toca 1 al 15 o 16 al fin de mes. Salen todas las telemarketers, aunque tengan 0. Toca un nombre para ver sus ventas y marcar Pendiente, Aprobada o Cancelada."},
+  {id:"2026-12-29-gar-manual", para:["admin"], t:"Garantizado editable en Pagos", d:"En Pagos, columna Sueldo garantizado, puedes poner un monto distinto al calculado para esa quincena. Si lo quitas, vuelve el cálculo por días trabajados. La meta de citas solo se muestra."},
 ];
 function novedadesPara(){ const r = role(); if (!["admin","tele","socio"].includes(r)) return [];
   const tags = new Set(["todos", r, "uid:"+S.uid]); if (isDist()) tags.add("dist"); if (r==="socio" && !isDist()) tags.add("emp"); if (r==="tele" && S.me?.lider && !S.me?.upline) tags.add("lider"); if (esAsist()) tags.add("asist");
@@ -4386,6 +4408,8 @@ function bindCommon(){
       try { await S.db.collection("recordatorios").add({owner:S.uid, tipo:"actividad", nombre:t.slice(0,80), tel:"", when:laToMs(d,h), nota:$("#act-x").value.trim().slice(0,200), hecho:false, at:Date.now()}); S.f.mag = d; toast("Agregado a tu agenda"); } catch(err){ writeErr(err); } }; }
   all("[data-pagp]", b => b.onclick = () => { pagSave(b.dataset.pagp, b.dataset.pagv); render(); });
   all("[data-comrep]", b => b.onclick = () => comReporte(b.dataset.comrep, b.dataset.comup||""));
+  all("[data-garok]", b => b.onclick = async () => { if (!puedeAjustarGar()) return; const [id, kq] = String(b.dataset.garok||"").split("|"); const inp = m.querySelector(`[data-garin="${id}|${kq}"]`); const raw = inp ? String(inp.value).trim() : ""; const v = +raw; if (raw==="" || !(v >= 0)) return toast("Escribe un monto"); try { await S.db.doc("members/"+id).set({sueldoAj:{[kq]: Math.round(v*100)/100}}, {merge:true}); if (S.members[id]){ S.members[id].sueldoAj = {...(S.members[id].sueldoAj||{}), [kq]: Math.round(v*100)/100}; } toast("Garantizado guardado"); render(); } catch(err){ writeErr(err); } });
+  all("[data-gardel]", b => b.onclick = async () => { if (!puedeAjustarGar()) return; const [id, kq] = String(b.dataset.gardel||"").split("|"); try { await S.db.doc("members/"+id).update(new firebase.firestore.FieldPath("sueldoAj", kq), firebase.firestore.FieldValue.delete()); if (S.members[id] && S.members[id].sueldoAj) delete S.members[id].sueldoAj[kq]; toast("Volvió al cálculo automático"); render(); } catch(err){ writeErr(err); } });
   all("[data-semp]", b => b.onclick = () => { pagSave("semp", b.dataset.semp); render(); });
   all("[data-go]", b => b.onclick = () => go(b.dataset.go));
   all("[data-hrp]", b => b.onclick = () => { S.f.hrp = b.dataset.hrp; render(); });

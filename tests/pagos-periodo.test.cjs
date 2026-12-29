@@ -350,3 +350,66 @@ test("etiquetas de la tarjeta: $0 pagado no sale en verde; parcial muestra pagad
   assert.match(src, /function abrirAbono/);
   assert.match(src, /Registrar abono/);
 });
+
+test("el garantizado se sigue calculando por días aunque no cumplan la meta; el ajuste manual reusa sueldoAj", () => {
+  assert.match(src, /Por ahora el garantizado se paga completo aunque no lleguen a la meta de citas/);
+  assert.match(src, /let sueldoEf = sd\.sueldo; const sueldoAuto = sueldoEf;/);
+  assert.match(src, /const aj = \(x\.t\.sueldoAj\|\|\{\}\)\[kq\]/);
+  assert.match(src, /if \(ajustado\) sueldoEf = \+aj;/);
+  assert.match(src, /total:sueldoEf\+own\+lead/);
+  assert.doesNotMatch(src, /sueldoEf = cumple \? sd\.sueldo : 0/);
+  assert.match(src, /Sueldo garantizado \(aparte\)/);
+  assert.match(src, /htmlGarCelda\(x, p, up\)/);
+  assert.match(src, /members\/"\+id\)\.set\(\{sueldoAj:/);
+  assert.doesNotMatch(src, /garManual|sueldoManual|ajusteGar/);
+});
+
+test("la celda del garantizado deja editar solo a Dirección, muestra el calculado y permite quitar el monto manual", () => {
+  const gStart = src.indexOf("const puedeAjustarGar");
+  const gEnd = src.indexOf("function comCard");
+  assert.ok(gStart > 0 && gEnd > gStart, "no se encontró htmlGarCelda");
+  const moneySrc = src.match(/const money = n => .*;/);
+  assert.ok(moneySrc);
+  const garCtx = {
+    role: () => "admin",
+    esBot: () => false,
+    money: null,
+    esc: s => String(s ?? ""),
+    range: () => [10, 20],
+    laDate: ms => ms === 10 ? "2026-12-16" : "2026-12-31",
+    addDays: ctx.addDays,
+    addMonths: ctx.addMonths
+  };
+  vm.runInNewContext(moneySrc[0] + "\n" + src.slice(gStart, gEnd), garCtx);
+  const fila = { t:{id:"t1", name:"Ana"}, base:200, sueldo:85.71, sueldoAuto:85.71, ajustado:false, kq:"2026-12-16_2026-12-31", dias:12, diasMes:14, citasReq:5, req:34, cumple:false, cerrado:false };
+  const admin = garCtx.htmlGarCelda(fila, "quin", "");
+  assert.match(admin, /\$85\.71/);
+  assert.match(admin, /12\/14 días/);
+  assert.match(admin, /5\/34 citas · aún no cumple/);
+  assert.doesNotMatch(admin, /sin sueldo/);
+  assert.match(admin, /calculado \$85\.71/);
+  assert.match(admin, /data-garin="t1\|2026-12-16_2026-12-31"/);
+  assert.match(admin, /data-garok=/);
+  assert.doesNotMatch(admin, /Quitar monto manual/);
+  const manual = garCtx.htmlGarCelda({...fila, sueldo:100, ajustado:true}, "quin", "");
+  assert.match(manual, /\$100/);
+  assert.match(manual, /puesto a mano/);
+  assert.match(manual, /calculado \$85\.71/);
+  assert.match(manual, /Quitar monto manual/);
+  garCtx.role = () => "tele";
+  const tele = garCtx.htmlGarCelda(fila, "quin", "");
+  assert.match(tele, /\$85\.71/);
+  assert.doesNotMatch(tele, /data-garin/);
+  assert.doesNotMatch(tele, /Guardar/);
+  garCtx.role = () => "admin";
+  const distVista = garCtx.htmlGarCelda(fila, "quin", "dist1");
+  assert.doesNotMatch(distVista, /data-garin/);
+  garCtx.laDate = ms => ms === 10 ? "2026-12-01" : "2026-12-31";
+  const mes = garCtx.htmlGarCelda(fila, "mes", "");
+  assert.doesNotMatch(mes, /data-garin/);
+  assert.equal(garCtx.esQuincenaPago("mes"), false);
+  garCtx.laDate = ms => ms === 10 ? "2026-12-16" : "2026-12-31";
+  assert.equal(garCtx.esQuincenaPago("quin"), true);
+  garCtx.laDate = ms => ms === 10 ? "2026-12-01" : "2026-12-15";
+  assert.equal(garCtx.esQuincenaPago("quin"), true);
+});
