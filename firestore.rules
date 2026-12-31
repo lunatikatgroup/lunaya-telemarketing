@@ -533,7 +533,11 @@ service cloud.firestore {
           && request.resource.data.estado in ['pendiente', 'pagado']
           && request.resource.data.notas is string && request.resource.data.notas.size() <= 1000
           && request.resource.data.actualizado is number
-          && request.resource.data.by == request.auth.uid;
+          && request.resource.data.by == request.auth.uid
+          && (!('abonos' in request.resource.data) || (request.resource.data.abonos is list && request.resource.data.abonos.size() <= 80))
+          && (!('proximaFecha' in request.resource.data) || (request.resource.data.proximaFecha is string && request.resource.data.proximaFecha.size() <= 12))
+          && (!('frecuencia' in request.resource.data) || request.resource.data.frecuencia in ['', 'unico', 'semanal', 'quincenal', 'mensual'])
+          && (!('abonoAcordado' in request.resource.data) || (request.resource.data.abonoAcordado is number && request.resource.data.abonoAcordado >= 0 && request.resource.data.abonoAcordado <= 500000));
       }
       allow read: if depStaff();
       allow create, update: if depStaff() && depFicha();
